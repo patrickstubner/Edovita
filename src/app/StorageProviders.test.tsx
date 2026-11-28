@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
   cleanup,
   fireEvent,
@@ -38,8 +38,7 @@ function nextDbName(prefix: string): string {
   return `edovita_prov_${prefix}_${seq}_${Date.now()}`;
 }
 
-afterEach(async () => {
-  cleanup();
+async function resetBrowserStorage(): Promise<void> {
   window.localStorage.clear();
   window.location.hash = '';
   document.documentElement.removeAttribute('data-eff');
@@ -48,8 +47,35 @@ afterEach(async () => {
   document.documentElement.removeAttribute('dir');
   while (createdDbs.length > 0) {
     const db = createdDbs.pop()!;
+    db.close();
     await db.delete();
   }
+  if (typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
+    const dbs = await indexedDB.databases();
+    await Promise.all(
+      dbs
+        .map((entry) => entry.name)
+        .filter((name): name is string => typeof name === 'string' && name.length > 0)
+        .map(
+          (name) =>
+            new Promise<void>((resolve) => {
+              const req = indexedDB.deleteDatabase(name);
+              req.onsuccess = () => resolve();
+              req.onerror = () => resolve();
+              req.onblocked = () => resolve();
+            }),
+        ),
+    );
+  }
+}
+
+beforeEach(async () => {
+  await resetBrowserStorage();
+});
+
+afterEach(async () => {
+  cleanup();
+  await resetBrowserStorage();
 });
 
 function ProbeComponent() {
@@ -140,8 +166,8 @@ function SyncProbe() {
   );
 }
 
-describe('Getrennte Speicher-Provider mit Repository-Injektion (ADR-001 Regel 6, E3, G1, H1)', () => {
-  it('injiziert Memory-Repositories sauber in Settings-, Shopping- und RatingsProvider', async () => {
+describe('Separate storage providers with repository injection (ADR-001 Rule 6, E3, G1, H1)', () => {
+  it('injects memory repositories cleanly into Settings, Shopping, and Ratings providers', async () => {
     const memory = createMemoryStorage();
 
     render(
@@ -176,7 +202,7 @@ describe('Getrennte Speicher-Provider mit Repository-Injektion (ADR-001 Regel 6,
     expect(await memory.ratings.isSaved('oven_salmon')).toBe(true);
   });
 
-  it('G1: fängt IndexedDB-/Quota-Fehler in allen drei Providern, setzt loading zurück und zeigt nur generische Meldung ohne Rohdaten/Stack', async () => {
+  it('G1: catches IndexedDB/quota errors in all three providers, resets loading, and renders only a generic message without raw data or stack traces', async () => {
     const quotaError = new Error(
       'INTERNAL_SECRET_TOKEN_XYZ at /private/stack/db.ts:42',
     );
@@ -209,7 +235,7 @@ describe('Getrennte Speicher-Provider mit Repository-Injektion (ADR-001 Regel 6,
       listRatings: () => Promise.reject(readError),
       isSaved: () => Promise.reject(readError),
       setSaved: () => Promise.reject(quotaError),
-      listSaved: () => Promise.reject(readError),
+      listSaved: () => Promise.reject(quotaError),
       clear: () => Promise.reject(quotaError),
     };
 
@@ -223,7 +249,7 @@ describe('Getrennte Speicher-Provider mit Repository-Injektion (ADR-001 Regel 6,
       </SettingsProvider>,
     );
 
-    // loading wird trotz abgelehnter Promises sicher auf false zurückgesetzt
+    // loading reliably resets to false even when repository promises reject
     expect(await screen.findByTestId('settings-loading')).toHaveTextContent(
       'false',
     );
@@ -244,13 +270,13 @@ describe('Getrennte Speicher-Provider mit Repository-Injektion (ADR-001 Regel 6,
       'storage.error.read',
     );
 
-    // Auch Schreibfehler (QuotaExceededError) werden gefangen und generisch klassifiziert
+    // Write failures (QuotaExceededError) are also caught and classified generically
     fireEvent.click(screen.getByRole('button', { name: 'set-second-pt' }));
     expect(await screen.findByTestId('settings-error')).toHaveTextContent(
       'storage.error.quota',
     );
 
-    // UI-Banner in der vollständigen App zeigt nur die generische Meldung – keine Rohdaten/Stacks
+    // Full app UI banner shows only the generic message — never raw payloads or stacks
     cleanup();
     const failingPlan: PlanRepository = {
       get: () => Promise.reject(readError),
@@ -275,12 +301,12 @@ describe('Getrennte Speicher-Provider mit Repository-Injektion (ADR-001 Regel 6,
     expect(banner.textContent).not.toContain('/private/stack');
   });
 
-  it('H1: synchronisiert Settings.uiLang (IndexedDB) bidirektional mit I18nProvider (localStorage)', async () => {
+  it('H1: synchronizes Settings.uiLang (IndexedDB) bidirectionally with I18nProvider (localStorage)', async () => {
     const dbName = nextDbName('h1_sync');
     const storage = createDexieStorage(dbName);
     createdDbs.push(storage.db);
 
-    // 1) Wechsel via I18nProvider.setLang('de') schreibt sowohl localStorage als auch IndexedDB
+    // 1) Switching via I18nProvider.setLang('de') writes to both localStorage and IndexedDB
     render(
       <SettingsProvider repository={storage.settings}>
         <I18nProvider navigatorLanguages={['en-GB']}>
@@ -298,11 +324,11 @@ describe('Getrennte Speicher-Provider mit Repository-Injektion (ADR-001 Regel 6,
     await waitFor(() => {
       expect(screen.getByTestId('sync-i18n-lang')).toHaveTextContent('de');
       expect(screen.getByTestId('sync-db-lang')).toHaveTextContent('de');
+      expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('de');
     });
-    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('de');
     expect((await storage.settings.get()).uiLang).toBe('de');
 
-    // 2) Simuliertes Neuladen mit leerem localStorage & en-GB-Browser: IndexedDB ('de') gewinnt & synct localStorage
+    // 2) Simulated reload with empty localStorage and en-GB browser: IndexedDB ('de') wins and syncs localStorage
     cleanup();
     window.localStorage.clear();
 
@@ -315,17 +341,19 @@ describe('Getrennte Speicher-Provider mit Repository-Injektion (ADR-001 Regel 6,
     );
 
     await waitFor(() => {
+      expect(screen.getByTestId('sync-loading')).toHaveTextContent('false');
       expect(screen.getByTestId('sync-i18n-lang')).toHaveTextContent('de');
       expect(screen.getByTestId('sync-db-lang')).toHaveTextContent('de');
+      expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('de');
     });
-    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('de');
 
-    // 3) Direkte Änderung über SettingsProvider.updateSettings({ uiLang: 'en' }) schaltet I18nProvider & localStorage um
+    // 3) Direct update via SettingsProvider.updateSettings({ uiLang: 'en' }) updates I18nProvider and localStorage via passive effect
     fireEvent.click(screen.getByRole('button', { name: 'db-to-en' }));
     await waitFor(() => {
       expect(screen.getByTestId('sync-i18n-lang')).toHaveTextContent('en');
       expect(screen.getByTestId('sync-db-lang')).toHaveTextContent('en');
+      expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('en');
     });
-    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('en');
+    expect((await storage.settings.get()).uiLang).toBe('en');
   });
 });
