@@ -235,7 +235,7 @@ describe('Separate storage providers with repository injection (ADR-001 Rule 6, 
       listRatings: () => Promise.reject(readError),
       isSaved: () => Promise.reject(readError),
       setSaved: () => Promise.reject(quotaError),
-      listSaved: () => Promise.reject(quotaError),
+      listSaved: () => Promise.reject(readError),
       clear: () => Promise.reject(quotaError),
     };
 
