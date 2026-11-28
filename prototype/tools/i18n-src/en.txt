@@ -1018,3 +1018,89 @@
 1018|QR list
 1019|Travel
 1020|Store brands
+1021|Meal plan
+1022|{a} – {b} · {n, plural, one {# meal} other {# meals}}
+1023|{n, plural, one {# serving} other {# servings}}
+1024|Swap
+1025|{name}: choose another meal
+1026|Share day
+1027|Share week
+1028|Prototype: sample plan. Use “Swap” to change a meal, then share an update.
+1029|{name}: share recipe
+1030|Share recipe
+1031|Share day plan
+1032|Share week plan
+1033|{date} · {n, plural, one {# meal} other {# meals}}
+1034|{name} · {portions}
+1035|Servings
+1036|Fewer servings
+1037|More servings
+1038|For whom? (stored only on this device)
+1039|e.g. Kitchen
+1040|Only you see this name. It is not part of the link.
+1041|Your name on the shared plan (optional)
+1042|Shown to the recipient as “From …”. The name is not verified: anyone can type any name when creating a link.
+1043|Shared so far
+1044|Shared with {label} on {date}
+1045|Changed since you shared it with {label} on {date}
+1046|+ {n} more
+1047|Share
+1048|Share again
+1049|Share update
+1050|Cancel
+1051|Done
+1052|Close
+1053|Please enter who the link is for.
+1054|Link ready
+1055|For {label}
+1056|Update · version {n}
+1057|Copy link
+1058|Link copied.
+1059|Copying is not possible. Select the link below.
+1060|Share …
+1061|Shared.
+1062|Too large for a QR code. Use “Copy link” or “Share …”.
+1063|A link you already sent stays valid. There is no way to take it back over the network.
+1064|Prototype: the link opens exactly this page. To test, open it in a second browser window.
+1065|QR code for the shared content
+1066|Recipe: {name} ({portions})
+1067|Day plan {date}
+1068|Week plan {a} – {b}
+1069|{when} · {slot}: {name} ({portions})
+1070|Open in Edovita:
+1071|Shared with you
+1072|A recipe
+1073|A day plan
+1074|A week plan
+1075|From {name}
+1076|This name is not verified. Anyone can type any name when creating a link.
+1077|This is an update of a plan you already have (version {n}).
+1078|You have already added this version.
+1079|{n, plural, one {# meal cannot be shown in this version.} other {# meals cannot be shown in this version.}}
+1080|Meals
+1081|Ingredients
+1082|Tap what you already have at home. Only the rest goes on your shopping list.
+1083|Already at home
+1084|{name}: already at home
+1085|{n} of {m} ingredients missing
+1086|Add missing to shopping list
+1087|Everything at home
+1088|Does not match your preferences
+1089|Nothing opened here yet. Open an Edovita link someone sent you.
+1090|Link rejected ({e}). Nothing was saved.
+1091|This is a preview. Nothing is saved until you confirm.
+1092|{n, plural, one {Add # ingredient?} other {Add # ingredients?}}
+1093|Check the list before it goes on your shopping list.
+1094|Add to shopping list
+1095|{n, plural, one {# ingredient added.} other {# ingredients added.}}
+1096|Fish and meat
+1097|Beef
+1098|Rice noodles
+1099|Shrimp
+1100|Wholemeal bread
+1101|Coconut milk
+1102|Polenta
+1103|Tortilla wraps
+1104|Hummus
+1105|Bok choy
+1106|Miso paste

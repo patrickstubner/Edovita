@@ -13,6 +13,7 @@
 <script src="theme.js"></script>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="logo-anim.css">
+<link rel="stylesheet" href="share.css">
 </head>
 <body>
 <div id="splash" role="img" aria-label="Edovita"><svg class="alogo once splash-logo" viewBox="0 0 1024 967" aria-hidden="true"><g id="symbol" transform="translate(162.0,50) scale(1.25)"><g class="a-bg"><rect id="bg" width="560" height="560" rx="135" fill="url(#edg)"/></g><g transform="translate(280,282) scale(1.15) translate(-285,-284)"><g class="a-fork"><g id="fork" transform="translate(272,500) rotate(30)" fill="#fff">
@@ -267,6 +268,7 @@
  </div>
  <div class="actions" role="group" aria-label="Aktionen">
   <button data-i18n="rezepte.einkaufsliste_offnen" class="btn line" data-go="einkauf"><svg class="ic s" aria-hidden="true"><use href="#i-cart"/></svg> Einkaufsliste öffnen</button>
+  <button data-i18n="sh.plan.title" class="btn line" data-go="plan"><svg class="ic s" aria-hidden="true"><use href="#i-book"/></svg> Essensplan</button>
  </div>
 </section>
 
@@ -666,6 +668,23 @@
  <div class="stack" id="markenBox"></div>
 </section>
 
+<!-- Share: meal plan (sender) and shared-with-you preview (recipient). Content is rendered by share-ui.js. -->
+<section data-i18n-a="data-title=sh.plan.title" class="screen" id="plan" data-title="Essensplan" data-tab="rezepte">
+ <div class="topbar"><button data-i18n-a="aria-label=onboarding.zuruck" class="back" data-back="rezepte" aria-label="Zurück"><svg class="ic " aria-hidden="true"><use href="#i-left"/></svg></button><div class="grow"><h1 data-i18n="sh.plan.title">Essensplan</h1><p class="cap" id="planSub"></p></div></div>
+ <div class="stack" id="planBox"></div>
+ <div class="actions" role="group" aria-label="Aktionen">
+  <button class="btn" id="planShareWeek"><svg class="ic s" aria-hidden="true"><use href="#i-link"/></svg> <span data-i18n="sh.plan.week">Woche teilen</span></button>
+ </div>
+</section>
+
+<section data-i18n-a="data-title=sh.rx.title" class="screen" id="geteilt" data-title="Geteilt mit dir" data-tab="rezepte">
+ <div class="topbar"><button data-i18n-a="aria-label=onboarding.zuruck" class="back" data-back="rezepte" aria-label="Zurück"><svg class="ic " aria-hidden="true"><use href="#i-left"/></svg></button><div class="grow"><h1 data-i18n="sh.rx.title">Geteilt mit dir</h1><p class="cap" id="geteiltSub"></p></div></div>
+ <div class="stack" id="geteiltBox"></div>
+ <div class="actions" role="group" aria-label="Aktionen" id="geteiltActions" hidden>
+  <button class="btn" id="shAdd"><svg class="ic s" aria-hidden="true"><use href="#i-cart"/></svg> <span data-i18n="sh.rx.add">Fehlendes auf die Einkaufsliste</span></button>
+ </div>
+</section>
+
 <nav data-i18n-a="aria-label=nav.hauptnavigation" class="tabbar" id="tabbar" aria-label="Hauptnavigation">
  <button data-i18n="heute.heute" class="tab" data-go="heute" data-tabid="heute"><svg class="ic " aria-hidden="true"><use href="#i-home"/></svg>Heute</button>
  <button data-i18n="erfassen.erfassen" class="tab" data-go="erfassen" data-tabid="erfassen"><svg class="ic " aria-hidden="true"><use href="#i-camera"/></svg>Erfassen</button>
@@ -697,5 +716,8 @@
 <script src="vendor/edo-qr.js" defer></script>
 <script src="app.js" defer></script>
 <script src="v1-features.js" defer></script>
+<script src="data/share-data.js" defer></script>
+<script src="share-core.js" defer></script>
+<script src="share-ui.js" defer></script>
 </body>
 </html>

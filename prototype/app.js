@@ -4,7 +4,7 @@
   // Alle Texte kommen aus locales/<code>/*.json (über i18n.js) und werden nur per textContent/setAttribute gesetzt.
   var I = window.EdoI18n;
   var T = function (k, v) { return I.t(k, v); };
-  var SCREENS = ['start','onboarding','onboarding2','onboarding3','onboarding4','daten','ziel','vorlieben','erinnerungen','hilfe','heute','details','erfassen','rezepte','einkauf','restaurant','woche','kraft','fortschritt','koerper','profil','partner','arzt','sprache','toene','datenschutz','rechtliches','reste','saison','eintipp','portionen','bardb','fenster','aktivitaet','qrshop','reise','marken'];
+  var SCREENS = ['start','onboarding','onboarding2','onboarding3','onboarding4','daten','ziel','vorlieben','erinnerungen','hilfe','heute','details','erfassen','rezepte','einkauf','restaurant','woche','kraft','fortschritt','koerper','profil','partner','arzt','sprache','toene','datenschutz','rechtliches','reste','saison','eintipp','portionen','bardb','fenster','aktivitaet','qrshop','reise','marken','plan','geteilt'];
   var GOALS = { lose: 1, gain: 1, keep: 1 };
   var gname = function (g) { return T('goal.' + g); };
   var state = { goal: 'lose', goalKcal: 1900, eaten: 720, protein: 48, target: 110, dinnerSaved: false,
@@ -12,7 +12,7 @@
     water: 750, waterGoal: 2250, pmode: 'sus', rate: 0.5, kcal: 1800, kcalConfAt: null, kcalSet: false, open: {}, extra: [], prefs: {}, rmeal: 'all', rprops: {},
     rem: { meals: true, weigh: true, photo: true, water: true },
     ratings: { oven_salmon: 5, thai_curry: 4, birchermuesli: 4, pho: 4, lentil_curry: 3 }, saved: { thai_curry: true, summer_rolls: true },
-    shop: { berries: 'cart', olive_oil: 'home' }, portion: 'm', foodQ: '',
+    shop: { berries: 'cart', olive_oil: 'home' }, shopAdd: {}, portion: 'm', foodQ: '',
     share: { p1: true, p2: true, p3: true, p4: true, p5: false }, pconn: 'qr', backup: false, bkAgree: false,
     sound: true, hymn: 'H1' };
   var BASE_WEIGHT = 78.4;
@@ -61,7 +61,7 @@
     shownOnce = true;
   }
   var shownOnce = false;
-  function route() { var h = (location.hash || '').replace(/^#\/?/, '') || 'start'; if (h.indexOf('einkauf#import=') === 0) h = 'einkauf'; h = h.split('?')[0].split('&')[0]; show(h); }
+  function route() { var h = (location.hash || '').replace(/^#\/?/, '') || 'start'; if (h.indexOf('einkauf#import=') === 0) h = 'einkauf'; if (h.indexOf('geteilt#import=') === 0) h = 'geteilt'; h = h.split('?')[0].split('&')[0]; show(h); }
   function go(id) {
     var cur = (location.hash || '').replace(/^#\/?/, '') || 'start';
     if (cur !== id) history_.push(cur);
@@ -767,6 +767,15 @@
     b.setAttribute('data-save', r.id); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? T('recipe.unsave') : T('recipe.save'));
     b.appendChild(icon('bookmark', on ? 'fill s' : 's')); return b;
   }
+  // Share hooks (share-ui.js loads after this file and calls refreshRecipes() once it is ready).
+  function appendShareBtn(parent, r) {
+    var b = window.EdoShareUI && window.EdoShareUI.recipeButton(r.id, rget('recipes', r.id));
+    if (b) parent.appendChild(b);
+  }
+  function appendShareCap(parent, r) {
+    var c = window.EdoShareUI && window.EdoShareUI.recipeCaption(r.id);
+    if (c) parent.appendChild(c);
+  }
   function renderRecipes() {
     var box = $('#recipeList'); box.textContent = '';
     var ok = rlist();
@@ -775,18 +784,18 @@
       var cui = mk('span', 'cui', rget('cuisines', r.cui));
       if (i === 0) {
         card = mk('div', 'card hcard recipe feat'); img.appendChild(cui); card.appendChild(img);
-        var body = mk('div', 'body stack'), top = mk('div', 'row top sp'); top.appendChild(mk('h2', 'grow', rget('recipes', r.id))); top.appendChild(saveBtn(r));
+        var body = mk('div', 'body stack'), top = mk('div', 'row top sp'); top.appendChild(mk('h2', 'grow', rget('recipes', r.id))); top.appendChild(saveBtn(r)); appendShareBtn(top, r);
         body.appendChild(top);
         var tr = mk('div', 'row sp'); tr.appendChild(mk('span', 'chip', T('recipe.top'))); tr.appendChild(stars(r)); body.appendChild(tr);
-        body.appendChild(recipeMeta(r));
+        body.appendChild(recipeMeta(r)); appendShareCap(body, r);
         var bd = recipeBadges(); if (bd) body.appendChild(bd);
         var add = mk('button', 'btn line'); add.setAttribute('data-addlist', r.id); add.appendChild(icon('cart', 's')); add.appendChild(document.createTextNode(' ' + T('recipe.addlist')));
         body.appendChild(add); card.appendChild(body);
       } else {
         card = mk('div', 'card recipe sm'); card.appendChild(img);
         var g = mk('div', 'grow'), tg = mk('div', 'row sp');
-        tg.appendChild(mk('div', 'tg', T('meal.' + r.meal) + ' · ' + rget('cuisines', r.cui))); tg.appendChild(saveBtn(r));
-        g.appendChild(tg); g.appendChild(mk('h3', '', rget('recipes', r.id))); g.appendChild(recipeMeta(r)); g.appendChild(stars(r));
+        tg.appendChild(mk('div', 'tg', T('meal.' + r.meal) + ' · ' + rget('cuisines', r.cui))); tg.appendChild(saveBtn(r)); appendShareBtn(tg, r);
+        g.appendChild(tg); g.appendChild(mk('h3', '', rget('recipes', r.id))); g.appendChild(recipeMeta(r)); g.appendChild(stars(r)); appendShareCap(g, r);
         card.appendChild(g);
       }
       box.appendChild(card);
@@ -806,35 +815,59 @@
 
   // ---------- Einkaufsliste: offen / im Korb / schon zu Hause ----------
   var SHOP = [
-    { id: 'broccoli', grp: 'veg', q: function () { return '500 g'; }, has: [] },
-    { id: 'berries', grp: 'veg', q: function () { return '250 g'; }, has: [] },
-    { id: 'yogurt', grp: 'dairy', q: function () { return '500 g'; }, has: ['dairy'] },
-    { id: 'eggs', grp: 'dairy', q: function () { return T('shop.pcs', { n: 6 }); }, has: ['egg'] },
-    { id: 'chickpeas', grp: 'pantry', q: function () { return '400 g'; }, has: [] },
-    { id: 'quinoa', grp: 'pantry', q: function () { return '500 g'; }, has: [] },
-    { id: 'nuts', grp: 'pantry', q: function () { return '200 g'; }, has: ['nuts'] },
-    { id: 'olive_oil', grp: 'pantry', q: function () { return T('shop.bottle', { n: 1 }); }, has: [] }
+    { id: 'broccoli', grp: 'veg', base: { amt: 500, unit: 'g' }, has: [] },
+    { id: 'berries', grp: 'veg', base: { amt: 250, unit: 'g' }, has: [] },
+    { id: 'yogurt', grp: 'dairy', base: { amt: 500, unit: 'g' }, has: ['dairy'] },
+    { id: 'eggs', grp: 'dairy', base: { amt: 6, unit: 'pc' }, has: ['egg'] },
+    { id: 'chickpeas', grp: 'pantry', base: { amt: 400, unit: 'g' }, has: [] },
+    { id: 'quinoa', grp: 'pantry', base: { amt: 500, unit: 'g' }, has: [] },
+    { id: 'nuts', grp: 'pantry', base: { amt: 200, unit: 'g' }, has: ['nuts'] },
+    { id: 'olive_oil', grp: 'pantry', base: { amt: 1, unit: 'bottle' }, has: [] }
   ];
+  var SHOP_GROUPS = ['veg', 'dairy', 'fishmeat', 'pantry'];
+  // Items added from a shared recipe/plan (share-ui.js) live in state.shopAdd: ingredient id -> { grp, parts: [{ amt, unit }] }.
+  function shopAll() {
+    var out = SHOP.slice();
+    Object.keys(state.shopAdd).forEach(function (id) {
+      if (!SHOP.some(function (x) { return x.id === id; })) out.push({ id: id, grp: state.shopAdd[id].grp, base: null, has: [] });
+    });
+    return out;
+  }
+  function unitText(amt, unit) {
+    if (unit === 'pc') return T('shop.pcs', { n: amt });
+    if (unit === 'bottle') return T('shop.bottle', { n: amt });
+    return I.num(amt, amt % 1 ? 1 : 0) + ' ' + unit;
+  }
+  function shopQ(it) {
+    var parts = it.base ? [{ amt: it.base.amt, unit: it.base.unit }] : [];
+    var add = Object.prototype.hasOwnProperty.call(state.shopAdd, it.id) ? state.shopAdd[it.id] : null;
+    if (add) add.parts.forEach(function (x) {
+      var hit = parts.filter(function (y) { return y.unit === x.unit; })[0];
+      if (hit) hit.amt = Math.round((hit.amt + x.amt) * 10) / 10; else parts.push({ amt: x.amt, unit: x.unit });
+    });
+    return parts.map(function (x) { return unitText(x.amt, x.unit); }).join(' + ');
+  }
+  function ingName(id) { var v = rget('ingredients', id); return v && v !== id ? v : T('ing.' + id); }
   var SHOP_ST = { open: 1, cart: 1, home: 1 };
   function shopRow(it, st) {
-    var row = mk('div', 'shoprow' + (st === 'cart' ? ' incart' : st === 'home' ? ' athome' : '')), nm = rget('ingredients', it.id);
+    var row = mk('div', 'shoprow' + (st === 'cart' ? ' incart' : st === 'home' ? ' athome' : '')), nm = ingName(it.id);
     if (st === 'home') {
       var c0 = mk('span', 'circ sm'); c0.appendChild(icon('home', 's')); row.appendChild(c0);
-      var g0 = mk('span', 'grow'); g0.appendChild(mk('span', 'nm', nm)); g0.appendChild(mk('small', 'cap', ' ' + it.q())); row.appendChild(g0);
+      var g0 = mk('span', 'grow'); g0.appendChild(mk('span', 'nm', nm)); g0.appendChild(mk('small', 'cap', ' ' + shopQ(it))); row.appendChild(g0);
       var u = mk('button', 'havebtn', T('shop.undo')); u.setAttribute('data-shop', it.id + ':open'); row.appendChild(u); return row;
     }
     var b = mk('button', 'chk grow' + (st === 'cart' ? ' on' : ''));
     b.setAttribute('data-shop', it.id + ':' + (st === 'cart' ? 'open' : 'cart')); b.setAttribute('aria-pressed', st === 'cart' ? 'true' : 'false');
     b.setAttribute('aria-label', T(st === 'cart' ? 'shop.fromcart' : 'shop.tocart', { name: nm }));
     var cb = mk('span', 'cb'); cb.appendChild(icon('check')); b.appendChild(cb);
-    b.appendChild(mk('span', 'nm grow', nm)); b.appendChild(mk('span', 'cap', it.q())); row.appendChild(b);
+    b.appendChild(mk('span', 'nm grow', nm)); b.appendChild(mk('span', 'cap', shopQ(it))); row.appendChild(b);
     if (st !== 'cart') { var h = mk('button', 'havebtn', T('shop.have')); h.setAttribute('data-shop', it.id + ':home'); row.appendChild(h); }
     return row;
   }
   function renderShop() {
     var box = $('#shopList'); if (!box) return; box.textContent = '';
-    var vis = SHOP.filter(function (it) { return allowed(it.has); }), stOf = function (it) { return state.shop[it.id] || 'open'; };
-    ['veg', 'dairy', 'pantry'].forEach(function (g) {
+    var vis = shopAll().filter(function (it) { return allowed(it.has); }), stOf = function (it) { return state.shop[it.id] || 'open'; };
+    SHOP_GROUPS.forEach(function (g) {
       var its = vis.filter(function (it) { return it.grp === g && stOf(it) === 'open'; }); if (!its.length) return;
       var w = mk('div'); w.appendChild(mk('p', 'grph', T('shop.grp.' + g))); var c = mk('div', 'card');
       its.forEach(function (it) { c.appendChild(shopRow(it, 'open')); }); w.appendChild(c); box.appendChild(w);
@@ -1366,7 +1399,7 @@
     }
     if (el.hasAttribute('data-shop')) {
       var sh = el.getAttribute('data-shop').split(':');
-      if (SHOP.some(function (x) { return x.id === sh[0]; }) && SHOP_ST[sh[1]]) { state.shop[sh[0]] = sh[1]; renderShop(); }
+      if (shopAll().some(function (x) { return x.id === sh[0]; }) && SHOP_ST[sh[1]]) { state.shop[sh[0]] = sh[1]; renderShop(); }
       return;
     }
     if (el.hasAttribute('data-portion')) { var po = el.getAttribute('data-portion'); if (PORTION[po]) { state.portion = po; renderFood(); } return; }
@@ -1441,15 +1474,37 @@
       k = Math.round(Number(k) || 0);
       if (k > 0) { state.goalKcal = Math.round((state.goalKcal + k) / 50) * 50; render(); }
     },
+    // Used by share-ui.js (recipes, plan, shopping list)
+    refreshRecipes: function () { renderRecipes(); },
+    recipes: function () { return RECIPES.map(function (r) { return { id: r.id, meal: r.meal, has: r.has.slice() }; }); },
+    recipeTitle: function (id) { return rget('recipes', id); },
+    recipeAllowed: function (id) { var r = RECIPES.filter(function (x) { return x.id === id; })[0]; return !!r && allowed(r.has); },
+    ingredientName: ingName,
+    shopHome: function (id) { return state.shop[id] === 'home'; },
+    // items: [{ id, grp, amt, unit }], ids and units are validated by the caller (share-ui.js); here only re-checked.
+    addShopIngredients: function (items) {
+      var n = 0;
+      (items || []).forEach(function (it) {
+        if (!it || typeof it.id !== 'string' || !/^[a-z0-9_]{1,30}$/.test(it.id) || it.id === '__proto__' || SHOP_GROUPS.indexOf(it.grp) === -1) return;
+        if (['g', 'ml', 'pc'].indexOf(it.unit) === -1 || typeof it.amt !== 'number' || !isFinite(it.amt) || it.amt <= 0 || it.amt > 100000) return;
+        var cur = Object.prototype.hasOwnProperty.call(state.shopAdd, it.id) ? state.shopAdd[it.id] : (state.shopAdd[it.id] = { grp: it.grp, parts: [] });
+        var hit = cur.parts.filter(function (y) { return y.unit === it.unit; })[0];
+        if (hit) hit.amt = Math.round((hit.amt + it.amt) * 10) / 10; else cur.parts.push({ amt: it.amt, unit: it.unit });
+        state.shop[it.id] = 'open';
+        n++;
+      });
+      renderShop();
+      return n;
+    },
     shopSnapshot: function () {
-      return SHOP.filter(function (it) { return allowed(it.has); }).map(function (it) {
-        return { id: it.id, name: rget('ingredients', it.id) || it.id, st: state.shop[it.id] || 'open' };
+      return shopAll().filter(function (it) { return allowed(it.has); }).map(function (it) {
+        return { id: it.id, name: ingName(it.id), st: state.shop[it.id] || 'open' };
       });
     },
     applyShopImport: function (items) {
       (items || []).forEach(function (it) {
         if (!it || !it.id) return;
-        if (SHOP.some(function (x) { return x.id === it.id; })) state.shop[it.id] = it.st || 'open';
+        if (shopAll().some(function (x) { return x.id === it.id; })) state.shop[it.id] = it.st || 'open';
       });
       renderShop(); toast(T('qrshop.imported', { n: String((items || []).length) }));
     }

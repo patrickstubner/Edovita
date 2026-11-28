@@ -1,6 +1,16 @@
 # Edovita – Klick-Prototyp v5
 Statischer, mobile-first Klick-Prototyp (HTML/CSS/Vanilla-JS, keine Laufzeit-Abhängigkeiten, keine echten Daten). Einstieg: **`index.html`** (Startbildschirm `#/start`). Für Töne über einen lokalen Server öffnen (z. B. `python3 -m http.server`), per Doppelklick geht alles ausser Audio je nach Browser.
 
+## v5.5-share – Rezepte und Pläne teilen (28.11.2026, lokal auf Branch `proto/share-recipes-plans`, nicht deployt)
+
+**Basis:** `main` `ae06d69e`.
+
+- **Teilen:** Rezept (Link-Symbol an jeder Rezeptkarte), Tagesplan und Wochenplan (neuer Bildschirm «Essensplan», erreichbar über Rezepte → Essensplan). Dialog: Für wen (nur lokal), eigener Name (optional, wird gemerkt), Portionen bei Rezepten; danach Link und QR, «Link kopieren», «Teilen …».
+- **Verlauf (nur lokal):** «Geteilt mit Person A am 28.11.2026», Hinweis «Geändert, seit du es … geteilt hast», Knopf «Aktualisierung teilen» (gleiche Share-ID, Version +1).
+- **Empfang:** Link `#/geteilt#import=…` öffnet eine Vorschau «Geteilt mit dir» mit «Von <Name>» und Hinweis «nicht geprüft». Zutaten antippen = schon zu Hause; «Fehlendes auf die Einkaufsliste» öffnet einen Bestätigungsdialog, erst danach wird die Einkaufsliste ergänzt. Kein Planimport.
+- **Testen ohne zweites Gerät:** Link kopieren und in einem privaten Fenster öffnen. Die Dateien liegen unter `share-core.js` (Logik, Tests: `node --test tests/share-core.test.mjs`), `share-ui.js`, `share.css`, `data/share-data.js` (erfundene Zutatenmengen für 15 Rezepte).
+- Einkaufsliste: Verlauf/Absender kommt später (Entscheidung Q4).
+
 ## Neu in v5 (6. November 2026)
 - **Mehrsprachig: DE (Quelle), EN (Fallback), FR, IT, ES, JA.** Struktur `locales/<code>/{meta,ui,legal,recipes,store}.json` + `locales/languages.json` (aktive und geplante Sprachen). Übersetzungen sind Entwürfe (`reviewed=false`), `legalApproved=true` ist simuliert (`legalNote`).
   - **Wo ändern:** Startbildschirm (mit Erkennung der Gerätesprache), Sprach-Chip oben im Onboarding, Profil → Sprache und Ton → Sprache.
