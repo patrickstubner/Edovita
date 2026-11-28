@@ -1,0 +1,71 @@
+/* Edovita prototype: sharing recipes and plans (dialogs, plan screen, receive preview).
+   Classes only (no inline styles: CSP style-src 'self'). Reuses the theme variables from styles.css. */
+.toast{z-index:70}
+.sh-share{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;color:var(--t2);flex:none}
+.sh-share:focus-visible{outline:3px solid var(--pd);outline-offset:2px}
+.sh-cap{display:block;margin-top:6px;color:var(--pd);font-size:14px;font-weight:600}
+.sh-cap.changed{color:var(--warnt);background:var(--warn);border-radius:10px;padding:3px 8px;display:inline-block}
+
+/* dialogs */
+.sh-back{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sh-card{background:var(--w);color:var(--t);width:100%;max-width:480px;max-height:94dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:24px 24px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.sh-card>*+*{margin-top:14px}
+.sh-card h2{font-size:22px}
+.sh-card h2:focus{outline:none}
+.sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sh-field{display:flex;flex-direction:column;gap:6px}
+.sh-field label,.sh-lbl{font-weight:700;font-size:16px}
+.sh-field .inp{width:100%}
+.sh-hint{color:var(--t2);font-size:14px;font-weight:500}
+.sh-err{color:var(--bad-t);font-weight:700;font-size:15px}
+.sh-chips{display:flex;flex-wrap:wrap;gap:8px}
+.sh-chips .fchip{min-height:44px;padding:8px 14px}
+.sh-hist{background:var(--ps);border-radius:16px;padding:12px 14px}
+.sh-hist b{display:block;font-size:14px;color:var(--t2);letter-spacing:.4px;margin-bottom:6px}
+.sh-hist button{display:block;width:100%;min-height:44px;text-align:start;padding:6px 0;font-size:16px;font-weight:600;color:var(--pd)}
+.sh-hist button+button{border-top:1px solid var(--b)}
+.sh-hist button.changed{color:var(--warnt)}
+.sh-hist button:focus-visible{outline:3px solid var(--pd);outline-offset:2px}
+.sh-qr{display:grid;place-items:center;padding:6px 0}
+.sh-qr svg{width:min(100%,330px);height:auto;border-radius:12px;background:#fff}
+.sh-link{width:100%;min-height:84px;border:1.5px solid var(--bf);border-radius:14px;padding:10px 12px;font:inherit;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--w);color:var(--t);word-break:break-all;resize:none}
+.sh-status{min-height:22px;font-weight:600;color:var(--pd);font-size:15px}
+.sh-row{display:flex;gap:10px}
+.sh-row .btn{flex:1;min-height:52px;font-size:17px}
+.sh-stepwrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sh-stepwrap .step output{min-width:110px}
+
+/* plan screen */
+.sh-day{display:block}
+.sh-day>.row{margin-bottom:8px}
+.sh-meal{display:flex;align-items:center;gap:10px;min-height:56px}
+.sh-meal+.sh-meal{border-top:1px solid var(--b)}
+.sh-meal .tg{font-size:13px;font-weight:700;color:var(--t2);letter-spacing:.4px;text-transform:uppercase}
+.sh-meal .nm{font-weight:700;display:block}
+.sh-meal .swap{flex:none;border:1.5px solid var(--bf);border-radius:18px;padding:6px 12px;font-weight:700;font-size:14px;color:var(--t2);background:var(--w);min-height:44px}
+.sh-meal .swap:focus-visible{outline:3px solid var(--pd);outline-offset:2px}
+.sh-weekcard .sh-cap{margin-top:8px}
+
+/* receive preview */
+.sh-from{display:flex;gap:12px;align-items:flex-start}
+.sh-from b{font-size:19px;display:block}
+.sh-rx-note{color:var(--t2);font-size:14px}
+.sh-tick{display:flex;gap:14px;align-items:center;min-height:56px;width:100%;text-align:start}
+.sh-tick+.sh-tick{border-top:1px solid var(--b)}
+.sh-tick .cb .ic{opacity:0}
+.sh-tick[aria-pressed=true] .cb{background:var(--p);border-color:var(--p)}
+.sh-tick[aria-pressed=true] .cb .ic{opacity:1}
+.sh-tick[aria-pressed=true] .nm{color:var(--t2);text-decoration:line-through}
+.sh-tick:focus-visible{outline:3px solid var(--pd);outline-offset:2px}
+.sh-list{list-style:none}
+.sh-list li{display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center}
+.sh-list li+li{border-top:1px solid var(--b)}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+
+.sh-daybtn{border:1.5px solid var(--bf);border-radius:20px;padding:8px 14px;min-height:44px;font-weight:700;font-size:15px;color:var(--pd);background:var(--w)}
+.sh-daybtn:focus-visible{outline:3px solid var(--pd);outline-offset:2px}
+.sh-day{margin-top:16px}
+.sh-day .sh-cap{margin:0 0 8px}
+.sh-dayhead{margin-top:10px;font-weight:700}
+.sh-meal .chip{margin-top:6px;font-size:13px;padding:3px 10px}
+.sh-weekcard{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}

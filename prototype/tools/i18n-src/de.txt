@@ -1018,3 +1018,89 @@
 1018|QR-Liste
 1019|Reise
 1020|Hausmarken
+1021|Essensplan
+1022|{a} – {b} · {n, plural, one {# Gericht} other {# Gerichte}}
+1023|{n, plural, one {# Portion} other {# Portionen}}
+1024|Tauschen
+1025|{name}: anderes Gericht wählen
+1026|Tag teilen
+1027|Woche teilen
+1028|Prototyp: Beispielplan. Mit «Tauschen» wechselst du ein Gericht und kannst danach eine Aktualisierung teilen.
+1029|{name}: Rezept teilen
+1030|Rezept teilen
+1031|Tagesplan teilen
+1032|Wochenplan teilen
+1033|{date} · {n, plural, one {# Gericht} other {# Gerichte}}
+1034|{name} · {portions}
+1035|Portionen
+1036|Weniger Portionen
+1037|Mehr Portionen
+1038|Für wen? (nur auf diesem Gerät gespeichert)
+1039|z. B. Küche
+1040|Nur du siehst diesen Namen. Er steckt nicht im Link.
+1041|Dein Name auf dem geteilten Plan (optional)
+1042|Wird beim Empfang als «Von …» angezeigt. Der Name ist nicht geprüft: Jede Person kann beim Erstellen eines Links einen beliebigen Namen angeben.
+1043|Bisher geteilt
+1044|Geteilt mit {label} am {date}
+1045|Geändert, seit du es am {date} mit {label} geteilt hast
+1046|+ {n} weitere
+1047|Teilen
+1048|Erneut teilen
+1049|Aktualisierung teilen
+1050|Abbrechen
+1051|Fertig
+1052|Schliessen
+1053|Bitte gib an, für wen der Link ist.
+1054|Link bereit
+1055|Für {label}
+1056|Aktualisierung · Version {n}
+1057|Link kopieren
+1058|Link kopiert.
+1059|Kopieren nicht möglich. Markiere den Link unten.
+1060|Teilen …
+1061|Geteilt.
+1062|Zu gross für einen QR-Code. Nutze «Link kopieren» oder «Teilen …».
+1063|Ein bereits gesendeter Link bleibt gültig. Es gibt kein Zurücknehmen über das Netz.
+1064|Prototyp: Der Link öffnet genau diese Seite. Zum Testen öffnest du ihn in einem zweiten Browserfenster.
+1065|QR-Code zum geteilten Inhalt
+1066|Rezept: {name} ({portions})
+1067|Tagesplan {date}
+1068|Wochenplan {a} – {b}
+1069|{when} · {slot}: {name} ({portions})
+1070|In Edovita öffnen:
+1071|Geteilt mit dir
+1072|Ein Rezept
+1073|Ein Tagesplan
+1074|Ein Wochenplan
+1075|Von {name}
+1076|Dieser Name ist nicht geprüft. Jede Person kann beim Erstellen eines Links einen beliebigen Namen angeben.
+1077|Das ist eine Aktualisierung eines Plans, den du schon hast (Version {n}).
+1078|Diese Version hast du schon übernommen.
+1079|{n, plural, one {# Gericht kann in dieser Version nicht angezeigt werden.} other {# Gerichte können in dieser Version nicht angezeigt werden.}}
+1080|Gerichte
+1081|Zutaten
+1082|Tippe an, was schon zu Hause ist. Danach kommt nur der Rest auf deine Einkaufsliste.
+1083|Schon zu Hause
+1084|{name}: schon zu Hause
+1085|{n} von {m} Zutaten fehlen
+1086|Fehlendes auf die Einkaufsliste
+1087|Alles zu Hause
+1088|Passt nicht zu deinen Vorlieben
+1089|Hier ist noch nichts geöffnet. Öffne einen Edovita-Link, den dir jemand geschickt hat.
+1090|Link abgelehnt ({e}). Es wurde nichts gespeichert.
+1091|Das ist eine Vorschau. Es wird nichts gespeichert, bis du bestätigst.
+1092|{n, plural, one {# Zutat hinzufügen?} other {# Zutaten hinzufügen?}}
+1093|Prüfe die Liste, bevor sie auf deine Einkaufsliste kommt.
+1094|Zur Einkaufsliste hinzufügen
+1095|{n, plural, one {# Zutat hinzugefügt.} other {# Zutaten hinzugefügt.}}
+1096|Fisch und Fleisch
+1097|Rindfleisch
+1098|Reisnudeln
+1099|Crevetten
+1100|Vollkornbrot
+1101|Kokosmilch
+1102|Polenta
+1103|Wraps
+1104|Hummus
+1105|Pak Choi
+1106|Misopaste

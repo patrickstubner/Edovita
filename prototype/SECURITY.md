@@ -1,3 +1,28 @@
+# Sicherheitsprüfung v5.5-share (28. November 2026, Europe/Zurich) – Teilen von Rezepten und Plänen (Prototyp, lokal, nicht deployt)
+
+**Basis:** `main` `ae06d69e`.
+
+**Umfang:** neue Dateien `share-core.js`, `share-ui.js`, `share.css`, `data/share-data.js`, `tests/share-core.test.mjs`; Änderungen in `app.js`, `index.html`, `build-worker.py` und den Sprachdateien (+86 Schlüssel × 7 Sprachen). Branch `proto/share-recipes-plans`, nichts gepusht.
+
+**Prüfmethode:** Code-Review, 16 Node-Tests (`node --test tests/share-core.test.mjs`), Headless-Chromium-Angriffsläufe (feindliche Links, manipulierter localStorage, QR-Kapazität), statische Suche nach `innerHTML`/`eval`/Inline-Styles/Geheimnissen.
+
+| # | Befund | Schwere | Status |
+|---|--------|---------|--------|
+| 1 | Absendername im Link ist nicht geprüft (Spoofing/Phishing möglich: «Von <beliebig>»). | Mittel (Produktrisiko, kein Code-Fehler) | Gemildert: fester Hinweis «Dieser Name ist nicht geprüft» neben dem Namen, kein Link, kein Vertrauensstatus, Name nur als Text. Signierung ist eine offene Entscheidung (Spec). |
+| 2 | Link-Inhalt wird nie automatisch übernommen (Schwäche des Einkaufslisten-Imports wurde nicht wiederholt): Vorschau, dann Bestätigungsdialog mit Liste, erst dann Schreiben. Vor der Bestätigung wird nichts gespeichert (geprüft: localStorage bleibt leer). | Behoben (Design) | OK |
+| 3 | Eingabevalidierung: strikte Schlüssel-Whitelist, feste Typen und Wertebereiche, Datumsprüfung, Rezept-ID-Muster, unbekannte IDs werden verworfen, `__proto__`/`constructor`/`prototype` als Schlüssel werden abgelehnt, Fehlercodes sind fest (kein Echo der Eingabe). 16 Tests grün. | – | OK |
+| 4 | Grössenlimits: 4000 Zeichen Base64url, 3000 Zeichen JSON, max. 28 Gerichte, Namen max. 40 Zeichen; Prüfung vor dem Dekodieren. Schlimmster Fall des Absenders (7 Tage × 4 Mahlzeiten, 40 CJK-Zeichen als Name): 1549 Zeichen JSON / 2172 Base64url. | – | OK |
+| 5 | XSS: alle dynamischen Texte nur über `textContent`/`setAttribute`; kein `innerHTML`; QR-SVG kommt aus dem eingebundenen Generator und wird per `DOMParser` mit `parsererror`-Prüfung eingefügt (wie bisher). Feindliche Links (`<img onerror>`, `javascript:`, Bidi-Zeichen) und manipulierter localStorage (HTML in Namen/Plan/Verlauf): 0 eingeschleuste Knoten, 0 `alert`, 0 Konsolenfehler. | – | OK |
+| 6 | CSP unverändert (`default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'` …), keine Inline-Styles, keine Inline-Skripte, kein Netzwerkzugriff. | – | OK |
+| 7 | Abhängigkeiten unverändert (nur der bestehende `qrcode-generator`), keine neuen Pakete, kein Build-Schritt. Keine Geheimnisse im Code (Suche negativ). | – | OK |
+| 8 | Datenschutz: Verlauf («Geteilt mit …», Absendername, Empfangsprotokoll) nur in `localStorage` (`edovita.share.v1`), nie im Link. Der Link enthält Inhalt und Absendername im Klartext (Fragment, geht nicht an Server, kann aber in Chat-Verläufen bleiben). Ein versendeter Link lässt sich nicht zurückrufen. | Niedrig (Hinweis im Dialog) | Offen für Produkt-Text |
+| 9 | Namensfilter entfernt `< > & " '` und Steuer-/Bidi-/Zero-Width-Zeichen (aus «O'Brien» wird «O Brien»). Absichtlich streng (Defense in Depth), könnte für die Hauptapp gelockert werden, da `textContent` ohnehin schützt. | Niedrig (Funktion) | Offen |
+| 10 | Dasselbe Teilen-Link zweimal bestätigen addiert die Mengen doppelt; der Hinweis «Du hast diese Version schon hinzugefügt» verhindert es nicht. | Niedrig (UX) | Offen |
+| 11 | QR-Kapazität: Fehlerkorrektur M bis ca. 2330 Zeichen URL, danach L bis ca. 2950, sonst Hinweistext ohne QR. Schlimmster realer Fall (2172 + Adresse) liegt darunter. | – | OK |
+| 12 | Snapshot-Hash (FNV-1a) dient nur der Anzeige «geändert», nicht der Sicherheit. Die Share-ID ist 10 Zeichen aus `crypto.getRandomValues`, ohne Geheimnis-Funktion. | – | OK |
+
+**Keine kritischen oder hohen Befunde.** Entscheidungen über Behebung/Lockerung liegen beim Projektinhaber.
+
 # Sicherheitsprüfung v5.4 (6. November 2026, Europe/Zurich)
 
 **Stand:** deployt auf die Live-Demo (6.11.2026, ~18:09 Europe/Zurich). Backup: lokale Sicherung v53.

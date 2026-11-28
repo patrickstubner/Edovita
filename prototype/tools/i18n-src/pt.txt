@@ -1018,3 +1018,89 @@
 1018|Lista QR
 1019|Viagem
 1020|Marcas
+1021|Plano de refeições
+1022|{a} – {b} · {n, plural, one {# prato} other {# pratos}}
+1023|{n, plural, one {# porção} other {# porções}}
+1024|Trocar
+1025|{name}: escolher outro prato
+1026|Compartilhar o dia
+1027|Compartilhar a semana
+1028|Protótipo: plano de exemplo. Com «Trocar» você muda um prato e depois pode compartilhar uma atualização.
+1029|{name}: compartilhar a receita
+1030|Compartilhar a receita
+1031|Compartilhar o plano do dia
+1032|Compartilhar o plano da semana
+1033|{date} · {n, plural, one {# prato} other {# pratos}}
+1034|{name} · {portions}
+1035|Porções
+1036|Menos porções
+1037|Mais porções
+1038|Para quem? (salvo apenas neste dispositivo)
+1039|ex.: Cozinha
+1040|Só você vê este nome. Ele não faz parte do link.
+1041|Seu nome no plano compartilhado (opcional)
+1042|Mostrado ao destinatário como «De …». O nome não é verificado: qualquer pessoa pode digitar qualquer nome ao criar um link.
+1043|Compartilhado até agora
+1044|Compartilhado com {label} em {date}
+1045|Alterado desde que você compartilhou com {label} em {date}
+1046|+ {n} mais
+1047|Compartilhar
+1048|Compartilhar de novo
+1049|Compartilhar a atualização
+1050|Cancelar
+1051|Concluído
+1052|Fechar
+1053|Informe para quem é o link.
+1054|Link pronto
+1055|Para {label}
+1056|Atualização · versão {n}
+1057|Copiar link
+1058|Link copiado.
+1059|Não foi possível copiar. Selecione o link abaixo.
+1060|Compartilhar …
+1061|Compartilhado.
+1062|Grande demais para um QR code. Use «Copiar link» ou «Compartilhar …».
+1063|Um link já enviado continua válido. Não é possível retirá-lo pela rede.
+1064|Protótipo: o link abre exatamente esta página. Para testar, abra-o em uma segunda janela do navegador.
+1065|QR code do conteúdo compartilhado
+1066|Receita: {name} ({portions})
+1067|Plano do dia {date}
+1068|Plano da semana {a} – {b}
+1069|{when} · {slot}: {name} ({portions})
+1070|Abrir no Edovita:
+1071|Compartilhado com você
+1072|Uma receita
+1073|Um plano do dia
+1074|Um plano da semana
+1075|De {name}
+1076|Este nome não é verificado. Qualquer pessoa pode digitar qualquer nome ao criar um link.
+1077|Esta é uma atualização de um plano que você já tem (versão {n}).
+1078|Você já adicionou esta versão.
+1079|{n, plural, one {# prato não pode ser mostrado nesta versão.} other {# pratos não podem ser mostrados nesta versão.}}
+1080|Pratos
+1081|Ingredientes
+1082|Toque no que você já tem em casa. Só o restante vai para sua lista de compras.
+1083|Já em casa
+1084|{name}: já em casa
+1085|Faltam {n} de {m} ingredientes
+1086|Adicionar o que falta à lista
+1087|Tudo em casa
+1088|Não combina com suas preferências
+1089|Nada aberto ainda. Abra um link do Edovita que alguém enviou para você.
+1090|Link recusado ({e}). Nada foi salvo.
+1091|Esta é uma prévia. Nada é salvo até você confirmar.
+1092|{n, plural, one {Adicionar # ingrediente?} other {Adicionar # ingredientes?}}
+1093|Confira a lista antes que ela vá para sua lista de compras.
+1094|Adicionar à lista de compras
+1095|{n, plural, one {# ingrediente adicionado.} other {# ingredientes adicionados.}}
+1096|Peixe e carne
+1097|Carne bovina
+1098|Macarrão de arroz
+1099|Camarão
+1100|Pão integral
+1101|Leite de coco
+1102|Polenta
+1103|Tortilhas
+1104|Homus
+1105|Bok choy
+1106|Pasta de missô
