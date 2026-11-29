@@ -422,7 +422,7 @@ Details: `docs/architektur/issues-entwuerfe.md`, `docs/architektur/ablaufplan-un
 
 ## Offen / Entscheide nötig (wer?)
 - Nährwerte für 12 fehlende Lebensmittel (USDA) und 2 Näherungen (`rice_noodles`, `thai_basil`), Pho-Salzgehalt (5,7 g/Portion ohne Fischsauce), Probekochen, JA/PT-Namen gegenlesen (offen bis 26.11.) – Projektinhaber
-- Vor Release: Entwicklungs-Route `#/status` (`StatusPage`) und Platzhaltertexte entfernen; Rechtstexte und medizinische Grenzwerte prüfen – Projektinhaber
+- Vor Release: Rechtstexte und medizinische Grenzwerte prüfen – Projektinhaber
 
 ## PR-Status (23.11.2026)
 - Gemergt auf `main` (`1ef9b440`): PR `#1`–`#5`, `#14` (pnpm & ADR-006 Rstest), `#15` (E0 Scaffold), `#22` (E0b GitHub Pages), `#23` (Nachzug Stabschef-Hinweise & H1/N1 Deploy-Absicherung), `#24` (E1 Domäne, Katalog, Rezept-Schema, Inhaltsprüfung), Dependabot-Updates (inkl. TypeScript 6.0.3), `#26` (E2 Mehrsprachigkeit & E1-Nachzüge N1/N2) sowie `#27` (E3 Lokale Speicherung mit Dexie & Repositories inkl. F1/F2/F3a).

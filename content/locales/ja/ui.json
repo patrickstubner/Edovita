@@ -491,7 +491,7 @@
   "heute.plan.open_plan": "プランを開く",
   "heute.meal.mark_eaten": "食べたとして記録",
   "heute.meal.marked_eaten": "摂取済み",
-  "heute.meal.portions": "{n}人分",
+  "heute.meal.portions": "{n, plural, one {#人分} other {#人分}}",
   "heute.low_kcal_banner": "カスタムカロリー目標の確認待ちです。現在は安全な基準値 {safe} kcal が適用されています。",
   "heute.low_kcal_action": "プロフィールで確認",
   "heute.disclaimer_link": "健康・法的注意事項"
