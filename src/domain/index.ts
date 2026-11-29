@@ -176,6 +176,12 @@ export {
 } from './profile.ts';
 
 export {
+  profileAfterWeightLogChange,
+  type WeightLogSyncInput,
+  type WeightLogSyncResult,
+} from './weightLogSync.ts';
+
+export {
   CUISINE_ID_RE,
   FOOD_ID_RE,
   LANG_CODE_RE,

@@ -630,5 +630,7 @@
   "datenschutz.wipe.confirm": "Supprimer toutes les données de cet appareil ?",
   "datenschutz.wipe.body": "Cela retire le profil, le journal du poids, le plan des repas et la liste de courses de cet appareil.",
   "datenschutz.wipe.apply": "Tout supprimer",
-  "datenschutz.wipe.cancel": "Annuler"
+  "datenschutz.wipe.cancel": "Annuler",
+  "weight.date.invalid": "Indique une date valide.",
+  "weight.goal.restored": "Ton poids est de nouveau dans la zone. La perte de poids est à nouveau possible."
 }

@@ -105,6 +105,16 @@ html[data-eff='dark'] .edo-btn-secondary {
   background: var(--edo-surface);
 }
 
+.edo-btn-danger {
+  background: var(--edo-bad-text);
+  color: #fff;
+}
+
+html[data-eff='dark'] .edo-btn-danger {
+  background: var(--edo-bad-text);
+  color: #2a0d0b;
+}
+
 .edo-card {
   background: var(--edo-surface);
   border-radius: 20px;

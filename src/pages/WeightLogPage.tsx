@@ -5,8 +5,6 @@ import {
   WEIGHT_LOG_MIN_YEAR,
   WEIGHT_MAX_KG,
   WEIGHT_MIN_KG,
-  coerceWeightLog,
-  enforceLoseGoalGuard,
   isValidWeightKg,
   isValidWeightLogDate,
   type Goal,
@@ -66,7 +64,7 @@ function isoToLocalDate(iso: string): Date {
  */
 export function WeightLogPage() {
   const { profile, safety, loading: profileLoading, reload } = useProfile();
-  const { entries, loading: journalLoading, error, commitLogAndProfile } =
+  const { entries, loading: journalLoading, error, commitWeightDay } =
     useJournal();
   const { todayDate, todayKey } = useTodayDate();
 
@@ -82,7 +80,7 @@ export function WeightLogPage() {
       todayDate={todayDate}
       todayKey={todayKey}
       storageError={error}
-      commitLogAndProfile={commitLogAndProfile}
+      commitWeightDay={commitWeightDay}
       reloadProfile={reload}
     />
   );
@@ -95,10 +93,14 @@ interface WeightLogReadyProps {
   readonly todayDate: Date;
   readonly todayKey: string;
   readonly storageError: UiKey | null;
-  readonly commitLogAndProfile: (
-    nextProfile: Profile,
-    nextLog: readonly { date: string; kg: number }[],
-  ) => Promise<boolean>;
+  readonly commitWeightDay: (change: {
+    readonly date: string;
+    readonly kg: number | null;
+    readonly today: string;
+  }) => Promise<{
+    readonly switchedToKeep: boolean;
+    readonly restoredLose: boolean;
+  } | null>;
   readonly reloadProfile: () => Promise<Profile>;
 }
 
@@ -109,7 +111,7 @@ function WeightLogReady({
   todayDate,
   todayKey,
   storageError,
-  commitLogAndProfile,
+  commitWeightDay,
   reloadProfile,
 }: WeightLogReadyProps) {
   const { t, fmtNumber, fmtDate } = useI18n();
@@ -131,6 +133,7 @@ function WeightLogReady({
   const [range, setRange] = useState<WeightChartRangeId>('3m');
   const [formError, setFormError] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
+  const [restoredNotice, setRestoredNotice] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
 
   useEffect(() => {
@@ -188,16 +191,17 @@ function WeightLogReady({
       return;
     }
     setFormError('');
-    const dateInFuture = date > todayKey;
+    setRestoredNotice(false);
+    if (date.trim() === '' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setFormError(t('weight.date.invalid'));
+      return;
+    }
+    if (date > todayKey) {
+      setFormError(t('weight.future'));
+      return;
+    }
     if (!isValidWeightLogDate(date, todayDate)) {
-      setFormError(
-        dateInFuture
-          ? t('weight.future')
-          : t('weight.invalid', {
-              min: fmtNumber(WEIGHT_MIN_KG, 0),
-              max: fmtNumber(WEIGHT_MAX_KG, 0),
-            }),
-      );
+      setFormError(t('weight.date.invalid'));
       return;
     }
     if (!isValidWeightKg(kg, 'keep')) {
@@ -209,30 +213,26 @@ function WeightLogReady({
       );
       return;
     }
-    const nextLog = coerceWeightLog(
-      [...entries.filter((entry) => entry.date !== date), { date, kg }],
-      { now: todayDate },
-    );
-    const newest = nextLog[nextLog.length - 1];
-    const withWeight: Profile = newest
-      ? { ...profile, currentWeightKg: newest.kg }
-      : profile;
-    const guarded = enforceLoseGoalGuard(withWeight);
-    const switched =
-      profile.goal === 'lose' &&
-      guarded.goal === 'keep' &&
-      guarded.goalBeforeLoseBlock === 'lose';
 
     setSaving(true);
     try {
-      const ok = await commitLogAndProfile(guarded, nextLog);
-      if (!ok) {
+      const result = await commitWeightDay({
+        date,
+        kg,
+        today: todayKey,
+      });
+      if (!result) {
         return;
       }
       await reloadProfile();
-      setToast(
-        switched ? t('goal.lose.blocked_toast') : t('weight.saved'),
-      );
+      if (result.switchedToKeep) {
+        setToast(t('goal.lose.blocked_toast'));
+      } else if (result.restoredLose) {
+        setRestoredNotice(true);
+        setToast(t('weight.goal.restored'));
+      } else {
+        setToast(t('weight.saved'));
+      }
     } finally {
       setSaving(false);
     }
@@ -243,23 +243,26 @@ function WeightLogReady({
       return;
     }
     setFormError('');
-    const nextLog = coerceWeightLog(
-      entries.filter((entry) => entry.date !== date),
-      { now: todayDate },
-    );
-    const newest = nextLog[nextLog.length - 1];
-    const withWeight: Profile = newest
-      ? { ...profile, currentWeightKg: newest.kg }
-      : profile;
-    const guarded = enforceLoseGoalGuard(withWeight);
+    setRestoredNotice(false);
     setSaving(true);
     try {
-      const ok = await commitLogAndProfile(guarded, nextLog);
-      if (!ok) {
+      const result = await commitWeightDay({
+        date,
+        kg: null,
+        today: todayKey,
+      });
+      if (!result) {
         return;
       }
       await reloadProfile();
-      setToast(t('weight.deleted'));
+      if (result.restoredLose) {
+        setRestoredNotice(true);
+        setToast(t('weight.goal.restored'));
+      } else if (result.switchedToKeep) {
+        setToast(t('goal.lose.blocked_toast'));
+      } else {
+        setToast(t('weight.deleted'));
+      }
     } finally {
       setSaving(false);
     }
@@ -446,6 +449,11 @@ function WeightLogReady({
         {showSwitch ? (
           <p className="edo-cap" role="status" data-testid="weight-goal-switch">
             {t('weight.goal.switched')}
+          </p>
+        ) : null}
+        {restoredNotice ? (
+          <p className="edo-cap" role="status" data-testid="weight-goal-restored">
+            {t('weight.goal.restored')}
           </p>
         ) : null}
 

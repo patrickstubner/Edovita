@@ -630,5 +630,7 @@
   "datenschutz.wipe.confirm": "この端末のデータをすべて削除しますか？",
   "datenschutz.wipe.body": "プロフィール、体重の記録、食事プラン、買い物リストをこの端末から消します。",
   "datenschutz.wipe.apply": "すべて削除",
-  "datenschutz.wipe.cancel": "キャンセル"
+  "datenschutz.wipe.cancel": "キャンセル",
+  "weight.date.invalid": "有効な日付を入力してください。",
+  "weight.goal.restored": "体重が範囲内に戻りました。減量を再び選べます。"
 }

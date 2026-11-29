@@ -1983,3 +1983,74 @@ describe('E15c: device-only share history', () => {
     expect((await again.shareHistory.get()).hist[0]?.sid).toBe(sid);
   });
 });
+
+describe('E17f weight day commits (M1, L1)', () => {
+  const now = new Date('2026-11-29T12:00:00');
+  const profile: Profile = {
+    ...DEFAULT_PROFILE,
+    name: 'Log',
+    birthDate: '1990-05-01',
+    sexForCalc: 'f',
+    heightCm: 175,
+    currentWeightKg: 80,
+    targetWeightKg: 70,
+    goal: 'lose',
+    onboardingComplete: true,
+  };
+
+  it('keeps the profile when a past entry is the only log row', async () => {
+    const dbName = nextDbName('weight_day_past');
+    const storage = createDexieStorage(dbName);
+    createdDbs.push(storage.db);
+    await storage.saveProfileWithTodayWeight!(profile, '2026-11-29', now);
+    await storage.db.weightLog.clear();
+
+    const past = await storage.commitWeightDay!(
+      { date: '2025-01-10', kg: 95, today: '2026-11-29' },
+      now,
+    );
+    expect(past.applied).toBe(false);
+    expect(past.profile.currentWeightKg).toBe(80);
+    expect(past.profile.goal).toBe('lose');
+
+    const lower = await storage.commitWeightDay!(
+      { date: '2024-03-01', kg: 52, today: '2026-11-29' },
+      now,
+    );
+    expect(lower.applied).toBe(false);
+    expect(lower.switchedToKeep).toBe(false);
+    expect(lower.profile.currentWeightKg).toBe(80);
+    expect(lower.profile.goal).toBe('lose');
+    expect(await storage.journal.listWeights(now)).toEqual([
+      { date: '2024-03-01', kg: 52 },
+      { date: '2025-01-10', kg: 95 },
+    ]);
+  });
+
+  it('does not let an older tab erase another tab’s day or write a stale profile', async () => {
+    const dbName = nextDbName('weight_two_tabs');
+    const tabA = createDexieStorage(dbName);
+    const tabB = createDexieStorage(dbName);
+    createdDbs.push(tabA.db, tabB.db);
+    await tabA.saveProfileWithTodayWeight!(profile, '2026-11-29', now);
+
+    const fromB = await tabB.commitWeightDay!(
+      { date: '2025-01-10', kg: 95, today: '2026-11-29' },
+      now,
+    );
+    expect(fromB.applied).toBe(false);
+
+    const fromA = await tabA.commitWeightDay!(
+      { date: '2026-11-29', kg: 81, today: '2026-11-29' },
+      now,
+    );
+    expect(fromA.applied).toBe(true);
+    expect(fromA.profile.currentWeightKg).toBe(81);
+    expect(fromA.profile.goal).toBe('lose');
+    expect(await tabB.journal.listWeights(now)).toEqual([
+      { date: '2025-01-10', kg: 95 },
+      { date: '2026-11-29', kg: 81 },
+    ]);
+    expect((await tabB.profile.getStored(now))?.currentWeightKg).toBe(81);
+  });
+});

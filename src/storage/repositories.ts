@@ -10,6 +10,20 @@ import type {
   WeightEntry,
 } from '../domain/index.ts';
 
+export interface WeightDayChange {
+  readonly date: string;
+  readonly kg: number | null;
+  readonly today: string;
+}
+
+export interface WeightDayResult {
+  readonly entries: WeightEntry[];
+  readonly profile: Profile;
+  readonly applied: boolean;
+  readonly switchedToKeep: boolean;
+  readonly restoredLose: boolean;
+}
+
 /**
  * Austauschbare Repository-Schnittstellen pro Fachbereich (ADR-002).
  * Implementierungen: Dexie* (Web/PWA), Memory* (Tests), später Sqlite* (Capacitor).
@@ -121,6 +135,20 @@ export interface StorageBundle {
   readonly shareHistory: ShareHistoryRepository;
   /** Ersetzt importierte Bereiche atomar in einer Transaktion (G2 / F1b). */
   applyImport?: (patch: StorageSnapshotPatch, now?: Date) => Promise<void>;
+  /**
+   * Writes or deletes one weight-log day and may update the profile from the
+   * table. Dexie runs this in one transaction (E17f).
+   */
+  commitWeightDay?: (
+    change: WeightDayChange,
+    now?: Date,
+  ) => Promise<WeightDayResult>;
+  /** Saves a profile and records today's weight in the journal. */
+  saveProfileWithTodayWeight?: (
+    next: Profile,
+    today: string,
+    now?: Date,
+  ) => Promise<Profile>;
   /** Clears all persisted tables atomically in a single transaction (L2 / G2). */
   wipeAll?: () => Promise<void>;
   close?: () => void;

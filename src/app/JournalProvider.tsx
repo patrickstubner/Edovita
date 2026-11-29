@@ -6,15 +6,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import {
-  clearStaleKcalConfirmation,
-  type Profile,
-  type WeightEntry,
-} from '../domain/index.ts';
+import type { Profile, WeightEntry } from '../domain/index.ts';
 import type {
   JournalRepository,
-  ProfileRepository,
-  StorageSnapshotPatch,
+  WeightDayChange,
+  WeightDayResult,
 } from '../storage/index.ts';
 import {
   classifyStorageError,
@@ -26,14 +22,13 @@ export interface JournalContextValue {
   loading: boolean;
   error: StorageErrorCode | null;
   clearError: () => void;
-  /**
-   * Writes the weight log and the profile together.
-   * Dexie and memory bundles do this in one `applyImport` transaction (G2).
-   */
-  commitLogAndProfile: (
-    nextProfile: Profile,
-    nextLog: readonly WeightEntry[],
-  ) => Promise<boolean>;
+  /** One-day write or delete. The profile is read back from storage, not from this tab. */
+  commitWeightDay: (change: WeightDayChange) => Promise<WeightDayResult | null>;
+  /** Saves body data or onboarding and records today's weight in the journal. */
+  saveProfileWithTodayWeight: (
+    next: Profile,
+    today: string,
+  ) => Promise<Profile | null>;
   reload: () => Promise<WeightEntry[]>;
 }
 
@@ -41,8 +36,15 @@ export const JournalContext = createContext<JournalContextValue | null>(null);
 
 export interface JournalProviderProps {
   repository: JournalRepository;
-  profileRepository: ProfileRepository;
-  applyImport?: (patch: StorageSnapshotPatch, now?: Date) => Promise<void>;
+  commitWeightDay?: (
+    change: WeightDayChange,
+    now?: Date,
+  ) => Promise<WeightDayResult>;
+  saveProfileWithTodayWeight?: (
+    next: Profile,
+    today: string,
+    now?: Date,
+  ) => Promise<Profile>;
   children: ReactNode;
 }
 
@@ -52,8 +54,8 @@ export interface JournalProviderProps {
  */
 export function JournalProvider({
   repository,
-  profileRepository,
-  applyImport,
+  commitWeightDay,
+  saveProfileWithTodayWeight,
   children,
 }: JournalProviderProps) {
   const [entries, setEntries] = useState<WeightEntry[]>([]);
@@ -100,30 +102,43 @@ export function JournalProvider({
     };
   }, [repository]);
 
-  const commitLogAndProfile = useCallback(
-    async (
-      nextProfile: Profile,
-      nextLog: readonly WeightEntry[],
-    ): Promise<boolean> => {
+  const commitDay = useCallback(
+    async (change: WeightDayChange): Promise<WeightDayResult | null> => {
+      if (!commitWeightDay) {
+        setError('storage.error.write');
+        return null;
+      }
       try {
-        const previous = await profileRepository.getStored();
-        const safeProfile = clearStaleKcalConfirmation(previous, nextProfile);
-        if (applyImport) {
-          await applyImport({ profile: safeProfile, weightLog: nextLog });
-        } else {
-          await profileRepository.set(safeProfile);
-          await repository.replaceWeights(nextLog);
-        }
+        const result = await commitWeightDay(change);
+        setEntries(result.entries);
+        setError(null);
+        return result;
+      } catch (err) {
+        setError(classifyStorageError(err, 'write'));
+        return null;
+      }
+    },
+    [commitWeightDay],
+  );
+
+  const saveWithToday = useCallback(
+    async (next: Profile, today: string): Promise<Profile | null> => {
+      if (!saveProfileWithTodayWeight) {
+        setError('storage.error.write');
+        return null;
+      }
+      try {
+        const saved = await saveProfileWithTodayWeight(next, today);
         const loaded = await repository.listWeights();
         setEntries(loaded);
         setError(null);
-        return true;
+        return saved;
       } catch (err) {
         setError(classifyStorageError(err, 'write'));
-        return false;
+        return null;
       }
     },
-    [applyImport, profileRepository, repository],
+    [repository, saveProfileWithTodayWeight],
   );
 
   const value = useMemo<JournalContextValue>(
@@ -132,10 +147,11 @@ export function JournalProvider({
       loading,
       error,
       clearError,
-      commitLogAndProfile,
+      commitWeightDay: commitDay,
+      saveProfileWithTodayWeight: saveWithToday,
       reload,
     }),
-    [entries, loading, error, clearError, commitLogAndProfile, reload],
+    [entries, loading, error, clearError, commitDay, saveWithToday, reload],
   );
 
   return (

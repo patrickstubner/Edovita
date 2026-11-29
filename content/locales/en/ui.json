@@ -630,5 +630,7 @@
   "datenschutz.wipe.confirm": "Delete all data on this device?",
   "datenschutz.wipe.body": "This removes your profile, weight log, meal plan, and shopping list from this device.",
   "datenschutz.wipe.apply": "Delete all",
-  "datenschutz.wipe.cancel": "Cancel"
+  "datenschutz.wipe.cancel": "Cancel",
+  "weight.date.invalid": "Enter a valid date.",
+  "weight.goal.restored": "Your weight is back in range. Weight loss is available again."
 }

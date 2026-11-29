@@ -132,6 +132,9 @@ describe('E17f weight log and trend chart', () => {
       expect(profile?.goalBeforeLoseBlock).toBeUndefined();
     });
     expect(screen.queryByTestId('weight-goal-switch')).toBeNull();
+    expect(screen.getByTestId('weight-goal-restored')).toHaveTextContent(
+      /wieder im Bereich/i,
+    );
 
     const transfer = await exportPlanTransferBundle(storage);
     const serialized = JSON.stringify(transfer);
@@ -150,7 +153,12 @@ describe('E17f weight log and trend chart', () => {
     fireEvent.click(await screen.findByTestId('profil-datenschutz-btn'));
     fireEvent.click(await screen.findByTestId('data-wipe-open'));
     expect(screen.getByTestId('data-wipe-dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('data-wipe-apply'));
+    const apply = screen.getByTestId('data-wipe-apply');
+    expect(apply).toHaveClass('edo-btn-danger');
+    apply.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(screen.getByTestId('data-wipe-cancel')).toHaveFocus();
+    fireEvent.click(apply);
     await waitFor(async () => {
       expect(await storage.journal.listWeights()).toEqual([]);
       expect(await storage.profile.getStored()).toBeNull();
@@ -183,6 +191,57 @@ describe('E17f weight log and trend chart', () => {
     expect(screen.queryByTestId('weight-goal-switch')).toBeNull();
     expect(screen.getByTestId('weight-current-goal')).toHaveTextContent(
       'Abnehmen',
+    );
+  });
+
+  it('keeps a newer profile weight when a past entry is logged', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.set(
+      makeProfile({ currentWeightKg: 80, goal: 'lose' }),
+    );
+    renderWeightLog(storage);
+    await screen.findByTestId('weight-save');
+
+    fireEvent.change(screen.getByTestId('weight-date'), {
+      target: { value: '2025-01-10' },
+    });
+    await commitWeight('95');
+    await screen.findByTestId('weight-journal-row-2025-01-10');
+    let stored = await storage.profile.getStored();
+    expect(stored?.currentWeightKg).toBe(80);
+    expect(stored?.goal).toBe('lose');
+
+    fireEvent.change(screen.getByTestId('weight-date'), {
+      target: { value: '2024-03-01' },
+    });
+    await commitWeight('52');
+    await screen.findByTestId('weight-journal-row-2024-03-01');
+    stored = await storage.profile.getStored();
+    expect(stored?.currentWeightKg).toBe(80);
+    expect(stored?.goal).toBe('lose');
+    expect(screen.queryByText(/switched to maintain/i)).toBeNull();
+    expect(await storage.journal.listWeights()).toEqual([
+      { date: '2024-03-01', kg: 52 },
+      { date: '2025-01-10', kg: 95 },
+    ]);
+  });
+
+  it('shows a date error for an empty date', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.set(makeProfile());
+    renderWeightLog(storage);
+    await screen.findByTestId('weight-save');
+    fireEvent.change(screen.getByTestId('weight-date'), {
+      target: { value: '2025-02-31' },
+    });
+    fireEvent.click(screen.getByTestId('weight-save'));
+    const error = screen.getByTestId('weight-form-error');
+    expect(error.textContent ?? '').toMatch(/gültiges Datum/i);
+    expect(error.textContent ?? '').not.toMatch(/25/);
+    fireEvent.change(screen.getByTestId('weight-date'), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('weight-save'));
+    expect(screen.getByTestId('weight-form-error').textContent ?? '').toMatch(
+      /gültiges Datum/i,
     );
   });
 });

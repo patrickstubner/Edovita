@@ -21,7 +21,7 @@ import {
   type PreferenceTag,
   type Profile,
 } from '../domain/index.ts';
-import { useI18n, useProfile } from '../hooks/index.ts';
+import { useI18n, useJournal, useProfile, useTodayDate } from '../hooks/index.ts';
 import { PREFERENCE_TAG_LABEL_KEYS } from '../i18n/index.ts';
 import { BodyDataSection } from './BodyDataSection.tsx';
 import { GoalCardsSection } from './GoalCardsSection.tsx';
@@ -59,7 +59,17 @@ function buildInitialDraft(profile: Profile, stored: boolean): Profile {
  * The bottom `TabBar` is hidden during `/onboarding` and returns on completion.
  */
 export function OnboardingPage() {
-  const { profile, stored, loading, saveProfile } = useProfile();
+  const { profile, stored, loading, reload } = useProfile();
+  const { saveProfileWithTodayWeight } = useJournal();
+  const { todayKey } = useTodayDate();
+
+  const persist = async (next: Profile): Promise<Profile | null> => {
+    const saved = await saveProfileWithTodayWeight(next, todayKey);
+    if (saved) {
+      await reload();
+    }
+    return saved;
+  };
 
   if (loading) {
     return <Screen>{null}</Screen>;
@@ -69,7 +79,7 @@ export function OnboardingPage() {
     <OnboardingWizard
       key={stored ? 'stored' : 'fresh'}
       initialProfile={buildInitialDraft(profile, stored)}
-      onPersist={saveProfile}
+      onPersist={persist}
     />
   );
 }

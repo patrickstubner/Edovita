@@ -27,6 +27,10 @@ import type {
   StorageSnapshotPatch,
 } from './repositories.ts';
 import { MemoryShareHistoryRepository } from './shareHistoryRepository.ts';
+import {
+  applyWeightDayChange,
+  saveProfileAndTodayWeight,
+} from './weightDay.ts';
 
 const DEFAULT_KNOWN_RECIPE_IDS: ReadonlySet<string> = new Set(
   RECIPES.map((r) => r.id),
@@ -345,6 +349,10 @@ export function createMemoryStorage(
         throw err;
       }
     },
+    commitWeightDay: (change, now) =>
+      applyWeightDayChange(profile, journal, change, now),
+    saveProfileWithTodayWeight: (next, today, now) =>
+      saveProfileAndTodayWeight(profile, journal, next, today, now),
     wipeAll: async (): Promise<void> => {
       const prevSettings = await settings.getStored();
       const prevProfile = await profile.getStored();

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { foodName } from '../catalog/index.ts';
 import { DataImportSheet, Icon, Screen, Toast } from '../components/index.ts';
@@ -32,6 +33,7 @@ export function PrivacyPage() {
   const [wiping, setWiping] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const wipeTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const wipeCardRef = useRef<HTMLDivElement | null>(null);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -62,15 +64,46 @@ export function PrivacyPage() {
         ? document.activeElement
         : null;
     wipeTitleRef.current?.focus({ preventScroll: true });
+    const root = document.getElementById('root');
+    root?.setAttribute('inert', '');
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         setWipeOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') {
+        return;
+      }
+      const card = wipeCardRef.current;
+      if (!card) {
+        return;
+      }
+      const items = Array.from(
+        card.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), textarea:not([disabled])',
+        ),
+      ).filter((el) => !el.hidden && el.tabIndex !== -1);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) {
+        return;
+      }
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !card.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
+      root?.removeAttribute('inert');
       previous?.focus();
     };
   }, [wipeOpen]);
@@ -279,41 +312,54 @@ export function PrivacyPage() {
         </div>
       </div>
 
-      {wipeOpen ? (
-        <div className="edo-sheet-backdrop" role="presentation">
-          <div
-            className="edo-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="data-wipe-title"
-            data-testid="data-wipe-dialog"
-          >
-            <h2 id="data-wipe-title" ref={wipeTitleRef} tabIndex={-1}>
-              {t('datenschutz.wipe.confirm')}
-            </h2>
-            <p>{t('datenschutz.wipe.body')}</p>
-            <div className="edo-sheet-actions">
-              <button
-                type="button"
-                className="edo-btn edo-btn-secondary"
-                data-testid="data-wipe-cancel"
-                onClick={() => setWipeOpen(false)}
+      {wipeOpen
+        ? createPortal(
+            <div
+              className="edo-sheet-backdrop"
+              role="presentation"
+              data-testid="data-wipe-backdrop"
+              onClick={(event) => {
+                if (event.target === event.currentTarget && !wiping) {
+                  setWipeOpen(false);
+                }
+              }}
+            >
+              <div
+                ref={wipeCardRef}
+                className="edo-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="data-wipe-title"
+                data-testid="data-wipe-dialog"
               >
-                {t('datenschutz.wipe.cancel')}
-              </button>
-              <button
-                type="button"
-                className="edo-btn"
-                disabled={wiping}
-                data-testid="data-wipe-apply"
-                onClick={() => void handleWipe()}
-              >
-                {t('datenschutz.wipe.apply')}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+                <h2 id="data-wipe-title" ref={wipeTitleRef} tabIndex={-1}>
+                  {t('datenschutz.wipe.confirm')}
+                </h2>
+                <p>{t('datenschutz.wipe.body')}</p>
+                <div className="edo-sheet-actions">
+                  <button
+                    type="button"
+                    className="edo-btn edo-btn-secondary"
+                    data-testid="data-wipe-cancel"
+                    onClick={() => setWipeOpen(false)}
+                  >
+                    {t('datenschutz.wipe.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    className="edo-btn edo-btn-danger"
+                    disabled={wiping}
+                    data-testid="data-wipe-apply"
+                    onClick={() => void handleWipe()}
+                  >
+                    {t('datenschutz.wipe.apply')}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       <DataImportSheet
         open={pendingImport !== null}

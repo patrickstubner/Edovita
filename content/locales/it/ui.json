@@ -630,5 +630,7 @@
   "datenschutz.wipe.confirm": "Eliminare tutti i dati su questo dispositivo?",
   "datenschutz.wipe.body": "Questo rimuove profilo, diario del peso, piano dei pasti e lista della spesa da questo dispositivo.",
   "datenschutz.wipe.apply": "Elimina tutto",
-  "datenschutz.wipe.cancel": "Annulla"
+  "datenschutz.wipe.cancel": "Annulla",
+  "weight.date.invalid": "Inserisci una data valida.",
+  "weight.goal.restored": "Il tuo peso è di nuovo nell'intervallo. Dimagrire è di nuovo possibile."
 }

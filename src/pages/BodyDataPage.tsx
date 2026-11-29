@@ -11,14 +11,24 @@ import {
   sanitizeProfileName,
   type Profile,
 } from '../domain/index.ts';
-import { useI18n, useProfile } from '../hooks/index.ts';
+import { useI18n, useJournal, useProfile, useTodayDate } from '../hooks/index.ts';
 import { BodyDataSection } from './BodyDataSection.tsx';
 
 /**
  * Profile body-data editor (`#/profil/daten`, prototype screen `daten`).
  */
 export function BodyDataPage() {
-  const { profile, loading, saveProfile } = useProfile();
+  const { profile, loading, reload } = useProfile();
+  const { saveProfileWithTodayWeight } = useJournal();
+  const { todayKey } = useTodayDate();
+
+  const persist = async (next: Profile): Promise<Profile | null> => {
+    const saved = await saveProfileWithTodayWeight(next, todayKey);
+    if (saved) {
+      await reload();
+    }
+    return saved;
+  };
 
   if (loading) {
     return <Screen>{null}</Screen>;
@@ -32,7 +42,7 @@ export function BodyDataPage() {
         heightCm: profile.heightCm ?? 170,
         currentWeightKg: profile.currentWeightKg ?? 70,
       }}
-      onSave={saveProfile}
+      onSave={persist}
     />
   );
 }

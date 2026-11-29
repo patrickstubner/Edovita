@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { App } from '../app/App.tsx';
 import { DobInputCard, StepperCard } from '../components/index.ts';
+import { todayIso } from '../domain/index.ts';
 import {
   createMemoryStorage,
   exportPlanTransferBundle,
@@ -118,6 +119,9 @@ describe('E17c Onboarding 1-4, safety notices, profile editors & ADR-004 privacy
       'aria-current',
       'page',
     );
+    expect(await storage.journal.listWeights()).toEqual([
+      { date: todayIso(), kg: 80 },
+    ]);
 
     // Navigating to Profile shows sanitized name banner and hides setup CTA
     fireEvent.click(screen.getByTestId('tab-profil'));
@@ -295,6 +299,9 @@ describe('E17c Onboarding 1-4, safety notices, profile editors & ADR-004 privacy
       await screen.findByRole('heading', { name: 'Profil' }),
     ).toBeInTheDocument();
     expect((await storage.profile.get())?.currentWeightKg).toBe(63.5);
+    expect(await storage.journal.listWeights()).toEqual([
+      { date: todayIso(), kg: 63.5 },
+    ]);
 
     // Open Preferences editor, select mushrooms (saves immediately), then verify Recipes defaults to mushrooms excluded
     fireEvent.click(screen.getByTestId('profil-vorlieben-btn'));

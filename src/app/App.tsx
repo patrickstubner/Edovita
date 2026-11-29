@@ -72,8 +72,10 @@ export function App({
             <ProfileProvider repository={activeStorage.profile}>
               <JournalProvider
                 repository={activeStorage.journal}
-                profileRepository={activeStorage.profile}
-                applyImport={activeStorage.applyImport}
+                commitWeightDay={activeStorage.commitWeightDay}
+                saveProfileWithTodayWeight={
+                  activeStorage.saveProfileWithTodayWeight
+                }
               >
               <ShoppingProvider repository={activeStorage.shopping}>
                 <RatingsProvider repository={activeStorage.ratings}>

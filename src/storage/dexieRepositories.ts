@@ -23,6 +23,10 @@ import {
 } from './dexieHealthRepositories.ts';
 import { toGenericStorageError } from './errors.ts';
 import { DexieShareHistoryRepository } from './shareHistoryRepository.ts';
+import {
+  applyWeightDayChange,
+  saveProfileAndTodayWeight,
+} from './weightDay.ts';
 import type {
   PlanRepository,
   RatingsRepository,
@@ -277,11 +281,13 @@ export function createDexieStorage(
   knownRecipeIds: ReadonlySet<string> = DEFAULT_KNOWN_RECIPE_IDS,
 ): DexieStorageBundle {
   const db = new EdovitaDb(dbName);
+  const profile = new DexieProfileRepository(db);
+  const journal = new DexieJournalRepository(db);
   return {
     db,
     settings: new DexieSettingsRepository(db, registry),
-    profile: new DexieProfileRepository(db),
-    journal: new DexieJournalRepository(db),
+    profile,
+    journal,
     shopping: new DexieShoppingRepository(db),
     ratings: new DexieRatingsRepository(db),
     plan: new DexiePlanRepository(db, knownRecipeIds),
@@ -373,6 +379,14 @@ export function createDexieStorage(
         },
       );
     },
+    commitWeightDay: (change, now) =>
+      db.transaction('rw', db.profile, db.weightLog, () =>
+        applyWeightDayChange(profile, journal, change, now),
+      ),
+    saveProfileWithTodayWeight: (next, today, now) =>
+      db.transaction('rw', db.profile, db.weightLog, () =>
+        saveProfileAndTodayWeight(profile, journal, next, today, now),
+      ),
     wipeAll: async (): Promise<void> => {
       try {
         await db.transaction(
