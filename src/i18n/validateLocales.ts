@@ -1,4 +1,5 @@
 import {
+  blankCatalogStringKeys,
   languagesRegistrySchema,
   uiLocaleSchema,
   type FoodId,
@@ -183,6 +184,11 @@ export function validateLocalesBundle(
       continue;
     }
     const rawGlossary = bundle.glossaries[code];
+    for (const foodId of blankCatalogStringKeys(rawGlossary)) {
+      errors.push(
+        `Secondary language ${code}: FoodId "${foodId}" is empty or whitespace`,
+      );
+    }
     const parsedGlossary = uiLocaleSchema.safeParse(rawGlossary);
     if (!parsedGlossary.success) {
       for (const issue of parsedGlossary.error.issues) {

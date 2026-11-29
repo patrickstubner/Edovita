@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review E16b (catalog translations, issue #72)
+
+Reviewed against base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`. No new dependencies, no network loading of translations, no change to CSP, storage, or `legalApproved`.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Catalog strings stay plain text. `UNSAFE_TEXT_RE` still rejects HTML and control characters. New checks reject whitespace-only titles, steps, notes and glossary values before they can pass `content:check`. No `innerHTML` or `dangerouslySetInnerHTML`. Validation errors name recipe and food ids only. | no finding | Keep the blank-string checks in CI. |
+| 2 | Secrets and personal data | Diff is catalog wording, unit labels and tests. No secrets, personal data, first names or local paths. | no finding | None. |
+| 3 | Access control | `legalApproved` remains `true` only for `de` and `en`. The four languages are still not selectable as the UI language. | no finding | Unlock stays in issue #73. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. | no finding | None. |
+| 5 | Error messages | New messages are fixed English phrases plus internal ids. They do not echo health data or raw user files. | no finding | None. |
+| 6 | Attack surface | Content stays bundled locally (`connect-src 'self'`). `pnpm run security:check` passed for `dist/` and `dist-pages/`. | no finding | None. |
+
+---
+
 ## Sicherheitsprüfung Paket E0 (`feat/e0-scaffold`, 22.11.2026)
 
 - **Geprüfter Code-Stand (Commit-SHA):** `9e45e9e9688d33e781d03d3b8e722b0af55f68d6` (Basis `main` `40aa5b5`, App-Version `0.1.0`)

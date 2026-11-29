@@ -206,6 +206,8 @@ export {
   EXPECTED_GLOSSARY_LANGS,
   EXPECTED_RECIPE_TITLE_LANGS,
   EXPECTED_RECIPE_UI_LANGS,
+  blankCatalogStringKeys,
+  blankRecipeLocaleParts,
   computeRecipeNutrition,
   validateContentBundle,
   type ContentValidationReport,
