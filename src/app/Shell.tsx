@@ -36,6 +36,7 @@ import { PlanContext } from './PlanProvider.tsx';
 import { ProfileContext } from './ProfileProvider.tsx';
 import { RatingsContext } from './RatingsProvider.tsx';
 import { SettingsContext } from './SettingsProvider.tsx';
+import { ShareHistoryContext } from './ShareHistoryProvider.tsx';
 import { ShoppingContext } from './ShoppingProvider.tsx';
 import type { StorageErrorCode } from './storageError.ts';
 
@@ -70,6 +71,7 @@ export function Shell() {
   const shoppingCtx = useContext(ShoppingContext);
   const ratingsCtx = useContext(RatingsContext);
   const planCtx = useContext(PlanContext);
+  const shareCtx = useContext(ShareHistoryContext);
 
   const [activeMenu, setActiveMenu] = useState<OpenHeaderMenu>(null);
   const [sameToast, setSameToast] = useState<string | null>(null);
@@ -95,6 +97,7 @@ export function Shell() {
     shoppingCtx?.error ??
     ratingsCtx?.error ??
     planCtx?.error ??
+    shareCtx?.error ??
     null;
 
   const dismissAllErrors = () => {
@@ -103,6 +106,7 @@ export function Shell() {
     shoppingCtx?.clearError();
     ratingsCtx?.clearError();
     planCtx?.clearError();
+    shareCtx?.clearError();
   };
 
   const hideTabBar = isOnboardingPath(location.pathname);

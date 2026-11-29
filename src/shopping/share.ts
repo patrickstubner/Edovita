@@ -109,6 +109,34 @@ export function buildQrMatrix(
   };
 }
 
+export type ShareQrLevel = 'M' | 'L';
+
+export interface ShareQrMatrix {
+  readonly matrix: QrMatrix;
+  readonly ecc: ShareQrLevel;
+}
+
+/**
+ * QR for a meal-share URL. Tries error correction M, then L, on the same
+ * full URL (origin + path + `#/geteilt#import=`). Returns null when both
+ * levels are too small; callers keep copy and system share.
+ *
+ * qrcode-generator byte mode, version 40, holds about 2331 characters at M
+ * and about 2953 at L. The matrix is a path string rendered by React.
+ * There is no SVG markup, so no `innerHTML` and no `DOMParser`.
+ */
+export function buildShareQrMatrix(text: string): ShareQrMatrix | null {
+  const levels: readonly ShareQrLevel[] = ['M', 'L'];
+  for (const ecc of levels) {
+    try {
+      return { matrix: buildQrMatrix(text, ecc), ecc };
+    } catch {
+      // This level cannot hold the URL. Try the next one.
+    }
+  }
+  return null;
+}
+
 export interface FormatShareTextOptions {
   readonly title: string;
   readonly groupLabel: (group: FoodGroup) => string;

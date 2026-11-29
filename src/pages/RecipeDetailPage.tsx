@@ -9,6 +9,7 @@ import {
   RecipeHeader,
   Screen,
   ServingsStepper,
+  ShareSheet,
   StepList,
   Toast,
   type IngredientRowItem,
@@ -30,6 +31,7 @@ import {
 } from '../domain/index.ts';
 import {
   useI18n,
+  useMealShare,
   usePlan,
   usePlanShopping,
   useRatings,
@@ -91,6 +93,7 @@ export function RecipeDetailPage() {
   const { effectiveMeta: secondMeta, secondFoodName } = useSecondLang();
   const { recipe, text, missingText, nutrition, catalogSource, notFound } =
     useRecipe(id);
+  const share = useMealShare();
   const [planDraft, setPlanDraft] = useState<DetailPlanDraft | null>(null);
   const {
     servings,
@@ -382,6 +385,7 @@ export function RecipeDetailPage() {
 
   const rating = getRating(recipe.id);
   const saved = isSaved(recipe.id);
+  const detailCaption = share.recipeCaption(recipe.id);
   const cuisineKey = getCuisineLabelKey(recipe.cuisine);
   const cuisineLabel = cuisineKey ? t(cuisineKey) : recipe.cuisine;
   const mealLabel = t(MEAL_LABEL_KEYS[recipe.meal]);
@@ -403,6 +407,17 @@ export function RecipeDetailPage() {
             <Icon name="left" />
           </button>
           <span className="edo-sub edo-grow">{t('rezepte.rezepte')}</span>
+          <button
+            type="button"
+            className="edo-share-iconbtn"
+            aria-label={t('sh.recipe.share.aria', {
+              name: text ? text.title : recipe.id,
+            })}
+            data-testid="share-recipe-detail"
+            onClick={() => share.openRecipe(recipe.id)}
+          >
+            <Icon name="link" size="sm" />
+          </button>
         </div>
       }
       actions={
@@ -441,6 +456,18 @@ export function RecipeDetailPage() {
       actionsLabel={t('detail.actions_label')}
     >
       <div className="edo-stack">
+        {detailCaption ? (
+          <p
+            className={
+              detailCaption.changed
+                ? 'edo-share-cap edo-share-cap-changed'
+                : 'edo-share-cap'
+            }
+            data-testid="share-recipe-detail-caption"
+          >
+            {detailCaption.text}
+          </p>
+        ) : null}
         <RecipeHeader
           title={text ? text.title : recipe.id}
           mealLabel={mealLabel}
@@ -601,6 +628,7 @@ export function RecipeDetailPage() {
         undoLabel={toast?.canUndo ? t('detail.undo') : undefined}
         onUndo={toast?.canUndo ? handleUndo : undefined}
       />
+      {share.sheet ? <ShareSheet {...share.sheet} /> : null}
     </Screen>
   );
 }

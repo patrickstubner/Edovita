@@ -80,6 +80,15 @@ export class DexieShareHistoryRepository implements ShareHistoryRepository {
     }
   }
 
+  async replace(raw: unknown): Promise<void> {
+    const stored = sanitizeStore(raw);
+    try {
+      await this.db.shareHistory.put({ key: 'current', value: stored });
+    } catch (err) {
+      throw toGenericStorageError(err, 'write');
+    }
+  }
+
   async clear(): Promise<void> {
     try {
       await this.db.shareHistory.clear();

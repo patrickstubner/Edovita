@@ -51,10 +51,16 @@ const SHARE_PAYLOAD_RE = /^[A-Za-z0-9_-]+$/;
 const SHARE_SID_RE = /^s[a-z0-9]{8,16}$/;
 const SHARE_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// HTML-significant characters, ASCII controls, bidi controls, and zero-width characters.
-// Apostrophes stay rejected until the name-filter follow-up.
+/** Exact display-name values that must not be stored or parsed as `from`. */
+const RESERVED_SHARE_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+
+// HTML-significant characters except apostrophe (U+0027), ASCII controls,
+// C1 controls (U+0080–U+009F), Arabic letter mark (U+061C), line and paragraph
+// separators (U+2028, U+2029), bidi controls, and zero-width / BOM.
+// Apostrophes and letters with diacritics stay so a name such as O'Brien
+// round-trips (E15f). Shopping-list QR names still use UNSAFE_QR_NAME_RE.
 // eslint-disable-next-line no-control-regex
-const UNSAFE_SHARE_NAME_RE = /[<>&"'\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/;
+const UNSAFE_SHARE_NAME_RE = /[<>&"\u0000-\u001F\u007F-\u009F\u061C\u200B-\u200F\u2028-\u202E\u2060\u2066-\u2069\uFEFF]/;
 
 const SLOT_INDEX: Record<Meal, number> = {
   breakfast: 0,
@@ -176,22 +182,14 @@ function codePointLength(value: string): number {
 }
 
 function isSafeShareName(value: unknown): value is string {
-  if (typeof value !== 'string') {
-    return false;
-  }
-  if (value.length === 0) {
+  if (typeof value !== 'string' || value.length === 0) {
     return false;
   }
   if (codePointLength(value) > SHARE_MAX_NAME_LENGTH) {
     return false;
   }
-  if (value !== value.trim()) {
-    return false;
-  }
-  if (UNSAFE_SHARE_NAME_RE.test(value)) {
-    return false;
-  }
-  return true;
+  // parse accepts a name only when cleanShareName would keep it unchanged.
+  return cleanShareName(value) === value;
 }
 
 function clampNameLength(maxLength: number): number {
@@ -206,13 +204,18 @@ function clampNameLength(maxLength: number): number {
 
 /**
  * Sender-side display-name cleaner. Replaces unsafe characters with spaces.
+ * An exact `__proto__`, `constructor`, or `prototype` result is dropped.
  * `parseShareImport` does not accept names that still need cleaning.
  */
 export function cleanShareName(raw: unknown, maxLength = SHARE_MAX_NAME_LENGTH): string {
   const source = raw === undefined || raw === null ? '' : String(raw);
   const stripped = source.replace(new RegExp(UNSAFE_SHARE_NAME_RE.source, 'g'), ' ');
   const collapsed = stripped.replace(/\s+/g, ' ').trim();
-  return Array.from(collapsed).slice(0, clampNameLength(maxLength)).join('');
+  const sliced = Array.from(collapsed).slice(0, clampNameLength(maxLength)).join('');
+  if (RESERVED_SHARE_NAMES.has(sliced)) {
+    return '';
+  }
+  return sliced;
 }
 
 function readSharePayload(fragment: string): string | null {

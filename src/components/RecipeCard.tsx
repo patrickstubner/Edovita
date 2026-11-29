@@ -26,10 +26,14 @@ export interface RecipeCardProps {
   saveLabel: string;
   unsaveLabel: string;
   addToListLabel?: string;
+  shareLabel?: string;
+  shareCaption?: string;
+  shareCaptionChanged?: boolean;
   onOpen: (id: RecipeId) => void;
   onRate: (id: RecipeId, stars: number | null) => void;
   onToggleSave: (id: RecipeId) => void;
   onAddToList?: (id: RecipeId) => void;
+  onShare?: (id: RecipeId) => void;
 }
 
 /**
@@ -58,10 +62,14 @@ export function RecipeCard({
   saveLabel,
   unsaveLabel,
   addToListLabel,
+  shareLabel,
+  shareCaption,
+  shareCaptionChanged = false,
   onOpen,
   onRate,
   onToggleSave,
   onAddToList,
+  onShare,
 }: RecipeCardProps) {
   const hasPhoto = photo !== null && photo !== undefined;
 
@@ -117,6 +125,17 @@ export function RecipeCard({
               saveLabel={saveLabel}
               unsaveLabel={unsaveLabel}
             />
+            {onShare && shareLabel ? (
+              <button
+                type="button"
+                className="edo-share-iconbtn"
+                aria-label={shareLabel}
+                data-testid={`share-recipe-${id}`}
+                onClick={() => onShare(id)}
+              >
+                <Icon name="link" size="sm" />
+              </button>
+            ) : null}
           </div>
 
           <div className="edo-row edo-row-between">
@@ -152,6 +171,18 @@ export function RecipeCard({
               <Icon name="cart" size="sm" />
               <span>{addToListLabel}</span>
             </button>
+          ) : null}
+          {shareCaption ? (
+            <p
+              className={
+                shareCaptionChanged
+                  ? 'edo-share-cap edo-share-cap-changed'
+                  : 'edo-share-cap'
+              }
+              data-testid={`share-recipe-caption-${id}`}
+            >
+              {shareCaption}
+            </p>
           ) : null}
         </div>
       </article>
@@ -204,6 +235,17 @@ export function RecipeCard({
             saveLabel={saveLabel}
             unsaveLabel={unsaveLabel}
           />
+          {onShare && shareLabel ? (
+            <button
+              type="button"
+              className="edo-share-iconbtn"
+              aria-label={shareLabel}
+              data-testid={`share-recipe-${id}`}
+              onClick={() => onShare(id)}
+            >
+              <Icon name="link" size="sm" />
+            </button>
+          ) : null}
         </div>
 
         <button
@@ -232,6 +274,18 @@ export function RecipeCard({
           groupLabel={ratingGroupLabel}
           starLabel={starLabel}
         />
+        {shareCaption ? (
+          <p
+            className={
+              shareCaptionChanged
+                ? 'edo-share-cap edo-share-cap-changed'
+                : 'edo-share-cap'
+            }
+            data-testid={`share-recipe-caption-${id}`}
+          >
+            {shareCaption}
+          </p>
+        ) : null}
       </div>
     </article>
   );

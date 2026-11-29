@@ -59,9 +59,12 @@ export {
 } from './planShop.ts';
 export {
   buildQrMatrix,
+  buildShareQrMatrix,
   encodeShoppingListFragment,
   formatShareText,
   shoppingItemsToImportPayload,
   type FormatShareTextOptions,
   type QrMatrix,
+  type ShareQrLevel,
+  type ShareQrMatrix,
 } from './share.ts';

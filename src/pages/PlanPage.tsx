@@ -10,6 +10,7 @@ import {
   Icon,
   PlanSheet,
   Screen,
+  ShareSheet,
   Toast,
   type PlanDayOption,
   type PlanPickOption,
@@ -30,7 +31,7 @@ import {
   type PlanSlot,
   type RecipeId,
 } from '../domain/index.ts';
-import { useI18n, usePlan, usePlanShopping } from '../hooks/index.ts';
+import { useI18n, useMealShare, usePlan, usePlanShopping } from '../hooks/index.ts';
 import { MEAL_LABEL_KEYS, MEAL_SHORT_LABEL_KEYS } from '../i18n/index.ts';
 import { dayPlanNutrition, nutrientsForServings } from '../nutrition/index.ts';
 
@@ -70,6 +71,7 @@ interface PlanSheetState {
 export function PlanPage() {
   const { lang, fmtDate, fmtNumber, t } = useI18n();
   const { plan } = usePlan();
+  const share = useMealShare();
   const {
     makeShopFromPlan,
     syncPlanDays,
@@ -294,6 +296,33 @@ export function PlanPage() {
         </div>
 
         <div className="edo-stack" data-testid="plan-list">
+          {share.canShareWeek || share.weekCaption() ? (
+            <div className="edo-card edo-stack-sm" data-testid="share-week-card">
+              {share.canShareWeek ? (
+                <button
+                  type="button"
+                  className="edo-btn edo-btn-secondary"
+                  data-testid="share-week"
+                  onClick={share.openWeek}
+                >
+                  <Icon name="link" size="sm" />
+                  <span>{t('sh.plan.week')}</span>
+                </button>
+              ) : null}
+              {share.weekCaption() ? (
+                <p
+                  className={
+                    share.weekCaption()?.changed
+                      ? 'edo-share-cap edo-share-cap-changed'
+                      : 'edo-share-cap'
+                  }
+                  data-testid="share-week-caption"
+                >
+                  {share.weekCaption()?.text}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {dates.map((iso) => {
             const dayItems = plan.items.filter((it) => it.date === iso);
             const totals = dayPlanNutrition(dayItems, getRecipe);
@@ -318,6 +347,28 @@ export function PlanPage() {
                     </span>
                   ) : null}
                 </div>
+                {share.canShareDay(iso) ? (
+                  <button
+                    type="button"
+                    className="edo-share-textbtn"
+                    data-testid={`share-day-${iso}`}
+                    onClick={() => share.openDay(iso)}
+                  >
+                    {t('sh.plan.day')}
+                  </button>
+                ) : null}
+                {share.dayCaption(iso) ? (
+                  <p
+                    className={
+                      share.dayCaption(iso)?.changed
+                        ? 'edo-share-cap edo-share-cap-changed'
+                        : 'edo-share-cap'
+                    }
+                    data-testid={`share-day-caption-${iso}`}
+                  >
+                    {share.dayCaption(iso)?.text}
+                  </p>
+                ) : null}
 
                 {PLAN_SLOTS.map((slot) => {
                   const slotItems = dayItems.filter((it) => it.slot === slot);
@@ -481,6 +532,7 @@ export function PlanPage() {
       />
 
       <Toast message={toastMsg} />
+      {share.sheet ? <ShareSheet {...share.sheet} /> : null}
     </Screen>
   );
 }
