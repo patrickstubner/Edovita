@@ -14,6 +14,10 @@ import {
   type Settings,
   type ShoppingItem,
 } from '../domain/index.ts';
+import {
+  MemoryJournalRepository,
+  MemoryProfileRepository,
+} from './memoryHealthRepositories.ts';
 import type {
   PlanRepository,
   RatingsRepository,
@@ -251,26 +255,45 @@ export function createMemoryStorage(
   knownRecipeIds: ReadonlySet<string> = DEFAULT_KNOWN_RECIPE_IDS,
 ): StorageBundle {
   const settings = new MemorySettingsRepository(undefined, registry);
+  const profile = new MemoryProfileRepository();
+  const journal = new MemoryJournalRepository();
   const shopping = new MemoryShoppingRepository();
   const ratings = new MemoryRatingsRepository();
   const plan = new MemoryPlanRepository(undefined, knownRecipeIds);
 
   return {
     settings,
+    profile,
+    journal,
     shopping,
     ratings,
     plan,
-    applyImport: async (patch: StorageSnapshotPatch): Promise<void> => {
-      // Snapshot vor Änderungen sichern, damit ein Fehler den Altbestand unverändert lässt (G2 / F1b)
+    applyImport: async (
+      patch: StorageSnapshotPatch,
+      now?: Date,
+    ): Promise<void> => {
+      // Snapshot before mutations so any error leaves previous state untouched (G2 / F1b)
       const prevSettings = await settings.getStored();
+      const prevProfile = await profile.getStored(now);
+      const prevWeights = await journal.listWeights(now);
       const prevShopping = await shopping.list();
       const prevRatings = await ratings.listRatings();
       const prevSaved = await ratings.listSaved();
-      const prevPlan = await plan.get();
+      const prevPlan = await plan.get(now);
 
       try {
         if (patch.settings !== undefined) {
           await settings.set(patch.settings);
+        }
+        if (patch.profile !== undefined) {
+          if (patch.profile === null) {
+            await profile.clear();
+          } else {
+            await profile.set(patch.profile, now);
+          }
+        }
+        if (patch.weightLog !== undefined) {
+          await journal.replaceWeights(patch.weightLog, now);
         }
         if (patch.shopping !== undefined) {
           await shopping.replaceAll(patch.shopping);
@@ -293,7 +316,7 @@ export function createMemoryStorage(
           }
         }
         if (patch.plan !== undefined) {
-          await plan.set(patch.plan);
+          await plan.set(patch.plan, now);
         }
       } catch (err) {
         if (prevSettings === null) {
@@ -301,6 +324,52 @@ export function createMemoryStorage(
         } else {
           await settings.set(prevSettings);
         }
+        if (prevProfile === null) {
+          await profile.clear();
+        } else {
+          await profile.set(prevProfile, now);
+        }
+        await journal.replaceWeights(prevWeights, now);
+        await shopping.replaceAll(prevShopping);
+        await ratings.clear();
+        for (const [recipeId, stars] of Object.entries(prevRatings)) {
+          await ratings.setRating(recipeId, stars);
+        }
+        for (const recipeId of prevSaved) {
+          await ratings.setSaved(recipeId, true);
+        }
+        await plan.set(prevPlan, now);
+        throw err;
+      }
+    },
+    wipeAll: async (): Promise<void> => {
+      const prevSettings = await settings.getStored();
+      const prevProfile = await profile.getStored();
+      const prevWeights = await journal.listWeights();
+      const prevShopping = await shopping.list();
+      const prevRatings = await ratings.listRatings();
+      const prevSaved = await ratings.listSaved();
+      const prevPlan = await plan.get();
+
+      try {
+        await settings.clear();
+        await profile.clear();
+        await journal.clear();
+        await shopping.clear();
+        await ratings.clear();
+        await plan.clear();
+      } catch (err) {
+        if (prevSettings === null) {
+          await settings.clear();
+        } else {
+          await settings.set(prevSettings);
+        }
+        if (prevProfile === null) {
+          await profile.clear();
+        } else {
+          await profile.set(prevProfile);
+        }
+        await journal.replaceWeights(prevWeights);
         await shopping.replaceAll(prevShopping);
         await ratings.clear();
         for (const [recipeId, stars] of Object.entries(prevRatings)) {

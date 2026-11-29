@@ -2,12 +2,14 @@ import Dexie, { type EntityTable, type Transaction } from 'dexie';
 import {
   coerceQtyHave,
   type MealPlan,
+  type Profile,
   type Settings,
   type ShoppingItem,
+  type WeightEntry,
 } from '../domain/index.ts';
 
 export const DEFAULT_DB_NAME = 'edovita';
-export const CURRENT_DB_VERSION = 4;
+export const CURRENT_DB_VERSION = 5;
 
 export interface StoredSettingsRow {
   key: 'current';
@@ -17,6 +19,11 @@ export interface StoredSettingsRow {
 export interface StoredPlanRow {
   key: 'current';
   value: MealPlan;
+}
+
+export interface StoredProfileRow {
+  key: 'current';
+  value: Profile;
 }
 
 export interface StoredRatingRow {
@@ -37,7 +44,7 @@ export interface SchemaMigration {
 
 /**
  * Zentrale Dexie-Schema-Definitionen ab v1 (ADR-002).
- * Künftige Schema-Änderungen werden als neue Versionen (2, 3, 4, …) mit eigenem
+ * Künftige Schema-Änderungen werden als neue Versionen (2, 3, 4, 5, …) mit eigenem
  * `upgrade`-Schritt und zugehörigem Migrationstest ergänzt.
  */
 export const EDOVITA_SCHEMA_V1: Readonly<Record<string, string>> = {
@@ -50,6 +57,13 @@ export const EDOVITA_SCHEMA_V1: Readonly<Record<string, string>> = {
 export const EDOVITA_SCHEMA_V3: Readonly<Record<string, string>> = {
   ...EDOVITA_SCHEMA_V1,
   plan: 'key',
+};
+
+/** Schema v5 (E17b): adds device-only `profile` and `weightLog` (G-data, ADR-004). */
+export const EDOVITA_SCHEMA_V5: Readonly<Record<string, string>> = {
+  ...EDOVITA_SCHEMA_V3,
+  profile: 'key',
+  weightLog: 'date',
 };
 
 export const EDOVITA_MIGRATIONS: readonly SchemaMigration[] = [
@@ -116,6 +130,15 @@ export const EDOVITA_MIGRATIONS: readonly SchemaMigration[] = [
         });
     },
   },
+  {
+    version: 5,
+    stores: { ...EDOVITA_SCHEMA_V5 },
+    upgrade: async (tx) => {
+      // New device-only health tables start empty on v4 -> v5; existing tables remain untouched.
+      await tx.table('profile').count();
+      await tx.table('weightLog').count();
+    },
+  },
 ];
 
 export function applyMigrations(
@@ -136,6 +159,8 @@ export class EdovitaDb extends Dexie {
   ratings!: EntityTable<StoredRatingRow, 'recipeId'>;
   saved!: EntityTable<StoredSavedRow, 'recipeId'>;
   plan!: EntityTable<StoredPlanRow, 'key'>;
+  profile!: EntityTable<StoredProfileRow, 'key'>;
+  weightLog!: EntityTable<WeightEntry, 'date'>;
 
   constructor(
     name: string = DEFAULT_DB_NAME,

@@ -4,9 +4,11 @@ import {
   RECIPE_ID_RE,
   asRecipeId,
   coercePlan,
+  coerceProfile,
   coerceRating,
   coerceSettings,
   coerceShoppingItem,
+  coerceWeightLog,
   isSafeRecordKey,
   type LanguagesRegistry,
   type MealPlan,
@@ -15,6 +17,11 @@ import {
   type ShoppingItem,
 } from '../domain/index.ts';
 import { DEFAULT_DB_NAME, EdovitaDb } from './db.ts';
+import {
+  DexieJournalRepository,
+  DexieProfileRepository,
+} from './dexieHealthRepositories.ts';
+import { toGenericStorageError } from './errors.ts';
 import type {
   PlanRepository,
   RatingsRepository,
@@ -272,17 +279,47 @@ export function createDexieStorage(
   return {
     db,
     settings: new DexieSettingsRepository(db, registry),
+    profile: new DexieProfileRepository(db),
+    journal: new DexieJournalRepository(db),
     shopping: new DexieShoppingRepository(db),
     ratings: new DexieRatingsRepository(db),
     plan: new DexiePlanRepository(db, knownRecipeIds),
-    applyImport: async (patch: StorageSnapshotPatch): Promise<void> => {
+    applyImport: async (
+      patch: StorageSnapshotPatch,
+      now?: Date,
+    ): Promise<void> => {
       await db.transaction(
         'rw',
-        [db.settings, db.shopping, db.ratings, db.saved, db.plan],
+        [
+          db.settings,
+          db.profile,
+          db.weightLog,
+          db.shopping,
+          db.ratings,
+          db.saved,
+          db.plan,
+        ],
         async () => {
           if (patch.settings !== undefined) {
             const safeSettings = coerceSettings(patch.settings, registry);
             await db.settings.put({ key: 'current', value: safeSettings });
+          }
+
+          if (patch.profile !== undefined) {
+            if (patch.profile === null) {
+              await db.profile.clear();
+            } else {
+              const safeProfile = coerceProfile(patch.profile, { now });
+              await db.profile.put({ key: 'current', value: safeProfile });
+            }
+          }
+
+          if (patch.weightLog !== undefined) {
+            const safeWeights = coerceWeightLog(patch.weightLog, { now });
+            await db.weightLog.clear();
+            if (safeWeights.length > 0) {
+              await db.weightLog.bulkPut(safeWeights);
+            }
           }
 
           if (patch.shopping !== undefined) {
@@ -317,10 +354,10 @@ export function createDexieStorage(
             }
 
             if (patch.saved !== undefined) {
-              const now = new Date().toISOString();
+              const nowIso = new Date().toISOString();
               const savedRows = patch.saved
                 .filter((id) => isValidRecipeKey(id))
-                .map((recipeId) => ({ recipeId, savedAt: now }));
+                .map((recipeId) => ({ recipeId, savedAt: nowIso }));
               if (savedRows.length > 0) {
                 await db.saved.bulkPut(savedRows);
               }
@@ -328,11 +365,38 @@ export function createDexieStorage(
           }
 
           if (patch.plan !== undefined) {
-            const safePlan = coercePlan(patch.plan, { knownRecipeIds });
+            const safePlan = coercePlan(patch.plan, { knownRecipeIds, now });
             await db.plan.put({ key: 'current', value: safePlan });
           }
         },
       );
+    },
+    wipeAll: async (): Promise<void> => {
+      try {
+        await db.transaction(
+          'rw',
+          [
+            db.settings,
+            db.profile,
+            db.weightLog,
+            db.shopping,
+            db.ratings,
+            db.saved,
+            db.plan,
+          ],
+          async () => {
+            await db.settings.clear();
+            await db.profile.clear();
+            await db.weightLog.clear();
+            await db.shopping.clear();
+            await db.ratings.clear();
+            await db.saved.clear();
+            await db.plan.clear();
+          },
+        );
+      } catch (err) {
+        throw toGenericStorageError(err, 'write');
+      }
     },
     close: () => db.close(),
   };

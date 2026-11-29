@@ -1,12 +1,18 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
+  DEFAULT_PROFILE,
   DEFAULT_SETTINGS,
+  WEIGHT_LOG_MAX_ENTRIES,
   asFoodId,
   asRecipeId,
+  todayLocalIso,
+  type Profile,
   type Settings,
   type ShoppingItem,
+  type WeightEntry,
 } from '../domain/index.ts';
 import {
+  StorageOperationError,
   createDexieStorage,
   createMemoryStorage,
   type DexieStorageBundle,
@@ -207,6 +213,260 @@ function runRepositoryContractSuite(
       await plan.clear();
       expect(await plan.get(fixedNow)).toEqual({ days: 5, items: [] });
     });
+
+    it('ProfileRepository: empty default, CRUD, update, sexForCalc "na" rejection, prototype guard, and clear (E17b)', async () => {
+      const { profile } = setup();
+      const fixedNow = new Date(2026, 10, 29, 12, 0, 0);
+
+      expect(await profile.getStored(fixedNow)).toBeNull();
+      expect(await profile.get(fixedNow)).toEqual(DEFAULT_PROFILE);
+
+      const saved = await profile.set(
+        {
+          id: 'primary',
+          name: 'Profile One',
+          birthDate: '1991-04-12',
+          sexForCalc: 'f',
+          heightCm: 168,
+          currentWeightKg: 70.4,
+          targetWeightKg: 64,
+          goal: 'lose',
+          pace: 'sustainable',
+          proteinTargetG: 120,
+          onboardingComplete: true,
+          pregnancySelfReport: true,
+          eatingDisorderRiskSelfReport: false,
+        },
+        fixedNow,
+      );
+      expect(saved.onboardingComplete).toBe(true);
+      expect(saved.goal).toBe('lose'); // pregnancy never blocks lose
+      expect(await profile.getStored(fixedNow)).toEqual(saved);
+      expect(await profile.get(fixedNow)).toEqual(saved);
+
+      // Partial update with 'na' strips sexForCalc and marks profile incomplete
+      const patched = await profile.update(
+        {
+          sexForCalc: 'na' as unknown as Profile['sexForCalc'],
+          onboardingComplete: true,
+        },
+        fixedNow,
+      );
+      expect(patched.sexForCalc).toBeUndefined();
+      expect(patched.onboardingComplete).toBe(false);
+
+      // Prototype-polluted or non-object inputs reject with generic G1 StorageOperationError
+      const polluted = JSON.parse('{"__proto__":{"x":1},"goal":"keep"}');
+      await expect(profile.set(polluted, fixedNow)).rejects.toMatchObject({
+        code: 'storage.error.invalid',
+        message: 'storage.error.invalid',
+      });
+      await expect(
+        profile.set(null as unknown as Profile, fixedNow),
+      ).rejects.toBeInstanceOf(StorageOperationError);
+      await expect(
+        profile.update(polluted as Partial<Profile>, fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.invalid',
+        message: 'storage.error.invalid',
+      });
+
+      await profile.clear();
+      expect(await profile.getStored(fixedNow)).toBeNull();
+      expect(await profile.get(fixedNow)).toEqual(DEFAULT_PROFILE);
+    });
+
+    it('ProfileRepository (L1/I1): preserves confirmation when customKcal is unchanged and clears it whenever customKcal changes', async () => {
+      const { profile } = setup();
+      const fixedNow = new Date('2026-11-29T12:00:00.000Z');
+      const confirmedAt = '2026-11-29T11:55:00.000Z';
+
+      const confirmed = await profile.set(
+        {
+          id: 'primary',
+          name: 'Profile One',
+          birthDate: '1991-04-12',
+          sexForCalc: 'f',
+          heightCm: 168,
+          currentWeightKg: 70.4,
+          targetWeightKg: 64,
+          goal: 'lose',
+          pace: 'custom_kcal',
+          customKcal: 1150,
+          customKcalConfirmedAt: confirmedAt,
+          customKcalConfirmedAtKcal: 1150,
+          proteinTargetG: 120,
+          onboardingComplete: true,
+        },
+        fixedNow,
+      );
+      expect(confirmed.customKcalConfirmedAt).toBe(confirmedAt);
+      expect(confirmed.customKcalConfirmedAtKcal).toBe(1150);
+
+      // Updating an unrelated field keeps the confirmation pair intact
+      const renamed = await profile.update({ name: 'Profile Two' }, fixedNow);
+      expect(renamed.customKcal).toBe(1150);
+      expect(renamed.customKcalConfirmedAt).toBe(confirmedAt);
+      expect(renamed.customKcalConfirmedAtKcal).toBe(1150);
+
+      // Changing customKcal via update() clears the old confirmation stamp (L1)
+      const lowered = await profile.update({ customKcal: 1050 }, fixedNow);
+      expect(lowered.customKcal).toBe(1050);
+      expect(lowered.customKcalConfirmedAt).toBeUndefined();
+      expect(lowered.customKcalConfirmedAtKcal).toBeUndefined();
+
+      // Re-confirm at 1050, then change customKcal via set() carrying old stamp -> cleared (L1)
+      const reconfirmedAt = '2026-11-29T11:58:00.000Z';
+      const reconfirmed = await profile.update(
+        {
+          customKcalConfirmedAt: reconfirmedAt,
+          customKcalConfirmedAtKcal: 1050,
+        },
+        fixedNow,
+      );
+      expect(reconfirmed.customKcalConfirmedAt).toBe(reconfirmedAt);
+      expect(reconfirmed.customKcalConfirmedAtKcal).toBe(1050);
+
+      const changedViaSet = await profile.set(
+        {
+          ...reconfirmed,
+          customKcal: 1100,
+        },
+        fixedNow,
+      );
+      expect(changedViaSet.customKcal).toBe(1100);
+      expect(changedViaSet.customKcalConfirmedAt).toBeUndefined();
+      expect(changedViaSet.customKcalConfirmedAtKcal).toBeUndefined();
+
+      // Changing customKcal WITH a fresh confirmation pair keeps the new confirmation
+      const freshAt = '2026-11-29T11:59:00.000Z';
+      const freshConfirmed = await profile.set(
+        {
+          ...reconfirmed,
+          customKcal: 1000,
+          customKcalConfirmedAt: freshAt,
+          customKcalConfirmedAtKcal: 1000,
+        },
+        fixedNow,
+      );
+      expect(freshConfirmed.customKcal).toBe(1000);
+      expect(freshConfirmed.customKcalConfirmedAt).toBe(freshAt);
+      expect(freshConfirmed.customKcalConfirmedAtKcal).toBe(1000);
+
+      // Unpaired confirmation (missing customKcalConfirmedAtKcal) is dropped (L1)
+      const unpaired = await profile.set(
+        {
+          ...reconfirmed,
+          customKcal: 1050,
+          customKcalConfirmedAt: freshAt,
+          customKcalConfirmedAtKcal: undefined,
+        },
+        fixedNow,
+      );
+      expect(unpaired.customKcalConfirmedAt).toBeUndefined();
+      expect(unpaired.customKcalConfirmedAtKcal).toBeUndefined();
+
+      // Future confirmation timestamp (> 5 min clock skew) is dropped (I1)
+      const futureStamp = await profile.set(
+        {
+          ...reconfirmed,
+          customKcal: 1050,
+          customKcalConfirmedAt: '2026-11-29T12:06:00.000Z',
+          customKcalConfirmedAtKcal: 1050,
+        },
+        fixedNow,
+      );
+      expect(futureStamp.customKcalConfirmedAt).toBeUndefined();
+      expect(futureStamp.customKcalConfirmedAtKcal).toBeUndefined();
+    });
+
+    it('JournalRepository: daily last-write-wins, sorting, validation, cap enforcement, replaceWeights, removeWeight, and clear (E17b)', async () => {
+      const { journal } = setup();
+      const fixedNow = new Date(2026, 10, 29, 12, 0, 0);
+
+      expect(await journal.listWeights(fixedNow)).toEqual([]);
+      expect(await journal.getWeight('2026-11-29', fixedNow)).toBeUndefined();
+      expect(await journal.getWeight('not-a-date', fixedNow)).toBeUndefined();
+
+      await journal.putWeight({ date: '2026-11-29', kg: 72.46 }, fixedNow);
+      await journal.putWeight({ date: '2026-11-27', kg: 73.1 }, fixedNow);
+      // Same local day overwrites previous entry (last write wins)
+      const updated = await journal.putWeight(
+        { date: '2026-11-29', kg: 72.1 },
+        fixedNow,
+      );
+      expect(updated).toEqual({ date: '2026-11-29', kg: 72.1 });
+      expect(await journal.getWeight('2026-11-29', fixedNow)).toEqual({
+        date: '2026-11-29',
+        kg: 72.1,
+      });
+      expect(await journal.listWeights(fixedNow)).toEqual([
+        { date: '2026-11-27', kg: 73.1 },
+        { date: '2026-11-29', kg: 72.1 },
+      ]);
+
+      // Invalid entries throw generic G1 error without leaking raw input values
+      await expect(
+        journal.putWeight({ date: '2026-11-30', kg: 71.2 }, fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.invalid',
+        message: 'storage.error.invalid',
+      });
+      await expect(
+        journal.putWeight({ date: '2026-11-28', kg: 12.3 }, fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.invalid',
+        message: 'storage.error.invalid',
+      });
+
+      // Invalid removeWeight date is a no-op; valid date deletes entry
+      await journal.removeWeight('invalid');
+      expect(await journal.listWeights(fixedNow)).toHaveLength(2);
+      await journal.removeWeight('2026-11-27');
+      expect(await journal.listWeights(fixedNow)).toEqual([
+        { date: '2026-11-29', kg: 72.1 },
+      ]);
+
+      // replaceWeights rejects non-array / polluted inputs with generic G1 error
+      await expect(
+        journal.replaceWeights(
+          'bad' as unknown as readonly WeightEntry[],
+          fixedNow,
+        ),
+      ).rejects.toMatchObject({ code: 'storage.error.invalid' });
+      await expect(
+        journal.replaceWeights(
+          [JSON.parse('{"__proto__":{"p":1},"date":"2026-11-28","kg":70}')],
+          fixedNow,
+        ),
+      ).rejects.toMatchObject({ code: 'storage.error.invalid' });
+
+      // replaceWeights handles empty array and cap enforcement
+      expect(await journal.replaceWeights([], fixedNow)).toEqual([]);
+      const bulk = Array.from(
+        { length: WEIGHT_LOG_MAX_ENTRIES },
+        (_, idx) => ({
+          date: todayLocalIso(new Date(2024, 0, 1 + idx)),
+          kg: 75,
+        }),
+      );
+      await journal.replaceWeights(bulk, fixedNow);
+      expect(await journal.listWeights(fixedNow)).toHaveLength(
+        WEIGHT_LOG_MAX_ENTRIES,
+      );
+      // Adding one more entry prunes the oldest entry to maintain cap
+      await journal.putWeight({ date: '2026-11-29', kg: 74.5 }, fixedNow);
+      const afterCap = await journal.listWeights(fixedNow);
+      expect(afterCap).toHaveLength(WEIGHT_LOG_MAX_ENTRIES);
+      expect(afterCap[0]?.date).toBe('2024-01-02');
+      expect(afterCap[afterCap.length - 1]).toEqual({
+        date: '2026-11-29',
+        kg: 74.5,
+      });
+
+      await journal.clear();
+      expect(await journal.listWeights(fixedNow)).toEqual([]);
+    });
   });
 }
 
@@ -216,6 +476,8 @@ runRepositoryContractSuite('Memory*Repository', () => {
     bundle,
     teardown: async () => {
       await bundle.settings.clear();
+      await bundle.profile.clear();
+      await bundle.journal.clear();
       await bundle.shopping.clear();
       await bundle.ratings.clear();
       await bundle.plan.clear();

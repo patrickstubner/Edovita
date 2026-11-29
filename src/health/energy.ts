@@ -1,3 +1,4 @@
+import { normalizeProteinTarget } from '../domain/healthPrimitives.ts';
 import {
   isLoseBlocked,
   isValidHeightCm,
@@ -28,10 +29,6 @@ import {
   PACE_RATE_MIN,
   PACE_RATE_STEP,
   PAL_FIXED,
-  PROTEIN_DEFAULT_G,
-  PROTEIN_MAX_G,
-  PROTEIN_MIN_G,
-  PROTEIN_STEP_G,
   clampNumber,
   isGoalType,
   isPaceMode,
@@ -40,6 +37,8 @@ import {
   type PaceMode,
   type SexForCalcInput,
 } from './constants.ts';
+
+export { normalizeProteinTarget };
 
 export type HealthCalcErrorCode =
   | 'health.err.sex_required'
@@ -308,17 +307,6 @@ export function evaluatePaceVerdict(
     return 'warn';
   }
   return 'ok';
-}
-
-/**
- * Pure adjustable daily protein target helper (60-200 g, default 110 g, step 10 g; no medical claim).
- */
-export function normalizeProteinTarget(grams?: number): number {
-  if (grams === undefined || !Number.isFinite(grams)) {
-    return PROTEIN_DEFAULT_G;
-  }
-  const stepped = Math.round(grams / PROTEIN_STEP_G) * PROTEIN_STEP_G;
-  return clampNumber(stepped, PROTEIN_MIN_G, PROTEIN_MAX_G);
 }
 
 /**

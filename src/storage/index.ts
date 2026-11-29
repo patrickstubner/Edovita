@@ -28,23 +28,44 @@ export {
   EDOVITA_MIGRATIONS,
   EDOVITA_SCHEMA_V1,
   EDOVITA_SCHEMA_V3,
+  EDOVITA_SCHEMA_V5,
   EdovitaDb,
   applyMigrations,
   type SchemaMigration,
   type StoredPlanRow,
+  type StoredProfileRow,
   type StoredRatingRow,
   type StoredSavedRow,
   type StoredSettingsRow,
 } from './db.ts';
 
+export {
+  StorageOperationError,
+  isStorageQuotaError,
+  toGenericStorageError,
+  type StorageFailureCode,
+} from './errors.ts';
+
 export type {
+  JournalRepository,
   PlanRepository,
+  ProfileRepository,
   RatingsRepository,
   SettingsRepository,
   ShoppingRepository,
   StorageBundle,
   StorageSnapshotPatch,
 } from './repositories.ts';
+
+export {
+  DexieJournalRepository,
+  DexieProfileRepository,
+} from './dexieHealthRepositories.ts';
+
+export {
+  MemoryJournalRepository,
+  MemoryProfileRepository,
+} from './memoryHealthRepositories.ts';
 
 export {
   DexiePlanRepository,

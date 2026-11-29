@@ -1,8 +1,10 @@
 import type {
   MealPlan,
+  Profile,
   RecipeId,
   Settings,
   ShoppingItem,
+  WeightEntry,
 } from '../domain/index.ts';
 
 /**
@@ -16,6 +18,39 @@ export interface SettingsRepository {
   getStored?(): Promise<Settings | null>;
   set(next: Settings): Promise<Settings>;
   update(patch: Partial<Settings>): Promise<Settings>;
+  clear(): Promise<void>;
+}
+
+/** Local-only health profile repository (G-data, ADR-002 & ADR-004, E17b). */
+export interface ProfileRepository {
+  /** Returns the coerced stored profile, or `null` when none has been saved yet. */
+  getStored(now?: Date): Promise<Profile | null>;
+  /** Returns the coerced stored profile, or an empty incomplete `DEFAULT_PROFILE` when none exists. */
+  get(now?: Date): Promise<Profile>;
+  /** Validates/coerces and saves the profile locally (rejects polluted inputs with generic G1 errors). */
+  set(next: Profile, now?: Date): Promise<Profile>;
+  /** Applies a partial patch onto the current profile, coerces, and saves locally. */
+  update(patch: Partial<Profile>, now?: Date): Promise<Profile>;
+  /** Removes the stored profile from local storage. */
+  clear(): Promise<void>;
+}
+
+/** Local-only weight journal repository (G-data, ADR-002 & ADR-004, E17b). */
+export interface JournalRepository {
+  /** Lists all weight entries sorted ascending by `date` (`YYYY-MM-DD`). */
+  listWeights(now?: Date): Promise<WeightEntry[]>;
+  /** Reads a single day's weight entry by `YYYY-MM-DD`, or `undefined` if absent/invalid. */
+  getWeight(date: string, now?: Date): Promise<WeightEntry | undefined>;
+  /** Writes a weight entry for a local day (last write wins, enforces `WEIGHT_LOG_MAX_ENTRIES`). */
+  putWeight(entry: WeightEntry, now?: Date): Promise<WeightEntry>;
+  /** Replaces all weight entries atomically (deduplicated per day, sorted, capped). */
+  replaceWeights(
+    entries: readonly WeightEntry[],
+    now?: Date,
+  ): Promise<WeightEntry[]>;
+  /** Removes a single day's weight entry by `YYYY-MM-DD`. */
+  removeWeight(date: string): Promise<void>;
+  /** Removes all weight journal entries from local storage. */
   clear(): Promise<void>;
 }
 
@@ -46,6 +81,8 @@ export interface PlanRepository {
 
 export interface StorageSnapshotPatch {
   readonly settings?: Settings;
+  readonly profile?: Profile | null;
+  readonly weightLog?: readonly WeightEntry[];
   readonly shopping?: readonly ShoppingItem[];
   readonly ratings?: Readonly<Record<string, number>>;
   readonly saved?: readonly RecipeId[];
@@ -54,10 +91,14 @@ export interface StorageSnapshotPatch {
 
 export interface StorageBundle {
   readonly settings: SettingsRepository;
+  readonly profile: ProfileRepository;
+  readonly journal: JournalRepository;
   readonly shopping: ShoppingRepository;
   readonly ratings: RatingsRepository;
   readonly plan: PlanRepository;
   /** Ersetzt importierte Bereiche atomar in einer Transaktion (G2 / F1b). */
-  applyImport?: (patch: StorageSnapshotPatch) => Promise<void>;
+  applyImport?: (patch: StorageSnapshotPatch, now?: Date) => Promise<void>;
+  /** Clears all persisted tables atomically in a single transaction (L2 / G2). */
+  wipeAll?: () => Promise<void>;
   close?: () => void;
 }

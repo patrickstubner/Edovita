@@ -124,7 +124,8 @@ export type Goal = (typeof GOALS)[number];
 export const PACES = ['sustainable', 'custom_rate', 'custom_kcal'] as const;
 export type Pace = (typeof PACES)[number];
 
-export const SEX_FOR_CALC = ['m', 'f', 'na'] as const;
+/** Sex used exclusively for BMR/calorie floor formulas (calculation-only, not identity; #74). */
+export const SEX_FOR_CALC = ['m', 'f'] as const;
 export type SexForCalc = (typeof SEX_FOR_CALC)[number];
 
 export const HYMN_IDS = ['H1', 'H5', 'H4'] as const;
@@ -320,14 +321,38 @@ export interface ShoppingItem {
   addedAt: string;
 }
 
+/**
+ * Local-only health profile (G-data, ADR-002 & ADR-004, E17b).
+ * Age is never stored standalone; it is always derived from `birthDate`.
+ * Activity level is intentionally absent (fixed PAL 1.4 in E17).
+ * Targets are recomputed on read via `src/health/` rather than persisted stale.
+ */
 export interface Profile {
   id: string;
   name: string;
   birthDate?: string;
   sexForCalc?: SexForCalc;
   heightCm?: number;
+  currentWeightKg?: number;
+  targetWeightKg?: number;
   goal: Goal;
   pace: Pace;
+  rateKgPerWeek?: number;
+  customKcal?: number;
+  customKcalConfirmedAt?: string;
+  customKcalConfirmedAtKcal?: number;
+  proteinTargetG: number;
+  onboardingComplete: boolean;
+  /** Self-reported screening flag: raises doctor hint only, never blocks lose (#74). */
+  pregnancySelfReport?: boolean;
+  /** Self-reported screening flag: raises doctor hint only, never blocks lose (#74). */
+  eatingDisorderRiskSelfReport?: boolean;
+}
+
+/** Local-only daily weight log entry (one point per local YYYY-MM-DD day, last write wins). */
+export interface WeightEntry {
+  date: string;
+  kg: number;
 }
 
 /** Dreiwertige Einstellung für die Zweitsprache (E6 / Prototyp v5.10): `null` = automatisch, `'none'` = keine, Sprachcode = manuelle Wahl. */
@@ -347,6 +372,7 @@ export interface ExportBundleV1 {
   data: {
     settings?: Settings;
     profile?: Profile | null;
+    weightLog?: WeightEntry[];
     shopping?: ShoppingItem[];
     ratings?: Record<string, number>;
     saved?: string[];
