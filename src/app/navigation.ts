@@ -1,23 +1,29 @@
 import type { IconName } from '../domain/index.ts';
 import type { UiKey } from '../i18n/index.ts';
 
-export type NavTabId = 'rezepte' | 'plan' | 'profil';
-export type NavTabPath = '/rezepte' | '/plan' | '/profil';
+export type NavTabId = 'heute' | 'rezepte' | 'plan' | 'profil';
+export type NavTabPath = '/heute' | '/rezepte' | '/plan' | '/profil';
 
 export interface NavTabSpec {
   readonly id: NavTabId;
   readonly path: NavTabPath;
   readonly icon: IconName;
   readonly labelKey: UiKey;
-  /** Tab «Plan» wird erst mit E10 (#35) eingeblendet. */
   readonly enabled: boolean;
 }
 
 /**
- * Feste Routen-Whitelist der Hauptnavigation gemäss Prototyp v5.10 (Issue #34):
- * ausschliesslich Rezepte, Plan (ab E10) und Profil.
+ * Fixed main-navigation route whitelist (issues #34, #35, #80):
+ * Today (Heute), Recipes, Plan, and Profile. Unknown tab IDs are rejected.
  */
 export const NAV_TABS: readonly NavTabSpec[] = [
+  {
+    id: 'heute',
+    path: '/heute',
+    icon: 'home',
+    labelKey: 'heute.tab',
+    enabled: true,
+  },
   {
     id: 'rezepte',
     path: '/rezepte',
@@ -46,8 +52,8 @@ export const VISIBLE_NAV_TABS: readonly NavTabSpec[] = NAV_TABS.filter(
 );
 
 /**
- * Löst eine Tab-ID strikt gegen die Whitelist aktiver Tabs auf.
- * Deaktivierte oder unbekannte Werte liefern `null` (keine Navigation aus Nutzereingaben).
+ * Resolves a tab ID strictly against the active tab whitelist.
+ * Unknown or disabled values return `null` (no open redirects from user input).
  */
 export function resolveNavTabPath(tabId: string): NavTabPath | null {
   for (const tab of VISIBLE_NAV_TABS) {
@@ -59,9 +65,12 @@ export function resolveNavTabPath(tabId: string): NavTabPath | null {
 }
 
 /**
- * Ordnet den aktuellen Router-Pfad dem zugehörigen Tab zu (Prototyp `data-tab`).
+ * Maps the current router pathname to its active bottom navigation tab.
  */
 export function resolveActiveNavTab(pathname: string): NavTabId | null {
+  if (pathname === '/heute' || pathname.startsWith('/heute/')) {
+    return 'heute';
+  }
   if (
     pathname === '/rezepte' ||
     pathname === '/rezept' ||

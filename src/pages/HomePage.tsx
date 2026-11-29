@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { publicUrl } from '../app/publicBase.ts';
 import { Icon, Screen } from '../components/index.ts';
 import type { ThemePreference } from '../domain/index.ts';
@@ -22,14 +22,19 @@ const THEME_NOTE_KEYS: Record<ThemePreference, UiKey> = {
 
 /**
  * Welcome screen (`#/`):
- * Shows theme preference, local-first privacy summary, short wellness disclaimer (issue #79),
- * and primary CTA into onboarding (`#/onboarding`) alongside Recipes and Overview.
+ * After completed onboarding, redirects directly to `#/heute` (issue #80).
+ * Before onboarding, shows theme preference, local-first privacy summary,
+ * short wellness disclaimer, and CTAs into onboarding, Recipes, and Today.
  */
 export function HomePage() {
   const { preference, effective, setPreference } = useTheme();
   const { t } = useI18n();
-  const { profile } = useProfile();
+  const { profile, loading } = useProfile();
   const navigate = useNavigate();
+
+  if (!loading && profile.onboardingComplete) {
+    return <Navigate to="/heute" replace />;
+  }
 
   const logoSrc =
     effective === 'dark'
@@ -65,7 +70,7 @@ export function HomePage() {
             <button
               type="button"
               className="edo-btn edo-btn-secondary"
-              onClick={() => navigate('/status')}
+              onClick={() => navigate('/heute')}
             >
               <span>{t('start.weiter')}</span>
               <Icon name="chev" size="sm" />

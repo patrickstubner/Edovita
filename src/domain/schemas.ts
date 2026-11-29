@@ -622,6 +622,7 @@ export const planItemSchema = z.strictObject({
   slot: mealSchema,
   recipeId: recipeIdSchema,
   portions: z.number().int().min(1).max(8),
+  eaten: z.boolean().optional(),
 });
 
 export const mealPlanSchema = z.strictObject({

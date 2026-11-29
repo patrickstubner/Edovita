@@ -112,16 +112,24 @@ test.describe('E17c Onboarding 1-4, safety notices, body-data editors & RTL (J12
     await page.getByTestId('onboarding-pref-cilantro').click();
     await page.getByTestId('onboarding-finish-btn').click();
 
-    // Lands on Profile with TabBar returned and sanitized display name persisted
-    await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible();
+    // Lands on Today (#/heute) with TabBar returned and sanitized display name
+    await expect(page.getByTestId('today-page')).toBeVisible();
+    await expect(page.getByTestId('today-heading')).toContainText('Sam Test');
     await expect(
       page.getByRole('navigation', { name: 'Hauptnavigation' }),
     ).toBeVisible();
+    await expect(page.getByTestId('tab-heute')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    // Navigate to Profile via TabBar and verify sanitized display name persists across reload
+    await page.getByTestId('tab-profil').click();
+    await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible();
     await expect(page.getByTestId('profil-name-banner')).toContainText(
       'Sam Test',
     );
 
-    // Reload and verify local persistence
     await page.reload();
     await expect(page.getByTestId('profil-name-banner')).toContainText(
       'Sam Test',

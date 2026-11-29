@@ -15,19 +15,29 @@ export interface UseProfileResult extends ProfileContextValue {
   readonly safety: SafetyFlags | null;
 }
 
-export function useProfile(): UseProfileResult {
+export function useProfile(referenceDate?: Date): UseProfileResult {
   const ctx = useContext(ProfileContext);
   if (!ctx) {
     throw new Error('useProfile must be used inside ProfileProvider.');
   }
 
+  const refTime = referenceDate ? referenceDate.getTime() : null;
+
   const targets = useMemo(
-    () => computeProfileTargets(ctx.profile),
-    [ctx.profile],
+    () =>
+      computeProfileTargets(
+        ctx.profile,
+        refTime !== null ? new Date(refTime) : undefined,
+      ),
+    [ctx.profile, refTime],
   );
   const safety = useMemo(
-    () => evaluateProfileSafety(ctx.profile),
-    [ctx.profile],
+    () =>
+      evaluateProfileSafety(
+        ctx.profile,
+        refTime !== null ? new Date(refTime) : undefined,
+      ),
+    [ctx.profile, refTime],
   );
 
   return useMemo<UseProfileResult>(

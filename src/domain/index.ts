@@ -316,6 +316,7 @@ export {
   upsertPlanItem,
   type BuildPlanExportOptions,
   type CoercePlanOptions,
+  togglePlanItemEaten,
   type MealPlan,
   type ParsePlanExportOptions,
   type ParsedPlanExportBundle,

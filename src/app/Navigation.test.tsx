@@ -26,24 +26,33 @@ afterEach(() => {
   document.documentElement.removeAttribute('dir');
 });
 
-describe('E9 + E10 Navigation: Whitelist & Tab-Zuordnung (navigation.ts)', () => {
-  it('erlaubt ausschliesslich aktive Whitelist-Tabs (Rezepte, Plan, Profil) und lehnt freie Eingaben ab', () => {
-    expect(NAV_TABS.map((t) => t.id)).toEqual(['rezepte', 'plan', 'profil']);
+describe('E9 + E10 + E17d Navigation: Whitelist & Tab-Zuordnung (navigation.ts)', () => {
+  it('allows strictly active whitelisted tabs (Heute, Rezepte, Plan, Profil) and rejects unknown inputs', () => {
+    expect(NAV_TABS.map((t) => t.id)).toEqual([
+      'heute',
+      'rezepte',
+      'plan',
+      'profil',
+    ]);
     expect(VISIBLE_NAV_TABS.map((t) => t.id)).toEqual([
+      'heute',
       'rezepte',
       'plan',
       'profil',
     ]);
 
+    expect(resolveNavTabPath('heute')).toBe('/heute');
     expect(resolveNavTabPath('rezepte')).toBe('/rezepte');
     expect(resolveNavTabPath('plan')).toBe('/plan');
     expect(resolveNavTabPath('profil')).toBe('/profil');
+    expect(resolveNavTabPath('status')).toBeNull();
     expect(resolveNavTabPath('__proto__')).toBeNull();
     expect(resolveNavTabPath(`${'java'}script:alert(1)`)).toBeNull();
     expect(resolveNavTabPath('../etc/passwd')).toBeNull();
   });
 
-  it('ordnet Routen korrekt dem aktiven Tab zu', () => {
+  it('maps routes accurately to the active tab', () => {
+    expect(resolveActiveNavTab('/heute')).toBe('heute');
     expect(resolveActiveNavTab('/rezepte')).toBe('rezepte');
     expect(resolveActiveNavTab('/rezept/oven_salmon')).toBe('rezepte');
     expect(resolveActiveNavTab('/einkauf')).toBe('rezepte');
@@ -68,8 +77,8 @@ describe('E9 + E10 Navigation: Whitelist & Tab-Zuordnung (navigation.ts)', () =>
   });
 });
 
-describe('E9 + E10 Navigation: Tab-Leiste, #/plan, #/profil, #/profil/sprache & Fallback-Route', () => {
-  it('navigiert Start -> Tab Profil -> Sprache -> zurück -> Tab Rezepte und zeigt keinen Demo-Abschnitt', async () => {
+describe('E9 + E10 + E17d Navigation: Tab-Leiste, #/heute, #/plan, #/profil, #/profil/sprache & Fallback-Route', () => {
+  it('navigates Start -> Tab Profil -> Sprache -> back -> Tab Rezepte and shows Heute tab without demo section', async () => {
     render(
       <App navigatorLanguages={['de-CH']} storage={createMemoryStorage()} />,
     );
@@ -77,6 +86,7 @@ describe('E9 + E10 Navigation: Tab-Leiste, #/plan, #/profil, #/profil/sprache & 
     const nav = screen.getByRole('navigation', { name: 'Hauptnavigation' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((el) => el.getAttribute('data-tabid'))).toEqual([
+      'heute',
       'rezepte',
       'plan',
       'profil',
@@ -104,7 +114,6 @@ describe('E9 + E10 Navigation: Tab-Leiste, #/plan, #/profil, #/profil/sprache & 
     expect(langBtn).toHaveTextContent('Sprache');
     expect(langBtn).toHaveTextContent('Deutsch');
     expect(screen.queryByText(/Weitere Funktionen/i)).toBeNull();
-    expect(screen.queryByText(/^Heute$/i)).toBeNull();
 
     // Profil -> Sprache (#/profil/sprache)
     fireEvent.click(langBtn);

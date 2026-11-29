@@ -149,7 +149,9 @@ test.describe('E2 + v5.5 Kompakter Umschalter: Tastatur, Live-Wechsel J6, alle S
 
     // Umschalter bleibt auf allen Screens oben rechts sichtbar (mit Header-Abstand)
     await page.getByRole('button', { name: /Continue/i }).click();
-    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Today', exact: true }),
+    ).toBeVisible();
     await expect(btn).toBeVisible();
     const headerPadEnd = await page
       .locator('.edo-screen-header')
