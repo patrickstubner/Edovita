@@ -17,6 +17,7 @@ import {
 import {
   useI18n,
   usePlanShopping,
+  useProfile,
   useRatings,
   useRecipes,
 } from '../hooks/index.ts';
@@ -69,13 +70,14 @@ function toneForRecipe(id: RecipeId, index: number): RecipePaletteTone {
 
 /**
  * Rezeptliste (#/rezepte) im Prototyp-Stil:
- * Mahlzeit-Filter (einer), Eigenschaften-Filter (mehrere), Vorlieben-Ausschluss (E12),
+ * Mahlzeit-Filter (einer), Eigenschaften-Filter (mehrere), Vorlieben-Ausschluss (E12 + E17c),
  * Vielfalt-Ranking (`rankRecipes`), Top-Karten-Knopf «Zur Einkaufsliste hinzufügen» (E11 / Entscheid 25.11.),
  * Sterne und Merken persistent über `RatingsRepository`.
  */
 export function RecipesPage() {
   const navigate = useNavigate();
   const { t, fmtNumber } = useI18n();
+  const { profile } = useProfile();
   const { setRating, toggleSaved } = useRatings();
   const { addRecipeToList, undoPlanAndShopping } = usePlanShopping();
 
@@ -83,18 +85,27 @@ export function RecipesPage() {
   const [fast, setFast] = useState<boolean>(false);
   const [protein, setProtein] = useState<boolean>(false);
   const [savedOnly, setSavedOnly] = useState<boolean>(false);
-  const [excludedPrefs, setExcludedPrefs] = useState<readonly PreferenceTag[]>(
-    [],
-  );
+  const [excludedPrefOverrides, setExcludedPrefOverrides] = useState<
+    readonly PreferenceTag[] | null
+  >(null);
   const [toast, setToast] = useState<RecipesToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const toggleExcludedPref = useCallback((pref: PreferenceTag) => {
-    setExcludedPrefs((prev) =>
-      prev.includes(pref) ? prev.filter((item) => item !== pref) : [...prev, pref],
-    );
-  }, []);
+  const excludedPrefs =
+    excludedPrefOverrides ?? profile.excludedPreferences ?? [];
+
+  const toggleExcludedPref = useCallback(
+    (pref: PreferenceTag) => {
+      setExcludedPrefOverrides((prev) => {
+        const base = prev ?? profile.excludedPreferences ?? [];
+        return base.includes(pref)
+          ? base.filter((item) => item !== pref)
+          : [...base, pref];
+      });
+    },
+    [profile.excludedPreferences],
+  );
 
   const items = useRecipes({
     meal,

@@ -1109,6 +1109,8 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
 }
 
 .edo-stack-sm {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
@@ -1364,6 +1366,351 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
 
 html[data-eff='dark'] .edo-plan-empty {
   border-color: #2a3533;
+}
+
+/* E17c: Onboarding, Body-Data Steppers, DOB, Goal/Pace Selectors & Safety Banners */
+.edo-big-n {
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.edo-big-s {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.edo-fld {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.edo-fld-error {
+  border: 2px solid var(--edo-bad-text);
+}
+
+.edo-flab {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.edo-fldmsg {
+  color: var(--edo-text-muted);
+  font-size: 14px;
+}
+
+.edo-fldmsg-error {
+  color: var(--edo-bad-text);
+  font-weight: 600;
+}
+
+.edo-inp {
+  inline-size: 100%;
+  min-block-size: 46px;
+  border-radius: 14px;
+  border: 1.5px solid var(--edo-border-strong);
+  background: var(--edo-bg);
+  color: var(--edo-text);
+  padding-block: 10px;
+  padding-inline: 12px;
+  font: inherit;
+}
+
+.edo-inp:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
+  border-color: var(--edo-primary);
+}
+
+.edo-stepper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.edo-stepbtn {
+  flex: none;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 24px;
+  background: var(--edo-primary-soft);
+  color: var(--edo-primary-dark);
+  font-size: 26px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.edo-stepbtn:active {
+  background: var(--edo-primary);
+  color: var(--edo-on-primary);
+}
+
+.edo-stepval {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.edo-valinp {
+  inline-size: 92px;
+  min-block-size: 46px;
+  border: 1.5px solid var(--edo-border);
+  border-radius: 12px;
+  background: var(--edo-bg);
+  color: var(--edo-text);
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding-block: 6px;
+  padding-inline: 8px;
+}
+
+.edo-valinp-wide {
+  inline-size: 112px;
+}
+
+.edo-valinp:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
+  border-color: var(--edo-primary);
+}
+
+.edo-step-unit {
+  color: var(--edo-text-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.edo-range {
+  inline-size: 100%;
+  block-size: 32px;
+  accent-color: var(--edo-primary);
+  cursor: pointer;
+}
+
+.edo-dob-row {
+  display: grid;
+  grid-template-columns: minmax(64px, 0.8fr) minmax(112px, 1.4fr) minmax(84px, 1fr);
+  gap: 8px;
+}
+
+.edo-dob-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.edo-goal {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  inline-size: 100%;
+  min-block-size: 72px;
+  background: var(--edo-surface);
+  border: 2px solid var(--edo-border);
+  border-radius: 20px;
+  padding-block: 14px;
+  padding-inline: 16px;
+  text-align: start;
+  box-shadow: var(--edo-shadow);
+}
+
+.edo-goal.is-on {
+  border-color: var(--edo-primary);
+  background: var(--edo-primary-soft);
+}
+
+.edo-goal.is-disabled {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.edo-goal-tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.edo-goal-tx b {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.edo-goal-tx small {
+  color: var(--edo-text-muted);
+  font-size: 14px;
+}
+
+.edo-optlist {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.edo-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 56px;
+  background: var(--edo-surface);
+  border: 2px solid var(--edo-border);
+  border-radius: 18px;
+  padding-block: 12px;
+  padding-inline: 14px;
+  text-align: start;
+}
+
+.edo-opt.is-on {
+  border-color: var(--edo-primary);
+  background: var(--edo-primary-soft);
+}
+
+.edo-opt-radio {
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--edo-border-strong);
+  display: inline-grid;
+  place-items: center;
+  color: transparent;
+}
+
+.edo-opt-radio.is-on {
+  background: var(--edo-primary);
+  border-color: var(--edo-primary);
+  color: var(--edo-on-primary);
+}
+
+.edo-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+
+.edo-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  inline-size: 100%;
+  min-block-size: 48px;
+  border-radius: 14px;
+  border: 1.5px solid var(--edo-border);
+  background: var(--edo-bg);
+  padding-block: 10px;
+  padding-inline: 14px;
+  text-align: start;
+}
+
+.edo-preset.is-on {
+  border-color: var(--edo-primary);
+  background: var(--edo-primary-soft);
+  color: var(--edo-primary-dark);
+}
+
+.edo-preset small {
+  color: var(--edo-text-muted);
+  font-size: 13px;
+}
+
+.edo-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-block-size: 44px;
+  padding-block: 6px;
+  cursor: pointer;
+}
+
+.edo-check-row input[type='checkbox'] {
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  margin-block-start: 2px;
+  accent-color: var(--edo-primary);
+}
+
+.edo-confirm-row {
+  margin-block-start: 8px;
+  font-weight: 600;
+}
+
+.edo-banner-icon {
+  flex: none;
+  padding-block-start: 2px;
+}
+
+.edo-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.edo-banner-text {
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.edo-banner-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  min-block-size: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  color: inherit;
+}
+
+.edo-more summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-block-size: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.edo-more p {
+  font-size: 14px;
+  margin-block-start: 4px;
+}
+
+.edo-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 6px;
+}
+
+.edo-dot {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: var(--edo-border-strong);
+}
+
+.edo-dot.is-on {
+  inline-size: 24px;
+  border-radius: 6px;
+  background: var(--edo-primary);
 }
 
 

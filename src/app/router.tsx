@@ -1,7 +1,13 @@
 import { createHashRouter, Navigate } from 'react-router';
+import { BodyDataPage } from '../pages/BodyDataPage.tsx';
+import { GoalPacePage } from '../pages/GoalPacePage.tsx';
+import { HelpSupportPage } from '../pages/HelpSupportPage.tsx';
 import { HomePage } from '../pages/HomePage.tsx';
 import { LanguageSettingsPage } from '../pages/LanguageSettingsPage.tsx';
+import { LegalDisclaimerPage } from '../pages/LegalDisclaimerPage.tsx';
+import { OnboardingPage } from '../pages/OnboardingPage.tsx';
 import { PlanPage } from '../pages/PlanPage.tsx';
+import { PreferencesPage } from '../pages/PreferencesPage.tsx';
 import { PrivacyPage } from '../pages/PrivacyPage.tsx';
 import { ProfilePage } from '../pages/ProfilePage.tsx';
 import { RecipeDetailPage } from '../pages/RecipeDetailPage.tsx';
@@ -16,9 +22,15 @@ export const appRoutes = [
     element: <Shell />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'onboarding', element: <OnboardingPage /> },
       { path: 'profil', element: <ProfilePage /> },
+      { path: 'profil/daten', element: <BodyDataPage /> },
+      { path: 'profil/ziel', element: <GoalPacePage /> },
+      { path: 'profil/vorlieben', element: <PreferencesPage /> },
       { path: 'profil/sprache', element: <LanguageSettingsPage /> },
       { path: 'profil/datenschutz', element: <PrivacyPage /> },
+      { path: 'profil/rechtliches', element: <LegalDisclaimerPage /> },
+      { path: 'profil/hilfe', element: <HelpSupportPage /> },
       { path: 'plan', element: <PlanPage /> },
       { path: 'rezepte', element: <RecipesPage /> },
       { path: 'rezept/:id', element: <RecipeDetailPage /> },

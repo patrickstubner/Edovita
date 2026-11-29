@@ -23,6 +23,7 @@ import {
   normalizeProteinTarget,
 } from './healthPrimitives.ts';
 import {
+  PROFILE_NAME_CONTROL_RE,
   UNSAFE_TEXT_RE,
   hasForbiddenOwnKey,
   isSafeRecordKey,
@@ -30,8 +31,10 @@ import {
 import {
   GOALS,
   PACES,
+  PREFERENCE_TAGS,
   type Goal,
   type Pace,
+  type PreferenceTag,
   type Profile,
   type WeightEntry,
 } from './types.ts';
@@ -76,8 +79,44 @@ function coerceKcalInBounds(raw: unknown): number | undefined {
 }
 
 /**
+ * Strips C0/C1 control characters and Unicode bidi control characters (U+200E/U+200F,
+ * U+202A-U+202E, U+2066-U+2069) from a profile display name, trims whitespace,
+ * and rejects HTML-significant characters or strings longer than 80 characters (I2).
+ */
+export function sanitizeProfileName(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    return '';
+  }
+  const stripped = raw.replace(PROFILE_NAME_CONTROL_RE, '').trim();
+  if (stripped.length > 80 || UNSAFE_TEXT_RE.test(stripped)) {
+    return '';
+  }
+  return stripped;
+}
+
+function coerceExcludedPreferences(raw: unknown): PreferenceTag[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined;
+  }
+  const allowed = new Set<string>(PREFERENCE_TAGS);
+  const seen = new Set<PreferenceTag>();
+  const result: PreferenceTag[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && allowed.has(item)) {
+      const tag = item as PreferenceTag;
+      if (!seen.has(tag)) {
+        seen.add(tag);
+        result.push(tag);
+      }
+    }
+  }
+  return result.length > 0 ? result : undefined;
+}
+
+/**
  * Normalizes any raw profile record through strict allow-lists and E17a health bounds (ADR-002, ADR-004).
  * - Rejects prototype-pollution keys (`hasForbiddenOwnKey`).
+ * - Strips bidi and C0/C1 control characters from display names (I2).
  * - Never persists `'na'` for `sexForCalc`, never preserves standalone `age` or `activityLevel`.
  * - Enforces `loseBlocked` (BMI < 18.5 or weight < 40 kg); pregnancy/ED-risk never block `lose`.
  * - Forces `onboardingComplete: false` unless all required fields for calorie math are valid.
@@ -102,14 +141,7 @@ export function coerceProfile(
       ? rawId
       : DEFAULT_PROFILE_ID;
 
-  const rawName = ownField(raw, 'name');
-  let name = '';
-  if (typeof rawName === 'string') {
-    const trimmed = rawName.trim();
-    if (trimmed.length <= 80 && !UNSAFE_TEXT_RE.test(trimmed)) {
-      name = trimmed;
-    }
-  }
+  const name = sanitizeProfileName(ownField(raw, 'name'));
 
   const rawBirthDate = ownField(raw, 'birthDate');
   let birthDate: string | undefined;
@@ -208,6 +240,10 @@ export function coerceProfile(
   const eatingDisorderRiskSelfReport =
     typeof rawEdRisk === 'boolean' ? rawEdRisk : undefined;
 
+  const excludedPreferences = coerceExcludedPreferences(
+    ownField(raw, 'excludedPreferences'),
+  );
+
   const profile: Profile = {
     id,
     name,
@@ -247,6 +283,9 @@ export function coerceProfile(
   }
   if (eatingDisorderRiskSelfReport !== undefined) {
     profile.eatingDisorderRiskSelfReport = eatingDisorderRiskSelfReport;
+  }
+  if (excludedPreferences !== undefined) {
+    profile.excludedPreferences = excludedPreferences;
   }
 
   profile.onboardingComplete =

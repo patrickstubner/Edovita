@@ -1,56 +1,221 @@
 import { useNavigate } from 'react-router';
 import { Icon, Screen } from '../components/index.ts';
-import { useI18n } from '../hooks/index.ts';
+import { checkBirthDate, type Goal } from '../domain/index.ts';
+import { useI18n, useProfile } from '../hooks/index.ts';
+import type { UiKey } from '../i18n/index.ts';
+
+const GOAL_LABEL_KEYS: Readonly<Record<Goal, UiKey>> = {
+  lose: 'goal.lose',
+  gain: 'goal.gain',
+  keep: 'goal.keep',
+};
 
 /**
- * Profil-Einstiegsseite (`#/profil`, Issue #34 / Prototyp v5.10):
- * Bietet den direkten Zugang zu `#/profil/sprache` (Zeile «Sprache» mit Globus,
- * aktuellem Sprachnamen und Chevron). Kein Demo-Abschnitt für noch fehlende Screens.
+ * Profile hub (`#/profil`, issue #34 & issue #79):
+ * Entries for body data, goal & pace, preferences, language, privacy/backup,
+ * health disclaimer, and help & support. No demo section and no Heute tab (E17d).
  */
 export function ProfilePage() {
-  const { lang, meta, t } = useI18n();
+  const { lang, meta, t, fmtNumber } = useI18n();
+  const { profile, targets } = useProfile();
   const navigate = useNavigate();
+
+  const dobCheck = profile.birthDate ? checkBirthDate(profile.birthDate) : null;
+  const age = dobCheck && dobCheck.ok ? dobCheck.age : null;
+  const bodySummary =
+    profile.heightCm !== undefined &&
+    profile.currentWeightKg !== undefined &&
+    age !== null
+      ? t('profil.body_data.summary', {
+          height: fmtNumber(Math.round(profile.heightCm), 0),
+          age,
+          weight: fmtNumber(profile.currentWeightKg, 1),
+        })
+      : t('profil.body_data.empty');
+
+  const goalSummary = targets.ok
+    ? t('profil.goal_pace.summary', {
+        goal: t(GOAL_LABEL_KEYS[profile.goal]),
+        kcal: fmtNumber(targets.goalKcal, 0),
+      })
+    : t('profil.body_data.empty');
+
+  const prefCount = profile.excludedPreferences?.length ?? 0;
+  const prefsSummary =
+    prefCount === 0
+      ? t('profil.prefs.none')
+      : t('profil.prefs.count', { n: prefCount });
 
   return (
     <Screen header={<h1>{t('profil.profil')}</h1>}>
       <div className="edo-stack">
-        <section className="edo-card" aria-label={t('profil.profil')}>
-          <button
-            type="button"
-            className="edo-set edo-langrow"
-            data-testid="profil-sprache-btn"
-            onClick={() => navigate('/profil/sprache')}
+        {profile.name ? (
+          <section
+            className="edo-card edo-card-mint edo-row"
+            data-testid="profil-name-banner"
           >
             <span className="edo-circ" aria-hidden="true">
-              <Icon name="globe" />
+              <Icon name="user" />
             </span>
-            <span className="edo-set-tx edo-grow">
-              <b>{t('profil.sprache')}</b>
-              <small>{meta.name || lang.toUpperCase()}</small>
-            </span>
-            <span className="edo-set-chev" aria-hidden="true">
-              <Icon name="chev" />
-            </span>
-          </button>
+            <div className="edo-grow">
+              <b>{profile.name}</b>
+              <p className="edo-cap">{goalSummary}</p>
+            </div>
+          </section>
+        ) : null}
 
+        {!profile.onboardingComplete ? (
           <button
             type="button"
-            className="edo-set edo-langrow"
-            data-testid="profil-datenschutz-btn"
-            onClick={() => navigate('/profil/datenschutz')}
+            className="edo-btn"
+            data-testid="profil-setup-btn"
+            onClick={() => navigate('/onboarding')}
           >
-            <span className="edo-circ" aria-hidden="true">
-              <Icon name="shield" />
-            </span>
-            <span className="edo-set-tx edo-grow">
-              <b>{t('profil.datenschutz_und_backup')}</b>
-              <small>{t('datenschutz.datenschutz')}</small>
-            </span>
-            <span className="edo-set-chev" aria-hidden="true">
-              <Icon name="chev" />
-            </span>
+            <Icon name="target" size="sm" />
+            <span>{t('profil.setup_cta')}</span>
           </button>
-        </section>
+        ) : null}
+
+        <div className="edo-stack-sm">
+          <p className="edo-grph">{t('profil.sec.body')}</p>
+          <section className="edo-card" aria-label={t('profil.sec.body')}>
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="profil-daten-btn"
+              onClick={() => navigate('/profil/daten')}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="user" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('profil.body_data')}</b>
+                <small>{bodySummary}</small>
+              </span>
+              <span className="edo-set-chev" aria-hidden="true">
+                <Icon name="chev" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="profil-ziel-btn"
+              onClick={() => navigate('/profil/ziel')}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="target" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('profil.goal_pace')}</b>
+                <small>{goalSummary}</small>
+              </span>
+              <span className="edo-set-chev" aria-hidden="true">
+                <Icon name="chev" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="profil-vorlieben-btn"
+              onClick={() => navigate('/profil/vorlieben')}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="leaf" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('profil.prefs')}</b>
+                <small>{prefsSummary}</small>
+              </span>
+              <span className="edo-set-chev" aria-hidden="true">
+                <Icon name="chev" />
+              </span>
+            </button>
+          </section>
+        </div>
+
+        <div className="edo-stack-sm">
+          <p className="edo-grph">{t('profil.sec.app')}</p>
+          <section className="edo-card" aria-label={t('profil.sec.app')}>
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="profil-sprache-btn"
+              onClick={() => navigate('/profil/sprache')}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="globe" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('profil.sprache')}</b>
+                <small>{meta.name || lang.toUpperCase()}</small>
+              </span>
+              <span className="edo-set-chev" aria-hidden="true">
+                <Icon name="chev" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="profil-datenschutz-btn"
+              onClick={() => navigate('/profil/datenschutz')}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="shield" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('profil.datenschutz_und_backup')}</b>
+                <small>{t('datenschutz.datenschutz')}</small>
+              </span>
+              <span className="edo-set-chev" aria-hidden="true">
+                <Icon name="chev" />
+              </span>
+            </button>
+          </section>
+        </div>
+
+        <div className="edo-stack-sm">
+          <p className="edo-grph">{t('profil.sec.info')}</p>
+          <section className="edo-card" aria-label={t('profil.sec.info')}>
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="profil-rechtliches-btn"
+              onClick={() => navigate('/profil/rechtliches')}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="file" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('profil.legal')}</b>
+                <small>{t('profil.legal.sub')}</small>
+              </span>
+              <span className="edo-set-chev" aria-hidden="true">
+                <Icon name="chev" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="profil-hilfe-btn"
+              onClick={() => navigate('/profil/hilfe')}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="heart" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('profil.help')}</b>
+                <small>{t('profil.help.sub')}</small>
+              </span>
+              <span className="edo-set-chev" aria-hidden="true">
+                <Icon name="chev" />
+              </span>
+            </button>
+          </section>
+        </div>
       </div>
     </Screen>
   );

@@ -170,6 +170,7 @@ export {
   coerceProfile,
   coerceWeightEntry,
   coerceWeightLog,
+  sanitizeProfileName,
   type CoerceHealthOptions,
 } from './profile.ts';
 
@@ -177,8 +178,10 @@ export {
   CUISINE_ID_RE,
   FOOD_ID_RE,
   LANG_CODE_RE,
+  PROFILE_NAME_CONTROL_RE,
   QR_ID_RE,
   RECIPE_ID_RE,
+  UNSAFE_PROFILE_NAME_RE,
   UNSAFE_QR_NAME_RE,
   UNSAFE_TEXT_RE,
   allergenSchema,

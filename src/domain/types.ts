@@ -347,6 +347,8 @@ export interface Profile {
   pregnancySelfReport?: boolean;
   /** Self-reported screening flag: raises doctor hint only, never blocks lose (#74). */
   eatingDisorderRiskSelfReport?: boolean;
+  /** Disliked ingredient tags persisted from onboarding / Profile preferences (E17c). */
+  excludedPreferences?: PreferenceTag[];
 }
 
 /** Local-only daily weight log entry (one point per local YYYY-MM-DD day, last write wins). */

@@ -5,6 +5,7 @@ export {
   type AddRecipeToListFeedback,
   type UsePlanShoppingResult,
 } from './usePlanShopping.ts';
+export { useProfile, type UseProfileResult } from './useProfile.ts';
 export { useRatings } from './useRatings.ts';
 export { useRecipe, type UseRecipeResult } from './useRecipe.ts';
 export {
