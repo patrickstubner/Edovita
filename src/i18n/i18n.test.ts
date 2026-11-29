@@ -136,4 +136,45 @@ describe('i18n/format (Intl-Formatierer, metrisch)', () => {
     expect(fmtAmount(2, 'tbsp', 'en-GB')).toBe('2 tbsp');
     expect(fmtDate(new Date('2026-11-23T12:00:00Z'), 'en-GB')).toContain('2026');
   });
+
+  it('formats metric amounts for pt-BR, es-ES, it-CH and fr-CH', () => {
+    for (const locale of ['pt-BR', 'es-ES', 'it-CH', 'fr-CH'] as const) {
+      expect(fmtAmount(2, 'g', locale)).toContain('2');
+      expect(fmtAmount(2, 'g', locale)).toContain('g');
+      expect(fmtAmount(100, 'ml', locale)).toContain('100');
+      expect(fmtAmount(100, 'ml', locale)).toContain('ml');
+      expect(fmtAmount(1.5, 'g', locale)).toContain('g');
+    }
+
+    expect(fmtAmount(2, 'tbsp', 'pt-BR')).toBe('2 c. sopa');
+    expect(fmtAmount(2, 'tsp', 'pt-BR')).toBe('2 c. chá');
+    expect(fmtAmount(2, 'pc', 'pt-BR')).toBe('2 un.');
+    expect(fmtAmount(1, 'pinch', 'pt-BR')).toBe('1 pitada');
+    expect(fmtAmount(2, 'pinch', 'pt-BR')).toBe('2 pitadas');
+
+    expect(fmtAmount(2, 'tbsp', 'es-ES')).toBe('2 cda.');
+    expect(fmtAmount(2, 'tsp', 'es-ES')).toBe('2 cdta.');
+    expect(fmtAmount(4, 'pc', 'es-ES')).toBe('4 ud.');
+    expect(fmtAmount(1, 'pinch', 'es-ES')).toBe('1 pizca');
+    expect(fmtAmount(2, 'pinch', 'es-ES')).toBe('2 pizcas');
+
+    expect(fmtAmount(1, 'tbsp', 'it-CH')).toBe('1 cucchiaio');
+    expect(fmtAmount(2, 'tbsp', 'it-CH')).toBe('2 cucchiai');
+    expect(fmtAmount(1, 'tsp', 'it-CH')).toBe('1 cucchiaino');
+    expect(fmtAmount(2, 'tsp', 'it-CH')).toBe('2 cucchiaini');
+    expect(fmtAmount(2, 'pc', 'it-CH')).toBe('2 pz');
+    expect(fmtAmount(1, 'pinch', 'it-CH')).toBe('1 pizzico');
+    expect(fmtAmount(0, 'pinch', 'it-CH')).toBe('0 pizzichi');
+
+    expect(fmtAmount(2, 'tbsp', 'fr-CH')).toBe('2 c. à s.');
+    expect(fmtAmount(2, 'tsp', 'fr-CH')).toBe('2 c. à c.');
+    expect(fmtAmount(3, 'pc', 'fr-CH')).toBe('3 pce');
+    expect(fmtAmount(1, 'pinch', 'fr-CH')).toBe('1 pincée');
+    expect(fmtAmount(2, 'pinch', 'fr-CH')).toBe('2 pincées');
+    expect(fmtAmount(-1, 'pinch', 'fr-CH')).toBe('-1 pincée');
+
+    expect(fmtAmount(2, 'tbsp', 'pt-PT')).toBe('2 c. sopa');
+    expect(fmtAmount(2, 'tbsp', 'sv-SE')).toBe('2 tbsp');
+    expect(fmtAmount(Number.NaN, 'tbsp', 'pt-BR')).toBe('NaN');
+  });
 });

@@ -406,6 +406,110 @@ export type ShopImportError =
   | 'id'
   | 'name';
 
+/** Fixed rejection codes for `#/geteilt#import=` (E15a). Never echo raw input. */
+export type ShareImportError =
+  | 'format'
+  | 'size'
+  | 'parse'
+  | 'schema'
+  | 'count'
+  | 'id'
+  | 'name';
+
+export type ShareKind = 'recipe' | 'day' | 'week';
+
+interface SharePayloadBase {
+  readonly v: 1;
+  readonly sid: string;
+  readonly rev: number;
+  readonly from?: string;
+}
+
+/** One shared recipe. `r` is an id pattern only; the catalog is checked at resolve time. */
+export interface ShareRecipePayload extends SharePayloadBase {
+  readonly kind: 'recipe';
+  readonly r: string;
+  readonly p: number;
+}
+
+export interface ShareDayItem {
+  readonly s: Meal;
+  readonly r: string;
+  readonly p: number;
+}
+
+export interface ShareDayPayload extends SharePayloadBase {
+  readonly kind: 'day';
+  readonly date: string;
+  readonly items: readonly ShareDayItem[];
+}
+
+export interface ShareWeekItem {
+  readonly i: number;
+  readonly s: Meal;
+  readonly r: string;
+  readonly p: number;
+}
+
+export interface ShareWeekPayload extends SharePayloadBase {
+  readonly kind: 'week';
+  readonly start: string;
+  readonly days: number;
+  readonly items: readonly ShareWeekItem[];
+}
+
+export type SharePayload = ShareRecipePayload | ShareDayPayload | ShareWeekPayload;
+
+/** Successful `encodeShareImport` wire result. Lengths are the unpadded JSON and base64url. */
+export interface ShareEncoded {
+  readonly fragment: string;
+  readonly jsonLength: number;
+  readonly base64Length: number;
+}
+
+/** Flat meal produced by `resolveShareImport`. A recipe share has `date: null` and slot `dinner`. */
+export interface ShareResolvedMeal {
+  readonly date: string | null;
+  readonly day: number;
+  readonly s: Meal;
+  readonly r: string;
+  readonly p: number;
+}
+
+export interface ShareResolveResult {
+  readonly meals: readonly ShareResolvedMeal[];
+  readonly skipped: number;
+}
+
+/** Id-only row hashed by `shareContentHash`. `i` is omitted for a day plan (treated as 0). */
+export interface ShareContentItem {
+  readonly i?: number;
+  readonly s: Meal;
+  readonly r: string;
+  readonly p: number;
+}
+
+export interface ShareRecipeContentSpec {
+  readonly r: string;
+  readonly p: number;
+}
+
+export interface ShareDayContentSpec {
+  readonly date: string;
+  readonly items: readonly ShareContentItem[];
+}
+
+export interface ShareWeekContentSpec {
+  readonly start: string;
+  readonly days: number;
+  readonly items: readonly ShareContentItem[];
+}
+
+export type ShareContentSpec =
+  | ShareRecipeContentSpec
+  | ShareDayContentSpec
+  | ShareWeekContentSpec;
+
 export type Result<T, E = string> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: E };

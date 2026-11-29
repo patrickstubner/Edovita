@@ -161,6 +161,21 @@ describe('Sprachen-Vollständigkeit (languages.complete.test.ts, ADR-003)', () =
     ).toBe(true);
   });
 
+  it('Negativtest: leerer Glossareintrag in it lässt languages.complete.test.ts scheitern', () => {
+    const broken = cloneBundle(loadRawLocalesBundle());
+    (broken.glossaries.it as Record<string, string>).quinoa = '   ';
+
+    const report = validateLocalesBundle(broken);
+    expect(report.ok).toBe(false);
+    expect(
+      report.errors.some((error) =>
+        error.includes(
+          'Secondary language it: FoodId "quinoa" is empty or whitespace',
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it('meldet ungenutzte UI-Schlüssel als Warnung', () => {
     const bundle = cloneBundle(loadRawLocalesBundle());
     const reduced = new Set(bundle.usedUiKeys);
