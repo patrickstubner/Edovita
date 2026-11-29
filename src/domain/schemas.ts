@@ -52,6 +52,19 @@ export const UNSAFE_TEXT_RE = /[<>&"\u0000-\u001F\u007F]/;
 // eslint-disable-next-line no-control-regex
 export const UNSAFE_QR_NAME_RE = /[<>&"'\u0000-\u001F\u007F]/;
 
+/**
+ * Rejects HTML-significant characters, C0/C1 control characters (U+0000-U+001F, U+007F-U+009F),
+ * and Unicode bidi control characters (U+200E/U+200F, U+202A-U+202E, U+2066-U+2069) in profile names (I2).
+ */
+export const UNSAFE_PROFILE_NAME_RE =
+  // eslint-disable-next-line no-control-regex
+  /[<>&"\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/;
+
+/** Strips C0/C1 control characters and Unicode bidi control characters from profile display names (I2). */
+export const PROFILE_NAME_CONTROL_RE =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
 export const FOOD_ID_RE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 export const RECIPE_ID_RE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 export const CUISINE_ID_RE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
@@ -350,7 +363,7 @@ export function createProfileSchema(now?: Date) {
         .trim()
         .max(80)
         .refine(
-          (value) => !UNSAFE_TEXT_RE.test(value),
+          (value) => !UNSAFE_PROFILE_NAME_RE.test(value),
           'Profile name contains forbidden characters.',
         ),
       birthDate: z
@@ -411,6 +424,10 @@ export function createProfileSchema(now?: Date) {
       onboardingComplete: z.boolean(),
       pregnancySelfReport: z.boolean().optional(),
       eatingDisorderRiskSelfReport: z.boolean().optional(),
+      excludedPreferences: z
+        .array(preferenceTagSchema)
+        .max(PREFERENCE_TAGS.length)
+        .optional(),
     })
     .superRefine((data, ctx) => {
       if (data.goal === 'lose' && data.currentWeightKg !== undefined) {

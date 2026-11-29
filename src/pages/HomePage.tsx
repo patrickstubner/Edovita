@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router';
 import { publicUrl } from '../app/publicBase.ts';
 import { Icon, Screen } from '../components/index.ts';
 import type { ThemePreference } from '../domain/index.ts';
-import { useI18n, useTheme } from '../hooks/index.ts';
+import { useI18n, useProfile, useTheme } from '../hooks/index.ts';
 import type { UiKey } from '../i18n/index.ts';
 
 const THEME_OPTIONS: ReadonlyArray<{
@@ -21,13 +21,14 @@ const THEME_NOTE_KEYS: Record<ThemePreference, UiKey> = {
 };
 
 /**
- * Startseite der Edovita-App (Prototyp v5.5):
- * Keine ausführliche Sprachliste mehr auf der Startseite (diese liegt unter `#/profil/sprache`);
- * stattdessen sitzt der kompakte Sprachumschalter oben rechts auf allen Screens.
+ * Welcome screen (`#/`):
+ * Shows theme preference, local-first privacy summary, short wellness disclaimer (issue #79),
+ * and primary CTA into onboarding (`#/onboarding`) alongside Recipes and Overview.
  */
 export function HomePage() {
   const { preference, effective, setPreference } = useTheme();
   const { t } = useI18n();
+  const { profile } = useProfile();
   const navigate = useNavigate();
 
   const logoSrc =
@@ -42,19 +43,34 @@ export function HomePage() {
           <button
             type="button"
             className="edo-btn"
-            onClick={() => navigate('/rezepte')}
+            data-testid="home-onboarding-btn"
+            onClick={() => navigate('/onboarding')}
           >
-            <Icon name="utensils" size="sm" />
-            <span>{t('rezepte.rezepte')}</span>
+            <Icon name="target" size="sm" />
+            <span>
+              {profile.onboardingComplete
+                ? t('start.edit_profile')
+                : t('start.setup_profile')}
+            </span>
           </button>
-          <button
-            type="button"
-            className="edo-btn edo-btn-secondary"
-            onClick={() => navigate('/status')}
-          >
-            <span>{t('start.weiter')}</span>
-            <Icon name="chev" size="sm" />
-          </button>
+          <div className="edo-actions-row">
+            <button
+              type="button"
+              className="edo-btn edo-btn-secondary"
+              onClick={() => navigate('/rezepte')}
+            >
+              <Icon name="utensils" size="sm" />
+              <span>{t('rezepte.rezepte')}</span>
+            </button>
+            <button
+              type="button"
+              className="edo-btn edo-btn-secondary"
+              onClick={() => navigate('/status')}
+            >
+              <span>{t('start.weiter')}</span>
+              <Icon name="chev" size="sm" />
+            </button>
+          </div>
         </>
       }
       actionsLabel={t('start.actions_label')}
@@ -118,6 +134,18 @@ export function HomePage() {
               <span className="edo-sub">{t('datenschutz.gehoeren_dir')}</span>
             </li>
           </ul>
+        </section>
+
+        <section
+          className="edo-card edo-stack-sm"
+          aria-labelledby="disclaimer-heading"
+          data-testid="home-disclaimer"
+        >
+          <div className="edo-row">
+            <Icon name="info" size="sm" />
+            <h2 id="disclaimer-heading">{t('disclaimer.title')}</h2>
+          </div>
+          <p className="edo-cap">{t('disclaimer.short')}</p>
         </section>
       </div>
     </Screen>

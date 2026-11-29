@@ -78,3 +78,11 @@ export function resolveActiveNavTab(pathname: string): NavTabId | null {
   }
   return null;
 }
+
+/**
+ * Returns true on onboarding routes (`/onboarding` and `/onboarding/*`),
+ * where the main bottom TabBar is intentionally hidden (issue #79).
+ */
+export function isOnboardingPath(pathname: string): boolean {
+  return pathname === '/onboarding' || pathname.startsWith('/onboarding/');
+}

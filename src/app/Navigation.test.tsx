@@ -11,6 +11,7 @@ import { App } from './App.tsx';
 import {
   NAV_TABS,
   VISIBLE_NAV_TABS,
+  isOnboardingPath,
   resolveActiveNavTab,
   resolveNavTabPath,
 } from './navigation.ts';
@@ -50,9 +51,20 @@ describe('E9 + E10 Navigation: Whitelist & Tab-Zuordnung (navigation.ts)', () =>
     expect(resolveActiveNavTab('/profil')).toBe('profil');
     expect(resolveActiveNavTab('/profil/sprache')).toBe('profil');
     expect(resolveActiveNavTab('/profil/datenschutz')).toBe('profil');
+    expect(resolveActiveNavTab('/profil/daten')).toBe('profil');
+    expect(resolveActiveNavTab('/profil/ziel')).toBe('profil');
+    expect(resolveActiveNavTab('/profil/vorlieben')).toBe('profil');
+    expect(resolveActiveNavTab('/profil/rechtliches')).toBe('profil');
+    expect(resolveActiveNavTab('/profil/hilfe')).toBe('profil');
+    expect(resolveActiveNavTab('/onboarding')).toBeNull();
     expect(resolveActiveNavTab('/')).toBeNull();
     expect(resolveActiveNavTab('/status')).toBeNull();
     expect(resolveActiveNavTab('/unbekannt')).toBeNull();
+
+    expect(isOnboardingPath('/onboarding')).toBe(true);
+    expect(isOnboardingPath('/onboarding/step-2')).toBe(true);
+    expect(isOnboardingPath('/profil')).toBe(false);
+    expect(isOnboardingPath('/')).toBe(false);
   });
 });
 

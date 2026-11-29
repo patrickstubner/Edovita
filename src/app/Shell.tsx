@@ -27,11 +27,13 @@ import {
 } from '../pwa/index.ts';
 import {
   VISIBLE_NAV_TABS,
+  isOnboardingPath,
   resolveActiveNavTab,
   resolveNavTabPath,
   type NavTabId,
 } from './navigation.ts';
 import { PlanContext } from './PlanProvider.tsx';
+import { ProfileContext } from './ProfileProvider.tsx';
 import { RatingsContext } from './RatingsProvider.tsx';
 import { SettingsContext } from './SettingsProvider.tsx';
 import { ShoppingContext } from './ShoppingProvider.tsx';
@@ -45,7 +47,8 @@ type OpenHeaderMenu = 'ui' | 'second' | null;
  * sichtbar bleibt (Muster aus Prototyp v5.4).
  * Zeigt oben rechts (in RTL oben links) die beiden kompakten Sprachumschalter
  * (`SecondLangSwitcher` links neben `LangSwitcher`, nur ein Menü gleichzeitig offen;
- * Prototyp v5.5–v5.10), unten die Hauptnavigation (`TabBar`, Prototyp v5.10 / E9)
+ * Prototyp v5.5–v5.10), unten die Hauptnavigation (`TabBar`, Prototyp v5.10 / E9;
+ * während Onboarding ausgeblendet per E17c / Issue #79)
  * und bei Speicherfehlern nur eine generische Meldung (G1).
  */
 export function Shell() {
@@ -63,6 +66,7 @@ export function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
   const settingsCtx = useContext(SettingsContext);
+  const profileCtx = useContext(ProfileContext);
   const shoppingCtx = useContext(ShoppingContext);
   const ratingsCtx = useContext(RatingsContext);
   const planCtx = useContext(PlanContext);
@@ -87,6 +91,7 @@ export function Shell() {
 
   const activeError: StorageErrorCode | null =
     settingsCtx?.error ??
+    profileCtx?.error ??
     shoppingCtx?.error ??
     ratingsCtx?.error ??
     planCtx?.error ??
@@ -94,11 +99,13 @@ export function Shell() {
 
   const dismissAllErrors = () => {
     settingsCtx?.clearError();
+    profileCtx?.clearError();
     shoppingCtx?.clearError();
     ratingsCtx?.clearError();
     planCtx?.clearError();
   };
 
+  const hideTabBar = isOnboardingPath(location.pathname);
   const activeNavTab = resolveActiveNavTab(location.pathname);
 
   const tabItems = useMemo<readonly TabBarItem<NavTabId>[]>(
@@ -237,7 +244,14 @@ export function Shell() {
   }, []);
 
   return (
-    <main id="app" className="edo-app-shell has-lang-switch has-tab">
+    <main
+      id="app"
+      className={
+        hideTabBar
+          ? 'edo-app-shell has-lang-switch'
+          : 'edo-app-shell has-lang-switch has-tab'
+      }
+    >
       <IconSprite />
       {activeError ? (
         <div
@@ -267,12 +281,14 @@ export function Shell() {
         onUpdate={() => defaultPwaUpdateController.applyUpdate()}
         onDismiss={() => defaultPwaUpdateController.dismissUpdate()}
       />
-      <TabBar
-        items={tabItems}
-        activeId={activeNavTab}
-        ariaLabel={t('nav.hauptnavigation')}
-        onSelect={handleSelectTab}
-      />
+      {!hideTabBar ? (
+        <TabBar
+          items={tabItems}
+          activeId={activeNavTab}
+          ariaLabel={t('nav.hauptnavigation')}
+          onSelect={handleSelectTab}
+        />
+      ) : null}
       <div
         id="langBackdrop"
         className="edo-lang-backdrop"

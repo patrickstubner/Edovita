@@ -13,6 +13,7 @@ import {
   isProfileComplete,
   isValidIsoTimestamp,
   isValidWeightLogDate,
+  sanitizeProfileName,
   todayLocalIso,
   type Profile,
 } from './index.ts';
@@ -574,5 +575,85 @@ describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coerc
     expect(capped[capped.length - 1]?.date).toBe(
       manyEntries[manyEntries.length - 1]?.date,
     );
+  });
+
+  it('I2: rejects or strips bidi control characters (U+202A-U+202E, U+2066-U+2069, U+200E/U+200F) and C0/C1 controls in profile display names, and validates excludedPreferences', () => {
+    const schema = createProfileSchema(FIXED_NOW);
+    const forbiddenSamples = [
+      'User\u202AName', // LRE
+      'User\u202BName', // RLE
+      'User\u202CName', // PDF
+      'User\u202DName', // LRO
+      'User\u202EName', // RLO
+      'User\u2066Name', // LRI
+      'User\u2067Name', // RLI
+      'User\u2068Name', // FSI
+      'User\u2069Name', // PDI
+      'User\u200EName', // LRM
+      'User\u200FName', // RLM
+      'User\u0000Name', // C0 NUL
+      'User\u001BName', // C0 ESC
+      'User\u007FName', // DEL
+      'User\u0080Name', // C1 start
+      'User\u0085Name', // C1 NEL
+      'User\u009FName', // C1 end
+    ];
+
+    for (const sample of forbiddenSamples) {
+      // Strict schema rejects any profile name with bidi or C0/C1 controls
+      expect(schema.safeParse(makeValidProfile({ name: sample })).success).toBe(
+        false,
+      );
+      // Coercer / sanitizer strips the forbidden characters cleanly
+      expect(sanitizeProfileName(sample)).toBe('UserName');
+      expect(coerceProfile({ ...makeValidProfile(), name: sample }, { now: FIXED_NOW }).name).toBe(
+        'UserName',
+      );
+    }
+
+    // Legitimate multilingual Unicode names remain intact
+    expect(sanitizeProfileName('  Müller-Bühler 太郎  ')).toBe('Müller-Bühler 太郎');
+    expect(
+      schema.safeParse(makeValidProfile({ name: 'Müller-Bühler 太郎' })).success,
+    ).toBe(true);
+    expect(sanitizeProfileName(42)).toBe('');
+    expect(sanitizeProfileName('a'.repeat(81))).toBe('');
+    expect(sanitizeProfileName('bad<tag>')).toBe('');
+
+    // excludedPreferences: schema accepts valid tags and rejects unknown tags
+    expect(
+      schema.safeParse(
+        makeValidProfile({ excludedPreferences: ['cilantro', 'mushrooms'] }),
+      ).success,
+    ).toBe(true);
+    expect(
+      schema.safeParse({
+        ...makeValidProfile(),
+        excludedPreferences: ['unknown_pref'],
+      }).success,
+    ).toBe(false);
+
+    // coerceProfile deduplicates, allow-lists, and omits empty excludedPreferences
+    expect(
+      coerceProfile(
+        {
+          ...makeValidProfile(),
+          excludedPreferences: ['cilantro', 'invalid', 'cilantro', 'onion', 123],
+        },
+        { now: FIXED_NOW },
+      ).excludedPreferences,
+    ).toEqual(['cilantro', 'onion']);
+    expect(
+      coerceProfile(
+        { ...makeValidProfile(), excludedPreferences: ['invalid'] },
+        { now: FIXED_NOW },
+      ).excludedPreferences,
+    ).toBeUndefined();
+    expect(
+      coerceProfile(
+        { ...makeValidProfile(), excludedPreferences: 'cilantro' },
+        { now: FIXED_NOW },
+      ).excludedPreferences,
+    ).toBeUndefined();
   });
 });

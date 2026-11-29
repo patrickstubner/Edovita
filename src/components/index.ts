@@ -15,6 +15,7 @@ export {
   DataImportSheet,
   type DataImportSheetProps,
 } from './DataImportSheet.tsx';
+export { DobInputCard, type DobInputCardProps } from './DobInputCard.tsx';
 export { Icon, type IconProps } from './Icon.tsx';
 export { IconSprite } from './IconSprite.tsx';
 export {
@@ -34,6 +35,10 @@ export {
   type NutritionRowData,
 } from './NutritionPanel.tsx';
 export {
+  OnboardingDots,
+  type OnboardingDotsProps,
+} from './OnboardingDots.tsx';
+export {
   PlanSheet,
   type PlanDayOption,
   type PlanPickOption,
@@ -52,6 +57,11 @@ export {
   type RecipePaletteTone,
 } from './RecipeCard.tsx';
 export { RecipeHeader, type RecipeHeaderProps } from './RecipeHeader.tsx';
+export {
+  SafetyBanner,
+  type SafetyBannerProps,
+  type SafetyBannerTone,
+} from './SafetyBanner.tsx';
 export { SaveButton, type SaveButtonProps } from './SaveButton.tsx';
 export { Screen, type ScreenProps } from './Screen.tsx';
 export {
@@ -74,6 +84,7 @@ export {
 } from './ShopSourceSheet.tsx';
 export { Stars, type StarsProps } from './Stars.tsx';
 export { StepList, type StepListProps } from './StepList.tsx';
+export { StepperCard, type StepperCardProps } from './StepperCard.tsx';
 export {
   TabBar,
   type TabBarItem,

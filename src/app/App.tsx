@@ -4,6 +4,7 @@ import type { LangCode, LanguagesRegistry } from '../domain/index.ts';
 import { createDexieStorage, type StorageBundle } from '../storage/index.ts';
 import { I18nProvider } from './I18nProvider.tsx';
 import { PlanProvider } from './PlanProvider.tsx';
+import { ProfileProvider } from './ProfileProvider.tsx';
 import { RatingsProvider } from './RatingsProvider.tsx';
 import { createAppRouter } from './router.tsx';
 import { SecondLangProvider } from './SecondLangProvider.tsx';
@@ -64,16 +65,18 @@ export function App({
           enablePseudoRtl={enablePseudoRtl}
         >
           <ThemeProvider>
-            <ShoppingProvider repository={activeStorage.shopping}>
-              <RatingsProvider repository={activeStorage.ratings}>
-                <PlanProvider
-                  repository={activeStorage.plan}
-                  applyImport={activeStorage.applyImport}
-                >
-                  <RouterProvider router={router} />
-                </PlanProvider>
-              </RatingsProvider>
-            </ShoppingProvider>
+            <ProfileProvider repository={activeStorage.profile}>
+              <ShoppingProvider repository={activeStorage.shopping}>
+                <RatingsProvider repository={activeStorage.ratings}>
+                  <PlanProvider
+                    repository={activeStorage.plan}
+                    applyImport={activeStorage.applyImport}
+                  >
+                    <RouterProvider router={router} />
+                  </PlanProvider>
+                </RatingsProvider>
+              </ShoppingProvider>
+            </ProfileProvider>
           </ThemeProvider>
         </SecondLangProvider>
       </I18nProvider>
