@@ -204,11 +204,12 @@ function clampNameLength(maxLength: number): number {
 
 /**
  * Sender-side display-name cleaner. Replaces unsafe characters with spaces.
- * An exact `__proto__`, `constructor`, or `prototype` result is dropped.
- * `parseShareImport` does not accept names that still need cleaning.
+ * Names are NFC-normalized. An exact `__proto__`, `constructor`, or `prototype`
+ * result is dropped. `parseShareImport` does not accept names that still need cleaning.
  */
 export function cleanShareName(raw: unknown, maxLength = SHARE_MAX_NAME_LENGTH): string {
-  const source = raw === undefined || raw === null ? '' : String(raw);
+  const source =
+    raw === undefined || raw === null ? '' : String(raw).normalize('NFC');
   const stripped = source.replace(new RegExp(UNSAFE_SHARE_NAME_RE.source, 'g'), ' ');
   const collapsed = stripped.replace(/\s+/g, ' ').trim();
   const sliced = Array.from(collapsed).slice(0, clampNameLength(maxLength)).join('');
