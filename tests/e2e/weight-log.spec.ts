@@ -71,8 +71,8 @@ async function completeOnboarding(page: Page) {
   await expect(page.getByTestId('today-page')).toBeVisible();
 }
 
-test.describe('E17f Journey J15: weight log and trend chart (issue #82)', () => {
-  test('J15: log a weight, reload onto the chart and journal, reject invalid input, switch lose when blocked, restore the remembered goal, wipe the log, light/dark viewports and RTL', async ({
+test.describe('E17f Journey J16: weight log and trend chart (issue #82)', () => {
+  test('J16: log a weight, reload onto the chart and journal, reject invalid input, switch lose when blocked, restore the remembered goal, wipe the log, light/dark viewports and RTL', async ({
     page,
   }) => {
     test.setTimeout(60_000);
