@@ -314,6 +314,7 @@ function cloneStore(store: ShareHistoryStore): ShareHistoryStore {
  * One history row per `(kind, tk, label)`. Re-sharing keeps `sid` and sets
  * `rev` to `min(prev + 1, 9999)`. Does not mutate `store` or `info`.
  * Returns `entry: null` when the label, target, hash, or timestamp cannot be stored.
+ * A missing `from`, or one that sanitizes to empty, keeps the previous sender name.
  */
 export function recordShare(
   store: unknown,
@@ -327,7 +328,8 @@ export function recordShare(
   const kind = own(info, 'kind');
   const tk = own(info, 'tk');
   const label = cleanStoredName(own(info, 'label'));
-  const from = cleanStoredName(own(info, 'from'));
+  const suppliedFrom = cleanStoredName(own(info, 'from'));
+  const from = suppliedFrom || base.from;
   const hash = own(info, 'h');
   const now = own(info, 'now');
   if (

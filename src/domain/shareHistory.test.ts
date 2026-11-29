@@ -154,6 +154,56 @@ describe('share history', () => {
     expect(result.entry).toMatchObject({ sid: 'sabcdefghij', rev: 9999 });
   });
 
+  it('keeps the stored sender name when from is omitted or sanitizes to empty', () => {
+    const seeded = recordShare(
+      emptyShareHistory(),
+      {
+        kind: 'recipe',
+        tk: 'oats',
+        label: 'Person A',
+        from: 'Person X',
+        h: 'ab',
+        now: 1,
+      },
+      fillFrom(0),
+    ).store;
+    const seededSnapshot = structuredClone(seeded);
+
+    const omitted = recordShare(
+      seeded,
+      {
+        kind: 'recipe',
+        tk: 'oats',
+        label: 'Person A',
+        from: undefined,
+        h: 'cd',
+        now: 2,
+      },
+      fillFrom(1),
+    );
+    expect(seeded).toEqual(seededSnapshot);
+    expect(omitted.entry?.rev).toBe(2);
+    expect(omitted.entry?.from).toBe('Person X');
+    expect(omitted.store.from).toBe('Person X');
+
+    const blank = recordShare(
+      seeded,
+      {
+        kind: 'recipe',
+        tk: 'oats',
+        label: 'Person B',
+        from: '<>&"',
+        h: 'ab',
+        now: 3,
+      },
+      fillFrom(2),
+    );
+    expect(seeded).toEqual(seededSnapshot);
+    expect(blank.entry?.label).toBe('Person B');
+    expect(blank.entry?.from).toBe('Person X');
+    expect(blank.store.from).toBe('Person X');
+  });
+
   it('does not record an uncleanable label and leaves the previous store unchanged', () => {
     const base = emptyShareHistory();
     const result = recordShare(base, {

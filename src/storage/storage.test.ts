@@ -23,6 +23,8 @@ import {
   CURRENT_DB_VERSION,
   EDOVITA_MIGRATIONS,
   EDOVITA_SCHEMA_V1,
+  DexieJournalRepository,
+  DexieProfileRepository,
   EdovitaDb,
   MemoryJournalRepository,
   MemoryProfileRepository,
@@ -1932,5 +1934,52 @@ describe('E15c: device-only share history', () => {
     await wipeAll(reopened, { db: reopened.db });
     expect(await reopened.shareHistory.get()).toEqual(emptyShareHistory());
     expect(await reopened.profile.getStored(fixedNow)).toBeNull();
+  });
+
+  it('an older tab opening a v6 database does not surface VersionError and can still read profile and weight', async () => {
+    const dbName = nextDbName('old_tab_v5_on_v6');
+    const current = createDexieStorage(dbName);
+    createdDbs.push(current.db);
+    await current.profile.set(sampleProfile, fixedNow);
+    await current.journal.putWeight({ date: '2026-11-27', kg: 71.5 }, fixedNow);
+    const recorded = await current.shareHistory.recordShare({
+      kind: 'recipe',
+      tk: 'oats',
+      label: 'Person A',
+      from: 'Person X',
+      h: 'ab',
+      now: fixedNow.getTime(),
+    });
+    const sid = recorded.entry?.sid ?? '';
+    current.db.close();
+
+    const oldTab = new EdovitaDb(
+      dbName,
+      EDOVITA_MIGRATIONS.filter((migration) => migration.version <= 5),
+    );
+    createdDbs.push(oldTab);
+    const profileRepo = new DexieProfileRepository(oldTab);
+    const journalRepo = new DexieJournalRepository(oldTab);
+    let surfaced = '';
+    let profile: Profile | null = null;
+    let weights: { date: string; kg: number }[] = [];
+    try {
+      profile = await profileRepo.getStored(fixedNow);
+      weights = await journalRepo.listWeights(fixedNow);
+    } catch (err) {
+      surfaced = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+    }
+    expect(surfaced).not.toContain('VersionError');
+    expect(profile).toEqual(sampleProfile);
+    expect(weights).toEqual([{ date: '2026-11-27', kg: 71.5 }]);
+    oldTab.close();
+
+    const again = createDexieStorage(dbName);
+    createdDbs.push(again.db);
+    expect(await again.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await again.journal.listWeights(fixedNow)).toEqual([
+      { date: '2026-11-27', kg: 71.5 },
+    ]);
+    expect((await again.shareHistory.get()).hist[0]?.sid).toBe(sid);
   });
 });
