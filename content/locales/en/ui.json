@@ -580,7 +580,7 @@
   "sh.rx.meals": "Meals",
   "sh.rx.ing": "Ingredients",
   "sh.rx.ing.hint": "Tick what you already have at home. Only the rest goes on your shopping list.",
-  "sh.rx.tick.aria": "{name}: already at home",
+  "sh.rx.tick.aria": "{name}, {amount}: already at home",
   "sh.rx.missing": "{n} of {m} ingredients are missing.",
   "sh.rx.add": "Add what's missing to the shopping list",
   "sh.rx.allhome": "Everything is at home",

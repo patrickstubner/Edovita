@@ -580,7 +580,7 @@
   "sh.rx.meals": "料理",
   "sh.rx.ing": "材料",
   "sh.rx.ing.hint": "すでに家にあるものをタップしてください。残りだけが買い物リストに入ります。",
-  "sh.rx.tick.aria": "{name}：家にある",
+  "sh.rx.tick.aria": "{name}、{amount}：家にある",
   "sh.rx.missing": "{m}個中{n}個の材料が足りません。",
   "sh.rx.add": "足りないものを買い物リストへ",
   "sh.rx.allhome": "すべて家にあります",

@@ -121,6 +121,9 @@ describe('E15e receive preview', () => {
       .getAllByTestId(/receive-tick-/)
       .find((el) => el.getAttribute('data-food') === 'salt');
     expect(saltTick).toHaveAttribute('aria-pressed', 'true');
+    const saltAmount = saltTick?.querySelector('.edo-cap')?.textContent ?? '';
+    expect(saltAmount.length).toBeGreaterThan(0);
+    expect(saltTick).toHaveAttribute('aria-label', expect.stringContaining(saltAmount));
 
     for (const food of ['potato', 'broccoli']) {
       const tick = screen

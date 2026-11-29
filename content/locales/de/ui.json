@@ -580,7 +580,7 @@
   "sh.rx.meals": "Gerichte",
   "sh.rx.ing": "Zutaten",
   "sh.rx.ing.hint": "Tippe an, was schon zu Hause ist. Danach kommt nur der Rest auf deine Einkaufsliste.",
-  "sh.rx.tick.aria": "{name}: schon zu Hause",
+  "sh.rx.tick.aria": "{name}, {amount}: schon zu Hause",
   "sh.rx.missing": "{n} von {m} Zutaten fehlen.",
   "sh.rx.add": "Fehlendes auf die Einkaufsliste",
   "sh.rx.allhome": "Alles zu Hause",

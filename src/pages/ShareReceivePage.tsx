@@ -680,7 +680,7 @@ export function ShareReceivePage() {
                   data-food={line.food}
                   data-unit={line.unit}
                   aria-pressed={on}
-                  aria-label={t('sh.rx.tick.aria', { name })}
+                  aria-label={t('sh.rx.tick.aria', { name, amount: amountLabel })}
                   onClick={() => {
                     setTicked((current) => {
                       const next = new Set(current);

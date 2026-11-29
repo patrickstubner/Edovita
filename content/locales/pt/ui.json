@@ -580,7 +580,7 @@
   "sh.rx.meals": "Pratos",
   "sh.rx.ing": "Ingredientes",
   "sh.rx.ing.hint": "Toque no que você já tem em casa. Só o restante vai para sua lista de compras.",
-  "sh.rx.tick.aria": "{name}: já em casa",
+  "sh.rx.tick.aria": "{name}, {amount}: já em casa",
   "sh.rx.missing": "Faltam {n} de {m} ingredientes.",
   "sh.rx.add": "Adicionar o que falta à lista",
   "sh.rx.allhome": "Tudo em casa",
