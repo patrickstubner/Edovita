@@ -2191,6 +2191,13 @@ html[data-eff='dark'] .edo-plan-empty {
   opacity: 0.55;
 }
 
+.edo-receive-again {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+
 .edo-receive-meal + .edo-receive-meal {
   border-block-start: 1px solid var(--edo-border);
   margin-block-start: 10px;

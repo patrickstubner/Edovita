@@ -9,8 +9,8 @@
  */
 
 import { cleanShareName } from './parseShareImport.ts';
-import { hasForbiddenOwnKey, isSafeRecordKey } from './schemas.ts';
-import type { ShareKind } from './types.ts';
+import { FOOD_ID_RE, hasForbiddenOwnKey, isSafeRecordKey } from './schemas.ts';
+import { UNITS, type ShareKind } from './types.ts';
 
 export const SHARE_HISTORY_MAX_LABELS = 8;
 export const SHARE_HISTORY_MAX_ENTRIES = 60;
@@ -26,6 +26,15 @@ const SID_RE = /^s[a-z0-9]{8,16}$/;
 const TK_RE = /^[a-z0-9_+-]{1,40}$/;
 const HASH_RE = /^[0-9a-f]{1,8}$/;
 const UNBIASED_BYTE_LIMIT = 252;
+const RECEIVE_LINE_MAX = 100;
+const RECEIVE_AMOUNT_MAX = 1_000_000;
+const RECEIVE_UNIT_SET: ReadonlySet<string> = new Set(UNITS);
+
+export interface ShareReceiveLine {
+  readonly food: string;
+  readonly unit: string;
+  readonly amount: number;
+}
 
 export type ShareEntryStatus = 'same' | 'changed';
 
@@ -43,6 +52,8 @@ export interface ShareHistoryEntry {
 export interface ShareReceiveEntry {
   readonly sid: string;
   readonly rev: number;
+  /** Amounts this sid last contributed. Absent on logs written before E15g. */
+  readonly lines?: readonly ShareReceiveLine[];
 }
 
 export interface ShareHistoryStore {
@@ -130,8 +141,81 @@ function cloneEntry(entry: ShareHistoryEntry): ShareHistoryEntry {
   };
 }
 
+function roundReceiveAmount(value: number): number {
+  return Math.round((value + Number.EPSILON) * 10) / 10;
+}
+
+/**
+ * Keeps allow-listed `(food, unit)` amounts. Sums duplicates.
+ * Drops reserved keys, unknown units, and non-finite amounts.
+ * Does not throw.
+ */
+export function normalizeReceiveLines(raw: unknown): ShareReceiveLine[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const map = new Map<string, ShareReceiveLine>();
+  const scan = raw.slice(0, RECEIVE_LINE_MAX * 2);
+  for (const item of scan) {
+    if (!isRecord(item) || hasForbiddenOwnKey(item)) {
+      continue;
+    }
+    const food = own(item, 'food');
+    const unit = own(item, 'unit');
+    const amount = own(item, 'amount');
+    if (typeof food !== 'string' || !FOOD_ID_RE.test(food) || !isSafeRecordKey(food)) {
+      continue;
+    }
+    if (typeof unit !== 'string' || !RECEIVE_UNIT_SET.has(unit)) {
+      continue;
+    }
+    if (
+      typeof amount !== 'number' ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      amount > RECEIVE_AMOUNT_MAX
+    ) {
+      continue;
+    }
+    const key = `${food}\0${unit}`;
+    if (!map.has(key) && map.size >= RECEIVE_LINE_MAX) {
+      continue;
+    }
+    const prev = map.get(key);
+    const summed = roundReceiveAmount((prev?.amount ?? 0) + amount);
+    if (summed <= 0 || summed > RECEIVE_AMOUNT_MAX) {
+      continue;
+    }
+    map.set(key, { food, unit, amount: summed });
+  }
+  return [...map.values()];
+}
+
+function cloneLines(lines: readonly ShareReceiveLine[] | undefined): ShareReceiveLine[] | undefined {
+  if (!lines || lines.length === 0) {
+    return undefined;
+  }
+  return lines.map((line) => ({
+    food: line.food,
+    unit: line.unit,
+    amount: line.amount,
+  }));
+}
+
 function cloneRx(entry: ShareReceiveEntry): ShareReceiveEntry {
-  return { sid: entry.sid, rev: entry.rev };
+  const lines = cloneLines(entry.lines);
+  if (!lines) {
+    return { sid: entry.sid, rev: entry.rev };
+  }
+  return { sid: entry.sid, rev: entry.rev, lines };
+}
+
+export function isShareSid(value: unknown): value is string {
+  return typeof value === 'string' && SID_RE.test(value) && isSafeRecordKey(value);
+}
+
+export function isShareRev(value: unknown): value is number {
+  return isRev(value);
 }
 
 function readHistEntry(raw: unknown): ShareHistoryEntry | null {
@@ -187,7 +271,15 @@ function readRxEntry(raw: unknown): ShareReceiveEntry | null {
   if (!isRev(rev)) {
     return null;
   }
-  return { sid, rev };
+  const linesRaw = own(raw, 'lines');
+  if (linesRaw === undefined) {
+    return { sid, rev };
+  }
+  const lines = normalizeReceiveLines(linesRaw);
+  if (lines.length === 0) {
+    return { sid, rev };
+  }
+  return { sid, rev, lines };
 }
 
 function decodeRaw(raw: unknown): unknown {
@@ -428,13 +520,27 @@ export function rxKnown(store: unknown, sid: unknown): number {
   return hit ? hit.rev : 0;
 }
 
-/** Replace-by-sid receive log. Written by the receive UI on confirm, not on view. */
-export function rxRecord(store: unknown, sid: unknown, rev: unknown): ShareHistoryStore {
+/**
+ * Replace-by-sid receive log. Written by the receive UI on confirm, not on view.
+ * `lines` omitted keeps the previous call shape (`{ sid, rev }` only).
+ * An array replaces the stored contribution for this sid.
+ */
+export function rxRecord(
+  store: unknown,
+  sid: unknown,
+  rev: unknown,
+  lines?: unknown,
+): ShareHistoryStore {
   const base = sanitizeStore(store);
-  if (typeof sid !== 'string' || !SID_RE.test(sid) || !isSafeRecordKey(sid) || !isRev(rev)) {
+  if (!isShareSid(sid) || !isRev(rev)) {
     return cloneStore(base);
   }
-  const rx = [{ sid, rev }, ...base.rx.filter((entry) => entry.sid !== sid).map(cloneRx)].slice(
+  const normalized = lines === undefined ? undefined : normalizeReceiveLines(lines);
+  const entry: ShareReceiveEntry =
+    normalized && normalized.length > 0
+      ? { sid, rev, lines: normalized }
+      : { sid, rev };
+  const rx = [entry, ...base.rx.filter((item) => item.sid !== sid).map(cloneRx)].slice(
     0,
     SHARE_HISTORY_MAX_RX,
   );

@@ -91,7 +91,13 @@ test.describe('E7b PWA offline app shell, thumbnails, manifest/icons, and runtim
   test('precaches shell, manifest, icons, and recipe thumbnails; caches full-size images on demand; and runs offline', async ({
     page,
     context,
+    baseURL,
   }) => {
+    if (!baseURL) {
+      throw new Error('Playwright baseURL is not set');
+    }
+    const origin = new URL(baseURL).origin;
+    const originPattern = origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     await page.addInitScript(() => {
       document.addEventListener('securitypolicyviolation', (event) => {
         const target = window as unknown as { __cspViolations?: string[] };
@@ -166,7 +172,7 @@ test.describe('E7b PWA offline app shell, thumbnails, manifest/icons, and runtim
     expect(shellUrls.some((u) => /\/static\/js\/.+\.js$/.test(u))).toBe(true);
     expect(shellUrls.some((u) => /\/static\/css\/.+\.css$/.test(u))).toBe(true);
     for (const url of shellUrls) {
-      expect(url).toMatch(/^http:\/\/127\.0\.0\.1:4173\//);
+      expect(url.startsWith(`${origin}/`)).toBe(true);
       expect(url).not.toMatch(/\.webp$/i);
       expect(url).not.toContain('/api/');
       expect(url).not.toContain('#import');
@@ -176,7 +182,9 @@ test.describe('E7b PWA offline app shell, thumbnails, manifest/icons, and runtim
     expect(thumbUrls.length).toBeGreaterThanOrEqual(190);
     for (const url of thumbUrls) {
       expect(url).toMatch(
-        /^http:\/\/127\.0\.0\.1:4173\/static\/image\/[a-z0-9_]+-thumb(?:\.[0-9a-f]+)?\.webp$/,
+        new RegExp(
+          `^${originPattern}/static/image/[a-z0-9_]+-thumb(?:\\.[0-9a-f]+)?\\.webp$`,
+        ),
       );
     }
 
@@ -291,7 +299,7 @@ test.describe('E7b PWA offline app shell, thumbnails, manifest/icons, and runtim
       ).toBeVisible();
 
       // Verify Cache Storage hygiene & 0 CSP violations after offline navigation
-      const hygiene = await page.evaluate(async () => {
+      const hygiene = await page.evaluate(async (expectedOrigin) => {
         const keys = await caches.keys();
         const allUrls: string[] = [];
         for (const key of keys) {
@@ -306,11 +314,11 @@ test.describe('E7b PWA offline app shell, thumbnails, manifest/icons, and runtim
             (u) =>
               u.includes('/api/') ||
               u.includes('#import') ||
-              !u.startsWith('http://127.0.0.1:4173/'),
+              !u.startsWith(`${expectedOrigin}/`),
           ),
           cspViolations: target.__cspViolations ?? [],
         };
-      });
+      }, origin);
       expect(hygiene.hasForbidden).toBe(false);
       expect(hygiene.cspViolations).toEqual([]);
     } finally {

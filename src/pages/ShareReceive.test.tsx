@@ -41,7 +41,7 @@ function recipePayload(rev = 1, from?: string): SharePayload {
   };
 }
 
-function weekPayload(rev = 1): SharePayload {
+function weekPayload(rev = 1, portions = 2): SharePayload {
   return {
     v: 1,
     kind: 'week',
@@ -50,7 +50,7 @@ function weekPayload(rev = 1): SharePayload {
     from: 'Kitchen',
     start: '2026-12-01',
     days: 3,
-    items: [{ i: 0, s: 'dinner', r: 'oven_salmon', p: 2 }],
+    items: [{ i: 0, s: 'dinner', r: 'oven_salmon', p: portions }],
   };
 }
 
@@ -121,6 +121,9 @@ describe('E15e receive preview', () => {
       .getAllByTestId(/receive-tick-/)
       .find((el) => el.getAttribute('data-food') === 'salt');
     expect(saltTick).toHaveAttribute('aria-pressed', 'true');
+    const saltAmount = saltTick?.querySelector('.edo-cap')?.textContent ?? '';
+    expect(saltAmount.length).toBeGreaterThan(0);
+    expect(saltTick?.getAttribute('aria-label') ?? '').toContain(saltAmount);
 
     for (const food of ['potato', 'broccoli']) {
       const tick = screen
@@ -180,12 +183,15 @@ describe('E15e receive preview', () => {
     expect(saltRow).toHaveAttribute('data-state', 'home');
 
     const history = await storage.shareHistory.get();
-    expect(history.rx).toEqual([{ sid: 'sweekrecv1', rev: 1 }]);
+    expect(history.rx).toHaveLength(1);
+    expect(history.rx[0]).toMatchObject({ sid: 'sweekrecv1', rev: 1 });
+    expect(history.rx[0]?.lines?.length).toBeGreaterThan(0);
     expect(await storage.plan.get()).toEqual(planBefore);
 
     window.location.hash = fragmentOf(weekPayload(2));
     expect(await screen.findByTestId('receive-banner-update')).toHaveTextContent('Version 2');
-    expect((await storage.shareHistory.get()).rx).toEqual([{ sid: 'sweekrecv1', rev: 1 }]);
+    expect(screen.getByTestId('receive-banner-older')).toHaveTextContent('ältere');
+    expect((await storage.shareHistory.get()).rx[0]).toMatchObject({ sid: 'sweekrecv1', rev: 1 });
     expect((await storage.plan.get()).items).toHaveLength(1);
   });
 
@@ -314,5 +320,69 @@ describe('E15e receive preview', () => {
     } finally {
       window.alert = originalAlert;
     }
+  });
+
+  it('does not add the same link twice and clears the remembered payload', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    expect(await screen.findByTestId('toast')).toHaveTextContent('hinzugefügt');
+    const after = await storage.shopping.list();
+    expect(after.length).toBeGreaterThan(0);
+
+    cleanup();
+    window.location.hash = '#/geteilt';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    expect(await screen.findByTestId('receive-empty')).toBeInTheDocument();
+
+    cleanup();
+    window.location.hash = fragmentOf(weekPayload(1));
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    expect(await screen.findByTestId('receive-banner-known')).toHaveTextContent('schon');
+    expect(screen.getByTestId('receive-already')).toBeInTheDocument();
+    expect(screen.getByTestId('receive-added-0')).toBeInTheDocument();
+    expect(screen.queryByTestId('receive-add')).toBeNull();
+    const actions = screen.getByTestId('bottom-actions');
+    expect(actions.contains(screen.getByTestId('receive-add-again'))).toBe(false);
+    expect(actions.contains(screen.getByTestId('receive-done'))).toBe(true);
+    fireEvent.click(screen.getByTestId('receive-done'));
+    await waitFor(() => {
+      expect(window.location.hash.startsWith('#/einkauf')).toBe(true);
+    });
+    expect(await storage.shopping.list()).toEqual(after);
+  });
+
+  it('confirms a higher revision without summing the unchanged meal', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1, 2)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    expect(await screen.findByTestId('shop-row-salmon__g')).toHaveTextContent('300');
+
+    window.location.hash = fragmentOf(weekPayload(2, 4));
+    expect(await screen.findByTestId('receive-banner-update')).toHaveTextContent('Version 2');
+    expect(screen.getByTestId('receive-banner-older')).toHaveTextContent('ältere');
+    fireEvent.click(screen.getByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    const row = await screen.findByTestId('shop-row-salmon__g');
+    expect(row.textContent).toContain('600');
+    expect(row.textContent).not.toContain('900');
+    expect((await storage.shareHistory.get()).rx[0]?.rev).toBe(2);
+  });
+
+  it('shows a newer-version banner and does not add an older link', async () => {
+    const storage = createMemoryStorage();
+    await storage.confirmReceivedShare({
+      sid: 'sweekrecv1',
+      rev: 2,
+      lines: [{ food: 'salmon', unit: 'g', amount: 10 }],
+      mode: 'confirm',
+      nowIso: '2026-11-29T08:00:00.000Z',
+    });
+    await openShare(fragmentOf(weekPayload(1)), storage);
+    expect(await screen.findByTestId('receive-banner-newer')).toHaveTextContent('neuere');
+    expect(screen.queryByTestId('receive-banner-known')).toBeNull();
+    expect(screen.queryByTestId('receive-add')).toBeNull();
+    expect(await storage.shopping.list()).toHaveLength(1);
+    expect((await storage.shopping.list())[0]?.amount).toBe(10);
   });
 });

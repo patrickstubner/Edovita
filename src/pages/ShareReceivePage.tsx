@@ -12,7 +12,6 @@ import {
   receiveRevisionNotice,
   resolveShareImport,
   rxKnown,
-  rxRecord,
   shareDisplayNameRejected,
   type CatalogRecipeQuantities,
   type PreferenceTag,
@@ -22,7 +21,7 @@ import {
 } from '../domain/index.ts';
 import { useI18n, useProfile, useShareHistory, useShopping } from '../hooks/index.ts';
 import { MEAL_LABEL_KEYS } from '../i18n/index.ts';
-import { addReceivedOpenItems, effectiveShopState } from '../shopping/index.ts';
+import { effectiveShopState } from '../shopping/index.ts';
 
 /**
  * Session memory for the payload after `history.replaceState` removes it from
@@ -270,8 +269,10 @@ function ConfirmDialog({
 }
 
 /**
- * Receive preview for `#/geteilt` and `#/geteilt#import=` (E15e).
+ * Receive preview for `#/geteilt` and `#/geteilt#import=` (E15e, E15g).
  * Nothing is written until the confirm dialog is accepted.
+ * The same or an older revision is not added again. A higher revision
+ * replaces that snapshot's previous contribution instead of summing both.
  * The shared plan is not copied onto this device.
  */
 export function ShareReceivePage() {
@@ -279,8 +280,8 @@ export function ShareReceivePage() {
   const location = useLocation();
   const { lang, t, fmtAmount, fmtDate } = useI18n();
   const { profile, loading: profileLoading } = useProfile();
-  const { items, loading: shopLoading, replaceAll } = useShopping();
-  const { store, loading: historyLoading, commit } = useShareHistory();
+  const { items, loading: shopLoading, reload } = useShopping();
+  const { store, loading: historyLoading, confirmReceived } = useShareHistory();
   const liveHash = typeof window === 'undefined' ? '' : window.location.hash;
   const liveIncoming = liveHash.startsWith(SHARE_IMPORT_ROUTE)
     ? parseShareFragment(liveHash)
@@ -294,12 +295,14 @@ export function ShareReceivePage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState(false);
+  const [againArmed, setAgainArmed] = useState(false);
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
 
   if (liveIncoming && heldHash !== liveHash) {
     setHeldHash(liveHash);
     setIncoming(liveIncoming);
     setDialogOpen(false);
+    setAgainArmed(false);
   }
 
   useEffect(() => {
@@ -364,8 +367,12 @@ export function ShareReceivePage() {
   }, [fmtDate, incoming, lang, profile.excludedPreferences, store, t]);
 
   const lines = model?.lines ?? [];
+  const blocked =
+    (model?.notice === 'same' || model?.notice === 'stale') && !againArmed;
   const seedKey =
-    incoming.kind === 'preview' ? `${incoming.payload.sid}:${incoming.payload.rev}` : '';
+    incoming.kind === 'preview'
+      ? `${incoming.payload.sid}:${incoming.payload.rev}:${againArmed ? 'again' : 'open'}`
+      : '';
   const storageReady = !shopLoading && !historyLoading && !profileLoading;
 
   if (storageReady && seedKey && tickSeed !== seedKey) {
@@ -420,7 +427,7 @@ export function ShareReceivePage() {
   };
 
   const confirm = () => {
-    if (!model || missing.length === 0 || busy) {
+    if (!model || missing.length === 0 || busy || blocked) {
       return;
     }
     const payload = model.payload;
@@ -430,22 +437,27 @@ export function ShareReceivePage() {
       amount: line.amount,
     }));
     const added = linesToAdd.length;
+    const mode = againArmed ? 'again' : 'confirm';
     setBusy(true);
     setWriteError(false);
-    const previous = items;
-    void replaceAll(addReceivedOpenItems(previous, linesToAdd))
-      .then(async (saved) => {
-        if (saved === previous) {
+    void confirmReceived({
+      sid: payload.sid,
+      rev: payload.rev,
+      lines: linesToAdd,
+      mode,
+    })
+      .then(async (result) => {
+        if (!result) {
           setWriteError(true);
           return;
         }
-        const recorded = rxRecord(store, payload.sid, payload.rev);
-        const ok = await commit(recorded);
-        if (!ok) {
-          await replaceAll(previous);
-          setWriteError(true);
+        if (result.action === 'noop') {
+          setDialogOpen(false);
+          setAgainArmed(false);
           return;
         }
+        rememberedShareFragment = null;
+        await reload();
         setDialogOpen(false);
         void navigate('/einkauf', {
           state: {
@@ -503,21 +515,32 @@ export function ShareReceivePage() {
       header={header}
       actionsLabel={t('sh.rx.title')}
       actions={
-        <button
-          ref={addButtonRef}
-          type="button"
-          className="edo-btn"
-          data-testid="receive-add"
-          disabled={missing.length === 0 || busy}
-          onClick={() => {
-            if (missing.length === 0) {
-              return;
-            }
-            setDialogOpen(true);
-          }}
-        >
-          <span>{missing.length === 0 ? t('sh.rx.allhome') : t('sh.rx.add')}</span>
-        </button>
+        blocked ? (
+          <button
+            type="button"
+            className="edo-btn"
+            data-testid="receive-done"
+            onClick={() => void navigate('/einkauf')}
+          >
+            <span>{t('sh.rx.tolist')}</span>
+          </button>
+        ) : (
+          <button
+            ref={addButtonRef}
+            type="button"
+            className="edo-btn"
+            data-testid="receive-add"
+            disabled={missing.length === 0 || busy}
+            onClick={() => {
+              if (missing.length === 0) {
+                return;
+              }
+              setDialogOpen(true);
+            }}
+          >
+            <span>{missing.length === 0 ? t('sh.rx.allhome') : t('sh.rx.add')}</span>
+          </button>
+        )
       }
     >
       <div className="edo-stack" data-testid="receive-screen">
@@ -543,10 +566,38 @@ export function ShareReceivePage() {
             <span>{t('sh.rx.update', { n: model.payload.rev })}</span>
           </div>
         ) : null}
-        {model.notice === 'known' ? (
+        {model.notice === 'update' ? (
+          <div className="edo-banner" role="status" data-testid="receive-banner-older">
+            <Icon name="info" />
+            <span>{t('sh.rx.known.older')}</span>
+          </div>
+        ) : null}
+        {model.notice === 'same' ? (
           <div className="edo-banner" role="status" data-testid="receive-banner-known">
             <Icon name="info" />
             <span>{t('sh.rx.known')}</span>
+          </div>
+        ) : null}
+        {model.notice === 'stale' ? (
+          <div className="edo-banner" role="status" data-testid="receive-banner-newer">
+            <Icon name="info" />
+            <span>{t('sh.rx.known.newer')}</span>
+          </div>
+        ) : null}
+        {blocked ? (
+          <div className="edo-receive-again" data-testid="receive-again-block">
+            <p id="receive-again-hint" className="edo-sub">
+              {t('sh.rx.again.hint')}
+            </p>
+            <button
+              type="button"
+              className="edo-btn edo-btn-secondary"
+              data-testid="receive-add-again"
+              aria-describedby="receive-again-hint"
+              onClick={() => setAgainArmed(true)}
+            >
+              {t('sh.rx.again')}
+            </button>
           </div>
         ) : null}
         {model.skipped > 0 ? (
@@ -586,13 +637,39 @@ export function ShareReceivePage() {
         <section className="edo-stack">
           <h2>{t('sh.rx.ing')}</h2>
           <p className="edo-sub">{t('sh.rx.ing.hint')}</p>
-          <p className="edo-cap" role="status" data-testid="receive-missing">
-            {t('sh.rx.missing', { n: missing.length, m: lines.length })}
-          </p>
+          {blocked ? (
+            <p className="edo-cap" role="status" data-testid="receive-already">
+              {t('sh.rx.added.lines')}
+            </p>
+          ) : (
+            <p className="edo-cap" role="status" data-testid="receive-missing">
+              {t('sh.rx.missing', { n: missing.length, m: lines.length })}
+            </p>
+          )}
           <div className="edo-card">
             {lines.map((line, index) => {
               const key = receiveLineKey(line.food, line.unit);
               const name = foodName(line.food, lang) ?? '';
+              const amountLabel = fmtAmount(line.amount, line.unit);
+              if (blocked) {
+                return (
+                  <div
+                    key={key}
+                    className="edo-receive-tick"
+                    data-testid={`receive-added-${index}`}
+                    data-food={line.food}
+                    data-unit={line.unit}
+                  >
+                    <span className="edo-receive-box" aria-hidden="true">
+                      ✓
+                    </span>
+                    <span className="edo-receive-name edo-grow">
+                      <bdi>{name}</bdi>
+                    </span>
+                    <span className="edo-cap">{amountLabel}</span>
+                  </div>
+                );
+              }
               const on = ticked.has(key);
               return (
                 <button
@@ -603,7 +680,7 @@ export function ShareReceivePage() {
                   data-food={line.food}
                   data-unit={line.unit}
                   aria-pressed={on}
-                  aria-label={t('sh.rx.tick.aria', { name })}
+                  aria-label={t('sh.rx.tick.aria', { name, amount: amountLabel })}
                   onClick={() => {
                     setTicked((current) => {
                       const next = new Set(current);
@@ -622,7 +699,7 @@ export function ShareReceivePage() {
                   <span className="edo-receive-name edo-grow">
                     <bdi>{name}</bdi>
                   </span>
-                  <span className="edo-cap">{fmtAmount(line.amount, line.unit)}</span>
+                  <span className="edo-cap">{amountLabel}</span>
                 </button>
               );
             })}

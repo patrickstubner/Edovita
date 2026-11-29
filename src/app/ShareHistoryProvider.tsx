@@ -11,6 +11,8 @@ import {
 import {
   emptyShareHistory,
   sanitizeStore,
+  type ReceivedShareConfirm,
+  type ReceivedShareConfirmResult,
   type ShareHistoryStore,
 } from '../domain/index.ts';
 import type { ShareHistoryRepository } from '../storage/index.ts';
@@ -26,12 +28,23 @@ export interface ShareHistoryContextValue {
   readonly clearError: () => void;
   /** Persists an already built store. Returns false on a generic write failure. */
   readonly commit: (next: ShareHistoryStore) => Promise<boolean>;
+  /**
+   * Writes shopping lines and the receive log together.
+   * Returns null on a generic write failure. A no-op still publishes the
+   * fresh store so a same version already recorded updates the banner.
+   */
+  readonly confirmReceived: (
+    input: ReceivedShareConfirm,
+  ) => Promise<ReceivedShareConfirmResult | null>;
 }
 
 export const ShareHistoryContext = createContext<ShareHistoryContextValue | null>(null);
 
 export interface ShareHistoryProviderProps {
   readonly repository: ShareHistoryRepository;
+  readonly confirmReceivedShare?: (
+    input: ReceivedShareConfirm,
+  ) => Promise<ReceivedShareConfirmResult>;
   readonly children: ReactNode;
 }
 
@@ -41,6 +54,7 @@ export interface ShareHistoryProviderProps {
  */
 export function ShareHistoryProvider({
   repository,
+  confirmReceivedShare,
   children,
 }: ShareHistoryProviderProps) {
   const [store, setStore] = useState<ShareHistoryStore>(emptyShareHistory);
@@ -105,6 +119,26 @@ export function ShareHistoryProvider({
     [publish, repository],
   );
 
+  const confirmReceived = useCallback(
+    async (input: ReceivedShareConfirm): Promise<ReceivedShareConfirmResult | null> => {
+      if (!confirmReceivedShare) {
+        setError('storage.error.write');
+        return null;
+      }
+      loadId.current += 1;
+      try {
+        const result = await confirmReceivedShare(input);
+        publish(result.store);
+        setError(null);
+        return result;
+      } catch (err) {
+        setError(classifyStorageError(err, 'write'));
+        return null;
+      }
+    },
+    [confirmReceivedShare, publish],
+  );
+
   const value = useMemo<ShareHistoryContextValue>(
     () => ({
       store,
@@ -112,8 +146,9 @@ export function ShareHistoryProvider({
       error,
       clearError,
       commit,
+      confirmReceived,
     }),
-    [clearError, commit, error, loading, store],
+    [clearError, commit, confirmReceived, error, loading, store],
   );
 
   return (

@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review E15g (same-snapshot dedup, issue #67)
+
+Reviewed against base `main` `d0f7edca517dbb3413a0035038d973be2c4e838f` (E15e receive preview merged). No new dependencies. No signing (issue #68). Prototype `prototype/` is unchanged. Dexie stays schema v6.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | The fragment is still parsed only by `parseShareImport`. Rejection codes are unchanged. Contribution lines stored on the receive log are allow-listed `(food, unit, amount)` values; reserved keys, unknown units, and non-finite amounts are dropped. Banners and names are React text. No `innerHTML`. Sender names are NFC-normalized. Parse still accepts a name only when `cleanShareName` would leave it unchanged. Apostrophes, diacritics, and the reserved-key rules from the sender-name review stay. | no finding | Keep the unverified-name hint whenever "From {name}" is shown. |
+| 2 | Secrets and personal data | Confirm still writes shopping lines and the receive log on this device only. The log may now keep the amounts last contributed for that share id. Those rows stay out of export, plan transfer, shopping share, QR, and `localStorage`. A successful confirm clears the in-memory fragment. No health fields are added. | no finding | None. |
+| 3 | Access control | Device-only. Viewing, cancel, and a second confirm of the same or an older revision write nothing. A higher revision is an explicit confirm and replaces that share's recorded contribution instead of summing both versions. "Add again" is a separate control, not the primary button. No account and no server. | no finding | Do not put "Add again" next to the primary action. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. No new CDN or workflow permissions. | no finding | None. |
+| 5 | Error messages | Rejection text and storage failures stay on the existing fixed copy. They do not echo the payload, the name, or a stack. A failed combined write leaves both tables unchanged. | no finding | None. |
+| 6 | Attack surface | No new route. The service worker rules and CSP are unchanged. `security:check` passed for `dist/` and `dist-pages/`. Shopping lines and the receive log are written in one Dexie transaction over those two tables, so a failed log write does not keep a shopping edit that the page would then roll back from a stale copy. | no finding | A display name is still not authenticity. |
+
+---
+
 ## Security review E15e (receive preview, issue #65)
 
 Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (includes merged E17e). No new dependencies. The shared plan is not imported. Issue #67 (blocking a second confirm) and issue #68 (signing) are not implemented. Prototype `prototype/` is unchanged.

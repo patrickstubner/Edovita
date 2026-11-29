@@ -73,7 +73,10 @@ export function App({
                     repository={activeStorage.plan}
                     applyImport={activeStorage.applyImport}
                   >
-                    <ShareHistoryProvider repository={activeStorage.shareHistory}>
+                    <ShareHistoryProvider
+                      repository={activeStorage.shareHistory}
+                      confirmReceivedShare={activeStorage.confirmReceivedShare}
+                    >
                       <RouterProvider router={router} />
                     </ShareHistoryProvider>
                   </PlanProvider>

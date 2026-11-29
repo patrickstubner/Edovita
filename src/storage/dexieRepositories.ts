@@ -22,6 +22,7 @@ import {
   DexieProfileRepository,
 } from './dexieHealthRepositories.ts';
 import { toGenericStorageError } from './errors.ts';
+import { confirmReceivedShareDexie } from './receiveConfirm.ts';
 import { DexieShareHistoryRepository } from './shareHistoryRepository.ts';
 import type {
   PlanRepository,
@@ -373,6 +374,7 @@ export function createDexieStorage(
         },
       );
     },
+    confirmReceivedShare: (input) => confirmReceivedShareDexie(db, input),
     wipeAll: async (): Promise<void> => {
       try {
         await db.transaction(
