@@ -130,3 +130,20 @@ export {
   type TodayRingSummary,
   type TodayRingSummaryInput,
 } from './today.ts';
+
+export {
+  ADAPT_KCAL_STEP,
+  ADAPT_PER_MEAL_CAP_KCAL,
+  ADAPT_PORTIONS_MAX,
+  ADAPT_PORTIONS_MIN,
+  adaptPerMealKcal,
+  recipeKcalFitsBudget,
+  remainingBudgetKcal,
+  stablePartitionBudgetFit,
+  suggestPlanAdaptation,
+  type AdaptKind,
+  type AdaptMealInput,
+  type AdaptPortionChange,
+  type AdaptSuggestion,
+  type AdaptSuggestionInput,
+} from './adapt.ts';

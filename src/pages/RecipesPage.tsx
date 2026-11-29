@@ -22,6 +22,7 @@ import {
   useProfile,
   useRatings,
   useRecipes,
+  useTodayEnergy,
 } from '../hooks/index.ts';
 import {
   MEAL_LABEL_KEYS,
@@ -80,6 +81,7 @@ export function RecipesPage() {
   const navigate = useNavigate();
   const { t, fmtNumber } = useI18n();
   const { profile } = useProfile();
+  const { budgetFitIds } = useTodayEnergy();
   const { setRating, toggleSaved } = useRatings();
   const { addRecipeToList, undoPlanAndShopping } = usePlanShopping();
   const share = useMealShare();
@@ -116,6 +118,7 @@ export function RecipesPage() {
     protein,
     savedOnly,
     excludePreferences: excludedPrefs,
+    budgetFitIds,
   });
 
   const showToast = useCallback(

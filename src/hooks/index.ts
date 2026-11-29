@@ -35,3 +35,4 @@ export {
 } from './useShoppingList.ts';
 export { useTheme } from './useTheme.ts';
 export { useTodayDate, type TodayDateState } from './useTodayDate.ts';
+export { useTodayEnergy, type TodayEnergyState } from './useTodayEnergy.ts';

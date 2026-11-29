@@ -23,7 +23,7 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ## Security review E15e (receive preview, issue #65)
 
-Reviewed against base `main` `9193e7088d5d03399d202bd25b9fb05377616085`. No new dependencies. The shared plan is not imported. Issue #67 (blocking a second confirm) and issue #68 (signing) are not implemented. Prototype `prototype/` is unchanged.
+Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (includes merged E17e). No new dependencies. The shared plan is not imported. Issue #67 (blocking a second confirm) and issue #68 (signing) are not implemented. Prototype `prototype/` is unchanged.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
@@ -36,6 +36,18 @@ Reviewed against base `main` `9193e7088d5d03399d202bd25b9fb05377616085`. No new 
 
 ---
 
+## Security review E17e (plan adaptation, issue #81)
+
+Reviewed against base `main` `9193e7088d5d03399d202bd25b9fb05377616085`. No new dependencies, no network calls, no CSP change. Portion writes stay on the existing plan repository. Portion writes go through the existing plan repository and, when a shopping list already exists, `refreshPlanQuantities`.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Suggestion inputs are finite numbers and allow-listed slots. Servings are clamped to 1–8 before write. `upsertPlanItem` still checks recipe ids against the known catalog. Confirm and banner text are React text nodes from locale strings. No `innerHTML` or `dangerouslySetInnerHTML`. A serving step larger than the 150 kcal per-meal cap is not applied. The day is not taken below `kcalFloor`. | no finding | Keep the unit tests for the cap and the floor. |
+| 2 | Secrets and personal data | Diff is adaptation math, UI copy, and tests. No secrets, personal data, first names, or local paths. Dismiss state stays in memory and is not written to `localStorage`. | no finding | None. |
+| 3 | Access control | Health fields stay on the device. Plan transfer still strips `eaten` and does not include profile, targets, or the suggestion. Pregnancy and ED-risk do not unlock a new export. `legalApproved` is unchanged. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. `actionlint 1.7.12`: 0 findings. | no finding | None. |
+| 5 | Error messages | A failed confirm leaves the dialog up and uses the existing generic storage error. The suggestion does not log kcal, names, or recipe payloads. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. Service worker rules are unchanged. `pnpm run security:check` passed for `dist/` and `dist-pages/`. Playwright J15: 0 CSP violations. `gitleaks 8.30.1` (`dir` and `git`): 0 leaks. | no finding | None. |
 ## Security review E15d and E15f (sender share UI and display-name apostrophes)
 
 Reviewed against base `main` `8a43dd285f900e475e6a0d24addfcea6d249015a`. No new dependencies. No signing and no trust badge (issue #68 is not implemented). Prototype `prototype/` is unchanged.

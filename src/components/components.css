@@ -1673,10 +1673,18 @@ html[data-eff='dark'] .edo-plan-empty {
   align-items: center;
   gap: 4px;
   align-self: flex-start;
+  min-inline-size: 44px;
   min-block-size: 44px;
   font-weight: 700;
   text-decoration: underline;
   color: inherit;
+}
+
+.edo-adapt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
 }
 
 .edo-more summary {
