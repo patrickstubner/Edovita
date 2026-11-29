@@ -26,6 +26,7 @@ import type {
   StorageBundle,
   StorageSnapshotPatch,
 } from './repositories.ts';
+import { confirmReceivedShareMemory } from './receiveConfirm.ts';
 import { MemoryShareHistoryRepository } from './shareHistoryRepository.ts';
 
 const DEFAULT_KNOWN_RECIPE_IDS: ReadonlySet<string> = new Set(
@@ -345,6 +346,7 @@ export function createMemoryStorage(
         throw err;
       }
     },
+    confirmReceivedShare: (input) => confirmReceivedShareMemory(shopping, shareHistory, input),
     wipeAll: async (): Promise<void> => {
       const prevSettings = await settings.getStored();
       const prevProfile = await profile.getStored();

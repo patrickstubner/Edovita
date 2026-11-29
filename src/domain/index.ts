@@ -256,6 +256,9 @@ export {
   findShareEntry,
   newShareSid,
   recordShare,
+  isShareRev,
+  isShareSid,
+  normalizeReceiveLines,
   rxKnown,
   rxRecord,
   sanitizeStore,
@@ -265,6 +268,7 @@ export {
   type ShareHistoryStore,
   type ShareRandomFill,
   type ShareReceiveEntry,
+  type ShareReceiveLine,
   type ShareRecordInput,
   type ShareRecordResult,
 } from './shareHistory.ts';
@@ -293,10 +297,14 @@ export {
 } from './shareCompose.ts';
 
 export {
+  applyReceivedShare,
   receiveLineKey,
   receiveRevisionNotice,
   shareDisplayNameRejected,
+  type ReceiveConfirmMode,
   type ReceiveRevisionNotice,
+  type ReceivedShareConfirm,
+  type ReceivedShareConfirmResult,
 } from './shareReceive.ts';
 
 export {

@@ -3,6 +3,8 @@ import type {
   Profile,
   RecipeId,
   Settings,
+  ReceivedShareConfirm,
+  ReceivedShareConfirmResult,
   ShareHistoryStore,
   ShareRecordInput,
   ShareRecordResult,
@@ -123,5 +125,13 @@ export interface StorageBundle {
   applyImport?: (patch: StorageSnapshotPatch, now?: Date) => Promise<void>;
   /** Clears all persisted tables atomically in a single transaction (L2 / G2). */
   wipeAll?: () => Promise<void>;
+  /**
+   * Writes the shopping list and the receive log together.
+   * Dexie uses one transaction over both tables. A same-or-older revision
+   * in `mode: 'confirm'` does not write.
+   */
+  confirmReceivedShare: (
+    input: ReceivedShareConfirm,
+  ) => Promise<ReceivedShareConfirmResult>;
   close?: () => void;
 }
