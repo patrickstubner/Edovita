@@ -9,6 +9,8 @@ export interface WeightLogSyncInput {
   /** Local calendar day for "now". A profile weight with no log row counts as this day. */
   readonly today: string;
   readonly kind: 'save' | 'delete';
+  /** Kilograms of the row just removed. A delete ignores the profile without this. */
+  readonly deletedKg?: number;
 }
 
 export interface WeightLogSyncResult {
@@ -22,10 +24,15 @@ function byDate(entries: readonly WeightEntry[]): WeightEntry[] {
   return [...entries].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+function sameKg(left: number, right: number): boolean {
+  return Math.round(left * 10) === Math.round(right * 10);
+}
+
 /**
  * Decides whether a single-day log write may change `profile.currentWeightKg`.
  * A past day never replaces an existing profile weight when the log has no
- * point on or after today. Deleting recomputes from the newest remaining row.
+ * point on or after today. A delete updates the profile only when the removed
+ * day was the newest row and the profile weight is that row.
  */
 export function profileAfterWeightLogChange(
   input: WeightLogSyncInput,
@@ -47,11 +54,18 @@ export function profileAfterWeightLogChange(
 
   const newest = sorted[sorted.length - 1]!;
   if (input.kind === 'delete') {
-    next = enforceLoseGoalGuard({
-      ...input.profile,
-      currentWeightKg: newest.kg,
-    });
-    applied = true;
+    const deletedWasNewest = sorted.every((entry) => entry.date < input.affectedDate);
+    const profileMatchesDeleted =
+      input.deletedKg !== undefined &&
+      input.profile.currentWeightKg !== undefined &&
+      sameKg(input.profile.currentWeightKg, input.deletedKg);
+    if (deletedWasNewest && profileMatchesDeleted) {
+      next = enforceLoseGoalGuard({
+        ...input.profile,
+        currentWeightKg: newest.kg,
+      });
+      applied = true;
+    }
   } else if (newest.date === input.affectedDate) {
     const hasPresentPoint = sorted.some((entry) => entry.date >= input.today);
     const pastWouldReplacePresent =

@@ -2106,4 +2106,53 @@ describe('E17f weight day commits (M1, L1)', () => {
     ]);
     expect((await tabB.profile.getStored(now))?.currentWeightKg).toBe(81);
   });
+
+  it('does not let deleting an older unlogged day replace the profile weight', async () => {
+    const seed = async (storage: StorageBundle, newestKg: number) => {
+      await storage.profile.set(profile, now);
+      await storage.journal.putWeight({ date: '2024-01-15', kg: 70 }, now);
+      await storage.journal.putWeight({ date: '2025-06-01', kg: newestKg }, now);
+    };
+    const removeOlder = (storage: StorageBundle) =>
+      storage.commitWeightDay!(
+        { date: '2024-01-15', kg: null, today: '2026-11-29' },
+        now,
+      );
+
+    const memory = createMemoryStorage();
+    await seed(memory, 93);
+    const memoryHeavier = await removeOlder(memory);
+    expect(memoryHeavier.applied).toBe(false);
+    expect(memoryHeavier.profile.currentWeightKg).toBe(80);
+    expect(memoryHeavier.profile.goal).toBe('lose');
+    expect(await memory.journal.listWeights(now)).toEqual([
+      { date: '2025-06-01', kg: 93 },
+    ]);
+
+    const memoryLow = createMemoryStorage();
+    await seed(memoryLow, 52);
+    const memoryBlocked = await removeOlder(memoryLow);
+    expect(memoryBlocked.applied).toBe(false);
+    expect(memoryBlocked.switchedToKeep).toBe(false);
+    expect(memoryBlocked.profile.currentWeightKg).toBe(80);
+    expect(memoryBlocked.profile.goal).toBe('lose');
+
+    const dexie = createDexieStorage(nextDbName('weight_delete_older'));
+    createdDbs.push(dexie.db);
+    await seed(dexie, 93);
+    const dexieHeavier = await removeOlder(dexie);
+    expect(dexieHeavier.applied).toBe(false);
+    expect(dexieHeavier.profile.currentWeightKg).toBe(80);
+    expect(dexieHeavier.profile.goal).toBe('lose');
+
+    const dexieLow = createDexieStorage(nextDbName('weight_delete_older_low'));
+    createdDbs.push(dexieLow.db);
+    await seed(dexieLow, 52);
+    const dexieBlocked = await removeOlder(dexieLow);
+    expect(dexieBlocked.applied).toBe(false);
+    expect(dexieBlocked.switchedToKeep).toBe(false);
+    expect(dexieBlocked.profile.currentWeightKg).toBe(80);
+    expect(dexieBlocked.profile.goal).toBe('lose');
+    expect(dexieBlocked.profile.goalBeforeLoseBlock).toBeUndefined();
+  });
 });

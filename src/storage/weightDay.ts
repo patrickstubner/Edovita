@@ -22,7 +22,9 @@ export async function applyWeightDayChange(
   change: WeightDayChange,
   now?: Date,
 ): Promise<WeightDayResult> {
+  let deletedKg: number | undefined;
   if (change.kg === null) {
+    deletedKg = (await journal.getWeight(change.date, now))?.kg;
     await journal.removeWeight(change.date);
   } else {
     await journal.putWeight({ date: change.date, kg: change.kg }, now);
@@ -36,6 +38,7 @@ export async function applyWeightDayChange(
     affectedDate: change.date,
     today: change.today,
     kind: change.kg === null ? 'delete' : 'save',
+    deletedKg,
   });
   let profile = base;
   if (sync.applied) {
