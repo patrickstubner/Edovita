@@ -85,6 +85,22 @@ export {
   type SecondLangSetting,
   type Settings,
   type SexForCalc,
+  type ShareContentItem,
+  type ShareContentSpec,
+  type ShareDayContentSpec,
+  type ShareDayItem,
+  type ShareDayPayload,
+  type ShareEncoded,
+  type ShareImportError,
+  type ShareKind,
+  type SharePayload,
+  type ShareRecipeContentSpec,
+  type ShareRecipePayload,
+  type ShareResolveResult,
+  type ShareResolvedMeal,
+  type ShareWeekContentSpec,
+  type ShareWeekItem,
+  type ShareWeekPayload,
   type ShopImportError,
   type ShopState,
   type ShoppingItem,
@@ -143,6 +159,21 @@ export {
 } from './schemas.ts';
 
 export { encodeShopImport, parseShopImport } from './parseShopImport.ts';
+export {
+  SHARE_IMPORT_ROUTE,
+  SHARE_MAX_BASE64_LENGTH,
+  SHARE_MAX_JSON_LENGTH,
+  SHARE_MAX_NAME_LENGTH,
+  addShareDays,
+  cleanShareName,
+  encodeShareImport,
+  isShareIsoDate,
+  parseShareImport,
+  resolveShareImport,
+  shareContentHash,
+  shareTargetKey,
+  type ShareCapOverrides,
+} from './parseShareImport.ts';
 export { mergeRecipeIntoShoppingList } from './shopping.ts';
 
 export {

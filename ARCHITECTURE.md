@@ -48,6 +48,9 @@ Siehe `docs/architektur/adr/ADR-002-datenmodell-und-speicherung.md`: `Food`, `Re
 ## Entscheide
 ADR-001 Schichten, ADR-002 Datenmodell und Dexie, ADR-003 Sprachen und Zweitsprache (aktualisiert in E6/E6b), ADR-004 Gesundheitsdaten und Datenschutz, ADR-005 Rezeptinhalte (akzeptiert 15.11.2026), ADR-006 Rstest als Testrunner (akzeptiert 22.11.2026).
 
+## Share links (E15a)
+Pure domain codec `src/domain/parseShareImport.ts` for `#/geteilt#import=` (base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`). A recipe, day, or week is JSON then base64url: ids, slots, portions, share id, revision, and an optional display name. Titles, steps, photos, and ingredient names stay out of the payload. `#/einkauf#import=` stays on `parseShopImport` and is unchanged. No UI, storage, or signing in this slice. Prototype reference `f540c5e96e9ad23a89ec0a37bcd25b4d243a0c42` is read-only.
+
 ## E15b shared-meal quantities (issue #62, base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`)
 
 `aggregateSharedMealQuantities` in `src/domain/sharedMealQuantities.ts` is a pure domain function (ADR-001 Rule 1). It scales catalog ingredient rows by `portions / servings`, sums equal `(food, unit)` pairs, and returns counted skips for unknown or unusable rows. It does not import the prototype demo quantity module, does not write storage, and does not encode a share link. Wiring to the E15a resolved meal list (`{ r, p }` to `{ recipeId, portions }`) is a follow-up once issue #61 lands.

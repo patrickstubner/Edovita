@@ -477,6 +477,19 @@ Reviewed against base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`. No new 
 
 ---
 
+## Security Review – Package E15a (`cursor/e15a-share-payload-0418`, Issue `#61`, 29.11.2026)
+
+- **Base:** `main` `c198bc017b50916b3f021706f2867e91be03bfc8`. Prototype reference (read-only): `proto/share-recipes-plans` `f540c5e96e9ad23a89ec0a37bcd25b4d243a0c42`. `prototype/` was not modified.
+- **Scope:** Domain codec `src/domain/parseShareImport.ts` and types in `src/domain/types.ts` for `#/geteilt#import=`. No UI, no Dexie, no QR, no app-shell route, no shopping-list writes, and **no new packages**. `#/einkauf#import=` / `parseShopImport` are unchanged. Issue `#68` (signing the display name) is not implemented.
+- **Checks:** `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2196 modules, 2586 dependencies`, 0 violations), `pnpm run test:arch` (4/4), `pnpm run content:check` (2 files, 15/15), `pnpm test` (Rstest `0.12.6`, 33 files, 210/210 including 17 tests in `src/domain/parseShareImport.test.ts`), Node 22 built-in coverage (**100.00% lines / 100.00% branches / 100.00% functions** on `src/domain/parseShareImport.ts`), `pnpm run build` (`9582.8 kB`, `7946.9 kB` gzip) + `pnpm run security:check` (OK), `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`9584.8 kB`, `7947.1 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK), `pnpm audit --audit-level=moderate` (0 vulnerabilities), `pnpm peers check` (0 issues). `gitleaks` and `actionlint` were not installed in this environment. No E2E (no UI).
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Wire validation, size caps, prototype pollution | Allow-listed keys and ranges only. Base64 length is checked before `atob` (a 4001-character payload is not decoded; a raised cap override is ignored). JSON length is checked before `JSON.parse`. `TextDecoder` uses `fatal: true`. `__proto__`, `constructor`, and `prototype` are rejected anywhere via `hasForbiddenOwnKey` (`Object.getOwnPropertyNames`) before field reads. Own properties are read only after `Object.hasOwn` on known names. No `eval`, no `innerHTML`, no dynamic copy of untrusted keys. | no finding | Enforced by `src/domain/parseShareImport.test.ts` with 100% branch coverage. |
+| 2 | Error handling | Failures return only `format`, `size`, `parse`, `schema`, `count`, `id`, or `name`. A hostile `from` value is not copied into the result. Oversized input is refused, not truncated. | no finding | Keep codes free of echoed input. |
+| 3 | Display name and snapshot hash | `from` is optional plaintext. This slice does not sign it (issue `#68` stays a decision). `shareContentHash` is FNV-1a for "content changed" and is not authentication. Name characters that are HTML-significant, quotes, ASCII controls, bidi, or zero-width are rejected by `parseShareImport`. `cleanShareName` only runs on the sender side. | medium (product, accepted for this slice) | Receive UI (later issue) must show the unverified hint. Do not treat the hash as a signature. |
+| 4 | Shopping-list import, layer purity, supply chain | `parseShopImport` / `#/einkauf#import=` are untouched and still parse. The new module imports only `src/domain`. No new dependencies. CSP unchanged. `pnpm audit` (0), `pnpm peers check` (0). The app shell does not import the codec yet, so the production bundle size is unchanged. | no finding | Keep the two fragment grammars separate. |
+
 ## Security Review – Package E15b (`cursor/e15b-catalog-quantities-8f82`, Issue `#62`, 29.11.2026)
 
 - **Base:** `main` `c198bc017b50916b3f021706f2867e91be03bfc8` (includes E0–E11 `#48`, test fix `#54`, E11 follow-up `#52`, E12a `#49`, E12 `#50`, E8 v5.11 `#51`, E13 `#53`, E14 `#55`, docs `#56`, E7a `#57`, E7b `#58`, H1 test fix `#59`, and E17a `#83`; app version `0.1.0`). Prototype reference, read-only: `f540c5e96e9ad23a89ec0a37bcd25b4d243a0c42`.
