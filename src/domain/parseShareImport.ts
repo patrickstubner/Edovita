@@ -51,6 +51,9 @@ const SHARE_PAYLOAD_RE = /^[A-Za-z0-9_-]+$/;
 const SHARE_SID_RE = /^s[a-z0-9]{8,16}$/;
 const SHARE_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Exact display-name values that must not be stored or parsed as `from`. */
+const RESERVED_SHARE_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+
 // HTML-significant characters except apostrophe (U+0027), ASCII controls, bidi
 // controls, and zero-width / BOM. Apostrophes and letters with diacritics stay
 // so a name such as O'Brien round-trips (E15f). Shopping-list QR names still
@@ -200,13 +203,18 @@ function clampNameLength(maxLength: number): number {
 
 /**
  * Sender-side display-name cleaner. Replaces unsafe characters with spaces.
+ * An exact `__proto__`, `constructor`, or `prototype` result is dropped.
  * `parseShareImport` does not accept names that still need cleaning.
  */
 export function cleanShareName(raw: unknown, maxLength = SHARE_MAX_NAME_LENGTH): string {
   const source = raw === undefined || raw === null ? '' : String(raw);
   const stripped = source.replace(new RegExp(UNSAFE_SHARE_NAME_RE.source, 'g'), ' ');
   const collapsed = stripped.replace(/\s+/g, ' ').trim();
-  return Array.from(collapsed).slice(0, clampNameLength(maxLength)).join('');
+  const sliced = Array.from(collapsed).slice(0, clampNameLength(maxLength)).join('');
+  if (RESERVED_SHARE_NAMES.has(sliced)) {
+    return '';
+  }
+  return sliced;
 }
 
 function readSharePayload(fragment: string): string | null {

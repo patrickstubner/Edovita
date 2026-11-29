@@ -428,6 +428,20 @@ describe('encodeShareImport and parseShareImport', () => {
     expect(parseShopImport(shop).ok).toBe(false);
   });
 
+  it('rejects reserved display names as from and drops them in cleanShareName', () => {
+    for (const name of ['__proto__', 'constructor', 'prototype']) {
+      expect(cleanShareName(name)).toBe('');
+      expect(parseShareImport(fragmentOf(recipe({ from: name }))).ok).toBe(false);
+      const encoded = encodeShareImport(recipe({ from: name }));
+      expect(encoded.ok).toBe(false);
+      if (!encoded.ok) {
+        expect(encoded.error).toBe('name');
+      }
+    }
+    expect(cleanShareName('constructorX')).toBe('constructorX');
+    expect(parseShareImport(fragmentOf(recipe({ from: 'constructorX' }))).ok).toBe(true);
+  });
+
   it('enforces day and week constraints', () => {
     const day = (items: unknown[], date = '2026-12-01', extra: Record<string, unknown> = {}) => ({
       v: 1,
