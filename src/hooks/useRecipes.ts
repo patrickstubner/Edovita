@@ -10,6 +10,8 @@ export interface RecipesFilterState {
   readonly protein: boolean;
   readonly savedOnly: boolean;
   readonly excludePreferences?: readonly PreferenceTag[];
+  /** Recipe ids that fit today's remaining kcal. A nudge only; nothing is hidden. */
+  readonly budgetFitIds?: ReadonlySet<string>;
 }
 
 export interface RankedRecipeItem {
@@ -40,7 +42,13 @@ export function useRecipes(filter: RecipesFilterState): readonly RankedRecipeIte
       savedIds: savedSet,
       excludePreferences: filter.excludePreferences,
     });
-    const ranked = rankRecipes(filtered, ratings, savedSet);
+    const ranked = rankRecipes(
+      filtered,
+      ratings,
+      savedSet,
+      {},
+      filter.budgetFitIds,
+    );
 
     return ranked.map((recipe) => {
       const text = getRecipeText(recipe.id, lang);
@@ -53,6 +61,7 @@ export function useRecipes(filter: RecipesFilterState): readonly RankedRecipeIte
       };
     });
   }, [
+    filter.budgetFitIds,
     filter.excludePreferences,
     filter.fast,
     filter.meal,

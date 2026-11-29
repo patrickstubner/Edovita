@@ -124,6 +124,41 @@ describe('i18n/instance (i18next + i18next-icu)', () => {
   });
 });
 
+describe('E17e adapt copy', () => {
+  it('keeps ICU placeholders in all seven locales and avoids deficit wording on gain', () => {
+    const gainKeys = [
+      'adapt.gain.title',
+      'adapt.gain.text',
+      'adapt.gain.room.title',
+      'adapt.gain.room.text',
+      'adapt.confirm.gain_title',
+      'adapt.confirm.gain_text',
+      'adapt.gain.larger',
+      'adapt.open_plan',
+    ] as const;
+    for (const lang of ['de', 'en', 'fr', 'it', 'es', 'pt', 'ja'] as const) {
+      const inst = createI18nInstance({ initialLang: lang });
+      const room = inst.t('adapt.gain.room.text', { n: '40', cap: '2500' });
+      expect(room).toContain('40');
+      expect(room).toContain('2500');
+      expect(inst.t('adapt.over', { n: '120' })).toContain('120');
+      const change = inst.t('adapt.confirm.change', {
+        from: 4,
+        to: 3,
+        kcal: '400',
+      });
+      expect(change).toContain('4');
+      expect(change).toContain('3');
+      expect(change).toContain('400');
+      for (const key of gainKeys) {
+        expect(inst.t(key, { n: '1', cap: '2' }).toLowerCase()).not.toMatch(
+          /defizit|deficit|abnehmen|déficit/,
+        );
+      }
+    }
+  });
+});
+
 describe('i18n/format (Intl-Formatierer, metrisch)', () => {
   it('formatiert Zahlen, metrische Mengen und Daten sprachabhängig', () => {
     expect(fmtNumber(1500, 'en-GB')).toBe('1,500');
