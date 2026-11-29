@@ -146,6 +146,17 @@ export { encodeShopImport, parseShopImport } from './parseShopImport.ts';
 export { mergeRecipeIntoShoppingList } from './shopping.ts';
 
 export {
+  aggregateSharedMealQuantities,
+  type CatalogIngredientQuantity,
+  type CatalogRecipeQuantities,
+  type SharedIngredientLine,
+  type SharedMealCatalog,
+  type SharedMealQuantityInput,
+  type SharedMealQuantityResult,
+  type SharedMealSkipCounts,
+} from './sharedMealQuantities.ts';
+
+export {
   EMPTY_PLAN,
   ISO_DATE_RE,
   PLAN_DATE_FUTURE_DAYS,

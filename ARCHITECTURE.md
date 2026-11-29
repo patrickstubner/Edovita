@@ -47,3 +47,7 @@ Siehe `docs/architektur/adr/ADR-002-datenmodell-und-speicherung.md`: `Food`, `Re
 
 ## Entscheide
 ADR-001 Schichten, ADR-002 Datenmodell und Dexie, ADR-003 Sprachen und Zweitsprache (aktualisiert in E6/E6b), ADR-004 Gesundheitsdaten und Datenschutz, ADR-005 Rezeptinhalte (akzeptiert 15.11.2026), ADR-006 Rstest als Testrunner (akzeptiert 22.11.2026).
+
+## E15b shared-meal quantities (issue #62, base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`)
+
+`aggregateSharedMealQuantities` in `src/domain/sharedMealQuantities.ts` is a pure domain function (ADR-001 Rule 1). It scales catalog ingredient rows by `portions / servings`, sums equal `(food, unit)` pairs, and returns counted skips for unknown or unusable rows. It does not import the prototype demo quantity module, does not write storage, and does not encode a share link. Wiring to the E15a resolved meal list (`{ r, p }` to `{ recipeId, portions }`) is a follow-up once issue #61 lands.
