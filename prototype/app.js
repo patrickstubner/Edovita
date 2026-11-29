@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  // Reiner Klick-Prototyp v5.11: keine Netzwerkaufrufe. Gespeichert: Sprache, Zweitsprache (manuelle Wahl), Plan, Einkaufsliste (inkl. vorhandene Teilmengen), Darstellung, Ton, Melodie. Keine Standort- oder Gesundheitsdaten. Sprachcodes nur nach Whitelist.
+  // Reiner Klick-Prototyp v5.12: keine Netzwerkaufrufe. Gespeichert: Sprache, Zweitsprache (manuelle Wahl), Plan, Einkaufsliste (inkl. vorhandene Teilmengen), Darstellung, Ton, Melodie. Keine Standort- oder Gesundheitsdaten. Sprachcodes nur nach Whitelist.
   // Alle Texte kommen aus locales/<code>/*.json (über i18n.js) und werden nur per textContent/setAttribute gesetzt.
   var I = window.EdoI18n;
   var T = function (k, v) { return I.t(k, v); };
@@ -44,7 +44,11 @@
     if (typeof closeDataImport === 'function') closeDataImport(true);
     if (id === 'rezept') renderRezept();
     if (id === 'plan') renderPlan();
-    $$('.screen').forEach(function (s) { s.classList.toggle('active', s.id === id); });
+    $$('.screen').forEach(function (s) {
+      s.classList.remove('split-keep');
+      s.classList.toggle('active', s.id === id);
+    });
+    applyWideSplit(id);
     var scr = document.getElementById(id);
     var tab = scr.getAttribute('data-tab');
     $$('.tab').forEach(function (t) {
@@ -1938,6 +1942,7 @@
       });
     }
     list.textContent = '';
+    list.style.setProperty('--plan-days', String(dates.length));
     dates.forEach(function (iso) {
       var day = mk('div', 'plan-day');
       var head = mk('div', 'plan-day-head');
@@ -2951,7 +2956,14 @@
     if (el.hasAttribute('data-reward')) { showReward('reward.demo'); return; }
     if (el.id === 'rwClose') { hideReward(); return; }
     if (el.hasAttribute('data-go')) { go(el.getAttribute('data-go')); return; }
-    if (el.hasAttribute('data-back')) { var prev = history_.pop(); go_back(prev || el.getAttribute('data-back')); return; }
+    if (el.hasAttribute('data-back')) {
+      var prev = history_.pop();
+      var fallback = el.getAttribute('data-back');
+      var appEl = $('#app');
+      if (appEl && (appEl.classList.contains('split-plan-rezept') || appEl.classList.contains('split-plan-shop'))) fallback = 'plan';
+      go_back(prev || fallback);
+      return;
+    }
     if (el.hasAttribute('data-goal')) {
       var g = el.getAttribute('data-goal'); if (!GOALS[g]) return;
       state.goalWas = null; if (g !== state.goal) state.kcalConfAt = null; state.goal = g; // Bestätigung gilt nur für das Ziel, bei dem sie gegeben wurde
@@ -3445,7 +3457,87 @@
   };
 
 
-  // ---------- v5.4: Screen-Body + fixe Aktionsleiste ----------
+  // ---------- Responsive layout (tablet / desktop) ----------
+  function currentBp() {
+    var w = window.innerWidth;
+    if (w >= 1024) return 'desktop';
+    if (w >= 768) return 'tablet';
+    return 'mobile';
+  }
+  function isDesktop() { return currentBp() === 'desktop'; }
+  var splitAnchor = '';
+  function clearWideSplit() {
+    var app = $('#app');
+    if (!app) return;
+    app.classList.remove('split-rezept', 'split-plan-rezept', 'split-plan-shop', 'split-rezept-shop');
+    $$('.screen.split-keep').forEach(function (s) { s.classList.remove('split-keep'); });
+  }
+  function keepScreen(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('active', 'split-keep');
+    if (id === 'plan' && typeof renderPlan === 'function') renderPlan();
+  }
+  function applyWideSplit(id) {
+    var app = $('#app'), from = prevScreen;
+    if (!app) return;
+    clearWideSplit();
+    if (id === 'plan' || id === 'rezepte') splitAnchor = id;
+    else if (id === 'profil' || id === 'heute' || id === 'start' || (typeof id === 'string' && id.indexOf('onboarding') === 0)) splitAnchor = '';
+    if (!isDesktop()) return;
+    if (id === 'rezept') {
+      if (from === 'plan' || splitAnchor === 'plan') {
+        splitAnchor = 'plan';
+        app.classList.add('split-plan-rezept');
+        keepScreen('plan');
+      } else {
+        splitAnchor = 'rezepte';
+        app.classList.add('split-rezept');
+        keepScreen('rezepte');
+      }
+    } else if (id === 'einkauf') {
+      if (from === 'plan' || splitAnchor === 'plan') {
+        splitAnchor = 'plan';
+        app.classList.add('split-plan-shop');
+        keepScreen('plan');
+      } else if (from === 'rezepte' || from === 'rezept' || from === 'qrshop' || splitAnchor === 'rezepte') {
+        splitAnchor = 'rezepte';
+        app.classList.add('split-rezept-shop');
+        keepScreen('rezepte');
+      }
+    }
+  }
+  function syncBreakpoint() {
+    var bp = currentBp(), app = $('#app');
+    document.documentElement.setAttribute('data-bp', bp);
+    if (app) app.setAttribute('data-bp', bp);
+    if (typeof curScreen === 'string' && curScreen) {
+      if (bp === 'desktop') applyWideSplit(curScreen);
+      else {
+        clearWideSplit();
+        $$('.screen').forEach(function (s) { s.classList.toggle('active', s.id === curScreen); });
+      }
+    }
+  }
+  function ensureStage() {
+    var app = $('#app'), stage, tab, kids, i, n;
+    if (!app || document.getElementById('stage')) return;
+    stage = document.createElement('div');
+    stage.id = 'stage';
+    stage.className = 'app-stage';
+    kids = Array.prototype.slice.call(app.childNodes);
+    for (i = 0; i < kids.length; i++) {
+      n = kids[i];
+      if (n.id === 'tabbar') continue;
+      stage.appendChild(n);
+    }
+    app.appendChild(stage);
+    tab = $('#tabbar');
+    if (tab) app.insertBefore(tab, stage);
+    app.classList.add('wide-shell');
+  }
+
+  // ---------- Screen body + fixed action bar ----------
   function layoutScreens() {
     $$('.screen').forEach(function (scr) {
       if (scr.querySelector(':scope > .screen-body')) return;
@@ -3491,6 +3583,9 @@
   }
 
   window.addEventListener('hashchange', route);
+  ensureStage();
+  syncBreakpoint();
+  window.addEventListener('resize', syncBreakpoint);
   layoutScreens();
   syncAppHeight();
   window.addEventListener('resize', syncAppHeight);

@@ -1,12 +1,15 @@
-# Edovita – Klick-Prototyp v5.11 (200 Rezepte)
+# Edovita – Klick-Prototyp v5.12 (Responsive Layout)
 
 **Nicht produktiver Code.** Dieser Ordner ist die Design-Referenz und der klickbare Prototyp für UX-Versuche. Er wird nicht in die echte App übernommen; die App entsteht neu (React + TypeScript + Rsbuild).
 
-- **Version:** v5.11 (24.11.2026), auf v5.10.1 aufbauend
+- **Version:** v5.12 (29.11.2026), auf v5.11 aufbauend
 - **Live:** als Cloudflare-Worker-Demo veröffentlicht (URL bewusst nicht im Repo)
 - **Technik:** statisches HTML/CSS/Vanilla-JS, keine Laufzeit-Abhängigkeiten ausser `vendor/qrcode-generator.js` (MIT), keine Netzwerkaufrufe, strenge CSP
 - **Daten:** nur erfundene Demo-Daten. Es werden keine Gesundheitsdaten gespeichert (localStorage nur Sprache, Zweitsprache (manuelle Wahl), Plan, Einkaufsliste inkl. Listenstatus, Darstellung, Ton, Region; keine Standortdaten). Export/Import enthalten nur Plan und Einkaufsliste.
-- **Starten:** im Ordner `python3 -m http.server` und `http://localhost:8000/` öffnen (Handy-Breite, z. B. 390×844)
+- **Starten:** im Ordner `python3 -m http.server` und `http://localhost:8000/` öffnen. Mobile unter 768 px (z. B. 390×844); Tablet ab 768 px, Desktop ab 1024 px, grosser Bildschirm ab 1440 px.
+
+## Neu in v5.12
+Responsive Layout in drei Stufen, nur mit `min-width`-Regeln in `styles-responsive.css` (Mobile unter 768 px unverändert). Ab 768 px linke Navigationsleiste (schmal, Icons plus Beschriftung) statt der unteren Tab-Leiste, Rezeptliste und Plan in zwei Spalten, Profil in zwei Spalten. Ab 1024 px breitere Navigationsleiste mit Icon und Text in einer Zeile, Wochenplan als Tagesraster (ein Tag pro Spalte, wenn kein Seitenpanel offen ist), Rezeptliste in drei Spalten, Einkaufsliste und Rezeptdetail als Seitenpanel neben Plan oder Liste, Bottom-Sheets als zentrierte Dialoge. Ab etwa 1440 px hat die App eine maximale Breite von 1440 px und steht nicht endlos breit. Bestehende Funktionen (Sprachumschalter, Teilen per Link/QR der Einkaufsliste, Teilmengen, ⓘ-Info) bleiben in allen Breiten nutzbar. Tastaturfokus (`:focus-visible`) und Hover auf Zeigegeräten sind berücksichtigt. Branch `prototype/responsive`, auf dem Stand v5.11 (`archive/prototype-lang-switcher`, `1bb64cf`); nicht der `prototype/`-Stand von `main` (v5.4.1 plus PR #69). Das Rezept-/Tages-/Wochen-Teilen aus PR #69 ist in diesem Stand bewusst nicht übernommen. Details in `ENTWICKLUNG.md` und `SECURITY.md`.
 
 ## Neu in v5.11
 200 statt 15 Rezepte (45 Frühstück, 54 Mittag, 66 Abend, 35 Snacks; 23 Küchen; 74 mit Fleisch, 35 mit Fisch/Meeresfrüchten, 60 vegetarisch, 31 vegan), proteinreich: 193 von 200 erreichen den Richtwert (Hauptmahlzeit ≥ 25 g, Frühstück/Snack ≥ 15 g Protein pro Portion). Jedes Rezept hat Zutaten mit Mengen, Portionen, Schritte (de/en wie bisher), Titel in allen 7 Sprachen und Nährwerte, die `tools/build-recipes.py` aus den Zutaten berechnet. 144 neue Lebensmittel im Katalog (Namen in 7 Sprachen, Einkaufsgruppe). Daten liegen getrennt in `data/recipes-ext.js` (Quelle `tools/recipes-src/`); `app.js` hat nur einen kleinen, validierenden Merge-Hook. 177 Rezepte mit Pexels-Foto (neue: 640×480 und 400×300 WebP), 23 mit Platzhalter. Alle Rezeptbilder liefert der Worker jetzt aus Workers KV (Binding `IMG`) statt eingebettet. Prüfung: `python3 tools/validate-recipes.py`. Nachtrag 25.11.2026 (Ausgangsstand `93630aaea8adcc31e08aacf227164af28f1277c3`): Der Worker prüft vor dem KV-Lesen den Edge-Cache (`caches.default`, 24 h). `__pycache__/` ist entfernt und wird ignoriert. Details in `IMAGES.md`, `ENTWICKLUNG.md` und `SECURITY.md`.
@@ -45,7 +48,7 @@ Kompakter Sprachumschalter fest oben rechts auf allen Screens (Flagge plus zweis
 
 | Pfad | Zweck |
 |---|---|
-| `index.html`, `styles.css`, `logo-anim.css`, `theme.js` | Screens, Layout, Dark Mode, Logo-Animation |
+| `index.html`, `styles.css`, `styles-responsive.css`, `logo-anim.css`, `theme.js` | Screens, Layout (inkl. Tablet/Desktop), Dark Mode, Logo-Animation |
 | `app.js`, `v1-features.js`, `data/v1-data.js`, `data/glossary.js` | Klicklogik, Schutzregeln, V1-Features, Lebensmittel-Glossar (DE/EN/PT/JA) |
 | `i18n.js`, `locales/`, `locales.js` | Übersetzungen (7 Sprachen, `locales.js` aus `tools/build-locales.py` generiert) |
 | `tools/` | Werkzeuge für Übersetzungen (Python, nur Standardbibliothek) |
