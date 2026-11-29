@@ -1,3 +1,17 @@
+# STATUS.md – As of 29.11.2026, base `main` `cfc77f0bb2d14477006aba41c9204c4c81b8a17e` (E0–E11 PR #48, test fix #54, E11 follow-up #52, E12a PR #49, E12 PR #50, E8 v5.11 PR #51, E13 PR #53, E14 PR #55, docs PR #56, E7a PR #57, E7b PR #58, H1 test fix PR #59, E17a PR #83, E15b PR #84, E16b PR #85, E15a PR #86, E17b PR #87, E17c PR #88, E15c PR #90, E17d PR #91, E15d/E15f PR #92, E17e PR #93, E15e PR #94, and E15g PR #96 merged on `main`; E15g receive follow-ups in progress against this base). Dexie stays schema v6 with 8 tables.
+
+## Addendum 29.11.2026: E15g receive follow-ups (Issue #67)
+
+Branch `fix/e15g-receive-followups` against `main` `cfc77f0bb2d14477006aba41c9204c4c81b8a17e` (draft; do not merge until independent review and project owner approval). **No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6. No signing (#68).**
+
+- **Legacy log without contribution lines:** A confirmed update adds a line only when that `(food, unit)` is not already on the shopping list. Amounts already present are left alone. The toast uses the number of lines whose amount actually increased. If that number is 0, the toast is "List not changed." The new lines are still recorded so the next update can diff.
+- **Other tab:** If the receive log already has this revision when confirm runs, the page shows a short refreshed-list message and reloads the shopping list. It does not toast a new add.
+- **Labels:** A line marked at home, or omitted from the recorded contribution, is not labelled "Already on your shopping list." An older link uses its own "not added again" label.
+- **Home mark:** A newer revision keeps `state: 'home'` only while `qtyHave` still covers the new amount. A larger amount becomes `open` so the extra is visible, and `qtyHave` stays.
+- **Removed:** `addReceivedOpenItems` had no remaining caller.
+- **Checks:** `pnpm install --frozen-lockfile --ignore-scripts`; `pnpm run content:build`; `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2250 modules, 2863 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 18/18, 0 missing / 0 unused UI keys); `pnpm test` (Rstest `0.12.6`: 46 files, 320/320, including `src/domain/shareReceive.test.ts` 8/8 and `src/pages/ShareReceive.test.tsx` 11/11); `pnpm run build` (`9870.9 kB`, `8031.2 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`9872.9 kB`, `8031.4 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (0 vulnerabilities); `pnpm peers check` (0 issues); Playwright `pnpm exec playwright test --workers=1` (46/46, light and dark `390×844`, 0 CSP/console errors). `gitleaks` and `actionlint` were not installed in this environment.
+- **Local tools:** `rg` and file reads. No cloud-agent subagents and no on-demand compute.
+
 # STATUS.md – As of 29.11.2026, base `main` `d0f7edca517dbb3413a0035038d973be2c4e838f` (E0–E11 PR #48, test fix #54, E11 follow-up #52, E12a PR #49, E12 PR #50, E8 v5.11 PR #51, E13 PR #53, E14 PR #55, docs PR #56, E7a PR #57, E7b PR #58, H1 test fix PR #59, E17a PR #83, E15b PR #84, E16b PR #85, E15a PR #86, E17b PR #87, E17c PR #88, E15c PR #90, E17d PR #91, E15d/E15f PR #92, E17e PR #93, and E15e PR #94 merged on `main`; E15g share dedup in progress against this base). Dexie stays schema v6 with 8 tables.
 
 ## Addendum 29.11.2026: Package E15g – Do not add the same shared snapshot twice (Issue #67)

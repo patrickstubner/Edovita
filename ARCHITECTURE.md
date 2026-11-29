@@ -59,6 +59,8 @@ E15e (base `main` `93bf29578079a2f935db4a1603e04151e002b9d0`) adds `#/geteilt`. 
 
 E15g (base `main` `d0f7edca517dbb3413a0035038d973be2c4e838f`) stops a second confirm of the same `sid` and `rev` from adding amounts again. A higher `rev` replaces that share's last recorded contribution (`current - previous + confirmed`) instead of summing both versions. The contribution lines live on the existing receive-log entry. Dexie writes `shopping` and `shareHistory` in one transaction. `cleanShareName` NFC-normalizes sender names and still agrees with `parseShareImport`.
 
+Follow-up on base `main` `cfc77f0bb2d14477006aba41c9204c4c81b8a17e`: a receive-log row with no contribution lines adds only `(food, unit)` pairs that are not already on the list, and the toast counts only real increases. A home mark stays when `qtyHave` still covers the new amount. `addReceivedOpenItems` is removed.
+
 ## E15b shared-meal quantities (issue #62, base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`)
 
 `aggregateSharedMealQuantities` in `src/domain/sharedMealQuantities.ts` is a pure domain function (ADR-001 Rule 1). It scales catalog ingredient rows by `portions / servings`, sums equal `(food, unit)` pairs, and returns counted skips for unknown or unusable rows. It does not import the prototype demo quantity module, does not write storage, and does not encode a share link. E15e maps `resolveShareImport` meals from `{ r, p }` to `{ recipeId, portions }` and passes the on-device catalog. The function still does not encode a link or write storage.
