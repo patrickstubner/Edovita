@@ -336,6 +336,13 @@ export interface Profile {
   currentWeightKg?: number;
   targetWeightKg?: number;
   goal: Goal;
+  /**
+   * Previous `lose` goal, kept only while a low BMI or a weight under 40 kg
+   * forced the goal to `keep`. Cleared when the block lifts and the goal is
+   * restored, or when the person picks a goal themselves.
+   * Pregnancy and eating-disorder risk never set this field.
+   */
+  goalBeforeLoseBlock?: 'lose';
   pace: Pace;
   rateKgPerWeek?: number;
   customKcal?: number;

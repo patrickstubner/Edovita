@@ -12,6 +12,7 @@ import {
   WEIGHT_MIN_LOSE_KG,
   checkBirthDate,
   clampTargetWeight,
+  enforceLoseGoalGuard,
   isLoseBlocked,
   isProfileComplete,
   minTargetWeight,
@@ -20,7 +21,7 @@ import {
   type PreferenceTag,
   type Profile,
 } from '../domain/index.ts';
-import { useI18n, useProfile } from '../hooks/index.ts';
+import { useI18n, useJournal, useProfile, useTodayDate } from '../hooks/index.ts';
 import { PREFERENCE_TAG_LABEL_KEYS } from '../i18n/index.ts';
 import { BodyDataSection } from './BodyDataSection.tsx';
 import { GoalCardsSection } from './GoalCardsSection.tsx';
@@ -58,7 +59,17 @@ function buildInitialDraft(profile: Profile, stored: boolean): Profile {
  * The bottom `TabBar` is hidden during `/onboarding` and returns on completion.
  */
 export function OnboardingPage() {
-  const { profile, stored, loading, saveProfile } = useProfile();
+  const { profile, stored, loading, reload } = useProfile();
+  const { saveProfileWithTodayWeight } = useJournal();
+  const { todayKey } = useTodayDate();
+
+  const persist = async (next: Profile): Promise<Profile | null> => {
+    const saved = await saveProfileWithTodayWeight(next, todayKey);
+    if (saved) {
+      await reload();
+    }
+    return saved;
+  };
 
   if (loading) {
     return <Screen>{null}</Screen>;
@@ -68,7 +79,7 @@ export function OnboardingPage() {
     <OnboardingWizard
       key={stored ? 'stored' : 'fresh'}
       initialProfile={buildInitialDraft(profile, stored)}
-      onPersist={saveProfile}
+      onPersist={persist}
     />
   );
 }
@@ -131,23 +142,6 @@ function OnboardingWizard({
           setShowSexError(false);
         }
 
-        const nextHeight = merged.heightCm ?? 170;
-        const nextWeight = merged.currentWeightKg ?? 70;
-        const nextBlocked =
-          nextWeight < WEIGHT_MIN_LOSE_KG ||
-          isLoseBlocked(nextWeight, nextHeight);
-
-        if (merged.goal === 'lose' && nextBlocked) {
-          merged.goal = 'keep';
-          if (merged.pace === 'custom_rate') {
-            merged.pace = 'sustainable';
-          }
-          setWasLoseBlocked(true);
-          showToast(t('goal.lose.blocked_toast'));
-        } else if (!nextBlocked) {
-          setWasLoseBlocked(false);
-        }
-
         if (merged.targetWeightKg !== undefined && merged.heightCm !== undefined) {
           const clampedTarget = clampTargetWeight(
             merged.targetWeightKg,
@@ -158,7 +152,26 @@ function OnboardingWizard({
           }
         }
 
-        return merged;
+        const guarded = enforceLoseGoalGuard(merged);
+        const nextWeight = guarded.currentWeightKg;
+        const nextHeight = guarded.heightCm;
+        const nextBlocked =
+          nextWeight !== undefined &&
+          (nextWeight < WEIGHT_MIN_LOSE_KG ||
+            (nextHeight !== undefined && isLoseBlocked(nextWeight, nextHeight)));
+        if (
+          prev.goal === 'lose' &&
+          guarded.goal === 'keep' &&
+          guarded.goalBeforeLoseBlock === 'lose'
+        ) {
+          setWasLoseBlocked(true);
+          showToast(t('goal.lose.blocked_toast'));
+        } else if (!nextBlocked) {
+          setWasLoseBlocked(false);
+        } else {
+          setWasLoseBlocked(guarded.goalBeforeLoseBlock === 'lose');
+        }
+        return guarded;
       });
     },
     [showToast, t],

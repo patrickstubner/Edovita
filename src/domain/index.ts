@@ -170,9 +170,16 @@ export {
   coerceProfile,
   coerceWeightEntry,
   coerceWeightLog,
+  enforceLoseGoalGuard,
   sanitizeProfileName,
   type CoerceHealthOptions,
 } from './profile.ts';
+
+export {
+  profileAfterWeightLogChange,
+  type WeightLogSyncInput,
+  type WeightLogSyncResult,
+} from './weightLogSync.ts';
 
 export {
   CUISINE_ID_RE,

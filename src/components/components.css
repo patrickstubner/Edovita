@@ -105,6 +105,16 @@ html[data-eff='dark'] .edo-btn-secondary {
   background: var(--edo-surface);
 }
 
+.edo-btn-danger {
+  background: var(--edo-bad-text);
+  color: #fff;
+}
+
+html[data-eff='dark'] .edo-btn-danger {
+  background: var(--edo-bad-text);
+  color: #2a0d0b;
+}
+
 .edo-card {
   background: var(--edo-surface);
   border-radius: 20px;
@@ -2008,6 +2018,231 @@ html[data-eff='dark'] .edo-plan-empty {
   }
 }
 
+
+/* E17f: weight log chart. SVG paints use presentation classes, not inline styles.
+   The chart does not animate. Reduced motion still disables any inherited motion. */
+.edo-date-input {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 44px;
+  margin-block-start: 8px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border: 1.5px solid var(--edo-border);
+  border-radius: 12px;
+  background: var(--edo-bg);
+  color: var(--edo-text);
+  font: inherit;
+}
+
+.edo-weight-chart {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.edo-chart-bg {
+  fill: var(--edo-bg);
+}
+
+.edo-chart-grid {
+  stroke: var(--edo-border);
+  stroke-width: 1;
+}
+
+.edo-chart-axis {
+  fill: var(--edo-text-muted);
+  font-size: 13px;
+}
+
+.edo-chart-unit {
+  font-weight: 700;
+}
+
+.edo-chart-guide {
+  fill: var(--edo-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.edo-chart-guide-tick {
+  stroke: var(--edo-text-muted);
+  stroke-width: 1;
+}
+
+.edo-chart-line {
+  fill: none;
+  stroke: var(--edo-primary);
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.edo-chart-target {
+  stroke: var(--edo-primary-dark);
+  stroke-width: 2px;
+  stroke-dasharray: 6 4;
+}
+
+.edo-chart-target-label {
+  fill: var(--edo-primary-dark);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.edo-chart-dot {
+  fill: var(--edo-surface);
+  stroke: var(--edo-primary);
+  stroke-width: 3px;
+}
+
+.edo-chart-band {
+  fill-opacity: 0.9;
+}
+
+.edo-chart-band-under,
+.edo-chart-swatch.edo-chart-band-under {
+  fill: #bcd8f2;
+  background: #bcd8f2;
+}
+
+.edo-chart-band-normal,
+.edo-chart-swatch.edo-chart-band-normal {
+  fill: #c7ead6;
+  background: #c7ead6;
+}
+
+.edo-chart-band-over,
+.edo-chart-swatch.edo-chart-band-over {
+  fill: #fbe9b9;
+  background: #fbe9b9;
+}
+
+.edo-chart-band-ob1,
+.edo-chart-swatch.edo-chart-band-ob1 {
+  fill: #f8d2a9;
+  background: #f8d2a9;
+}
+
+.edo-chart-band-ob2,
+.edo-chart-swatch.edo-chart-band-ob2 {
+  fill: #f3b6a7;
+  background: #f3b6a7;
+}
+
+.edo-chart-band-ob3,
+.edo-chart-swatch.edo-chart-band-ob3 {
+  fill: #e99c9c;
+  background: #e99c9c;
+}
+
+html[data-eff='dark'] .edo-chart-band {
+  fill-opacity: 0.5;
+}
+
+html[data-eff='dark'] .edo-chart-band-under,
+html[data-eff='dark'] .edo-chart-swatch.edo-chart-band-under {
+  fill: #24506e;
+  background: #24506e;
+}
+
+html[data-eff='dark'] .edo-chart-band-normal,
+html[data-eff='dark'] .edo-chart-swatch.edo-chart-band-normal {
+  fill: #1d4a3c;
+  background: #1d4a3c;
+}
+
+html[data-eff='dark'] .edo-chart-band-over,
+html[data-eff='dark'] .edo-chart-swatch.edo-chart-band-over {
+  fill: #5a4320;
+  background: #5a4320;
+}
+
+html[data-eff='dark'] .edo-chart-band-ob1,
+html[data-eff='dark'] .edo-chart-swatch.edo-chart-band-ob1 {
+  fill: #5c3a28;
+  background: #5c3a28;
+}
+
+html[data-eff='dark'] .edo-chart-band-ob2,
+html[data-eff='dark'] .edo-chart-swatch.edo-chart-band-ob2 {
+  fill: #5c3030;
+  background: #5c3030;
+}
+
+html[data-eff='dark'] .edo-chart-band-ob3,
+html[data-eff='dark'] .edo-chart-swatch.edo-chart-band-ob3 {
+  fill: #4a2428;
+  background: #4a2428;
+}
+
+.edo-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  list-style: none;
+  padding-block: 8px 0;
+  padding-inline: 0;
+}
+
+.edo-card ul.edo-chart-legend > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+}
+
+.edo-card ul.edo-chart-legend > li.is-current {
+  font-weight: 700;
+}
+
+.edo-chart-swatch {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 4px;
+  flex: none;
+}
+
+.edo-weight-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.edo-weight-table caption {
+  text-align: start;
+  font-weight: 700;
+  padding-block-end: 8px;
+}
+
+table.edo-weight-table > thead > tr > th,
+table.edo-weight-table > tbody > tr > td {
+  text-align: start;
+  padding-block: 8px;
+  padding-inline: 4px;
+  border-block-end: 1px solid var(--edo-border);
+  vertical-align: middle;
+}
+
+.edo-text-btn {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  background: var(--edo-primary-soft);
+  color: var(--edo-primary-dark);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edo-weight-chart,
+  .edo-weight-chart * {
+    animation: none;
+    transition: none;
+  }
+}
 
 .edo-share-iconbtn {
   inline-size: 44px;

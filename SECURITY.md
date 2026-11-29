@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review E17f (weight log and trend chart, issue #82)
+
+Reviewed against base `main` `c2e3f75f14e07285d00fd0056a7ad5375e4c9028`. No new dependencies. No network calls. CSP unchanged. The chart is hand-drawn SVG. Weight and the remembered goal stay in IndexedDB on the device (ADR-004).
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Weight is 25–200 kg and the date is a non-future `YYYY-MM-DD`, checked again by `coerceWeightEntry` before write. An empty or impossible date is rejected with a date error and is not stored. Non-numeric input is rejected and does not change the stored point. Out-of-range numbers are clamped by the existing stepper and are not written below 25 or above 200. A past day does not replace a newer profile weight. Deleting an older day leaves the profile weight and goal unchanged when that weight was never the deleted row. `goalBeforeLoseBlock` is allow-listed to `'lose'` only. SVG labels are React text nodes. There is no `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the journal schema and the UI rejection tests. |
+| 2 | Secrets and personal data | Diff is the log screen, chart geometry, locale copy, and tests. No secrets, personal data, first names, or local paths. The weight log is not written to `localStorage`. | no finding | None. |
+| 3 | Access control (ADR-004) | Profile and weight log stay in IndexedDB. Plan transfer, shopping share, and QR do not include them. A day edit writes only that day and reads the profile from the table inside one transaction, so another tab's rows are not deleted and a stale profile is not written back. Pregnancy and ED-risk raise a doctor hint and do not block lose or open an export. `wipeAll` still clears the log. The wipe dialog is portaled outside `#root`, traps focus, and the confirm control is styled as destructive. The service worker was not changed and still does not cache IndexedDB or user data. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No chart library. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. `actionlint 1.7.12`: 0 findings. | no finding | None. |
+| 5 | Error messages | A failed save or wipe shows the existing generic storage code. Weights, names, and stacks are not logged. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. The chart does not build HTML from the weight value. `goalBeforeLoseBlock` cannot name any goal other than `lose`. Dexie stays schema v6. `pnpm run security:check` passed for `dist/` and `dist-pages/`. Playwright J16: 0 CSP violations. `gitleaks 8.30.1` (`dir` and `git`): 0 leaks. | no finding | None. |
+
 ## Security review E15g follow-ups (issue #67)
 
 Reviewed against base `main` `cfc77f0bb2d14477006aba41c9204c4c81b8a17e` (E15g merged). No new dependencies. No schema change. Prototype `prototype/` is unchanged.
@@ -53,7 +66,7 @@ Reviewed against base `main` `d0f7edca517dbb3413a0035038d973be2c4e838f` (E15e re
 
 ## Security review E15e (receive preview, issue #65)
 
-Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (includes merged E17e). No new dependencies. The shared plan is not imported. Issue #67 (blocking a second confirm) and issue #68 (signing) are not implemented. Prototype `prototype/` is unchanged.
+Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (includes merged E17e). No new dependencies. The shared plan is not imported. Issue #67 is E15g (merged in #96). Issue #68 (signing) is not implemented. Prototype `prototype/` is unchanged.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
@@ -62,7 +75,7 @@ Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (include
 | 3 | Access control | Device-only. Viewing and cancel write nothing. Confirm is explicit. A link cannot be revoked over the network. No account and no server. | no finding | None. |
 | 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. No new CDN or workflow permissions. | no finding | None. |
 | 5 | Error messages | The rejection line is "Link rejected ({code}). Nothing was saved." Storage failures use the existing generic write message. They do not echo the payload, the name, or a stack. | no finding | None. |
-| 6 | Attack surface | New route `#/geteilt`. The service worker does not cache `#/einkauf#import=` or `#/geteilt#import=` as a shell variant; navigation still uses `index.html`. CSP is unchanged. `security:check` passed for `dist/` and `dist-pages/`. A second confirm of the same version can still sum amounts; the banner warns, and #67 is the follow-up. | low (known) | A display name is not authenticity. The unverified hint stays mandatory. Do not treat the already-added banner as a write lock. |
+| 6 | Attack surface | New route `#/geteilt`. The service worker does not cache `#/einkauf#import=` or `#/geteilt#import=` as a shell variant; navigation still uses `index.html`. CSP is unchanged. `security:check` passed for `dist/` and `dist-pages/`. A second confirm of the same version is handled by E15g (#96): the primary action does not sum it again. | low (known) | A display name is not authenticity. The unverified hint stays mandatory. Do not treat the already-added banner as a write lock. |
 
 ---
 

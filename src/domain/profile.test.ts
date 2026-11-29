@@ -275,6 +275,7 @@ describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coerc
       currentWeightKg: 35,
       targetWeightKg: 50,
       goal: 'keep',
+      goalBeforeLoseBlock: 'lose',
       pace: 'sustainable',
       proteinTargetG: 110,
       onboardingComplete: false,
@@ -295,7 +296,53 @@ describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coerc
       { now: FIXED_NOW },
     );
     expect(underweightLose.goal).toBe('keep');
+    expect(underweightLose.goalBeforeLoseBlock).toBe('lose');
     expect(underweightLose.targetWeightKg).toBe(60);
+
+    // Pregnancy and ED-risk never switch the goal or remember a blocked lose.
+    const pregnantLose = coerceProfile(
+      {
+        ...makeValidProfile(),
+        goal: 'lose',
+        currentWeightKg: 72,
+        heightCm: 168,
+        pregnancySelfReport: true,
+        eatingDisorderRiskSelfReport: true,
+      },
+      { now: FIXED_NOW },
+    );
+    expect(pregnantLose.goal).toBe('lose');
+    expect(pregnantLose.goalBeforeLoseBlock).toBeUndefined();
+
+    // A remembered lose goal is restored once the latest weight is no longer blocked.
+    const restored = coerceProfile(
+      {
+        ...makeValidProfile(),
+        goal: 'keep',
+        goalBeforeLoseBlock: 'lose',
+        currentWeightKg: 80,
+        heightCm: 180,
+        pace: 'sustainable',
+      },
+      { now: FIXED_NOW },
+    );
+    expect(restored.goal).toBe('lose');
+    expect(restored.goalBeforeLoseBlock).toBeUndefined();
+
+    // An explicit gain while blocked does not keep a hidden lose goal.
+    const gainWhileBlocked = coerceProfile(
+      {
+        ...makeValidProfile(),
+        goal: 'gain',
+        goalBeforeLoseBlock: 'lose',
+        currentWeightKg: 50,
+        heightCm: 180,
+        pregnancySelfReport: true,
+      },
+      { now: FIXED_NOW },
+    );
+    expect(gainWhileBlocked.goal).toBe('gain');
+    expect(gainWhileBlocked.goalBeforeLoseBlock).toBeUndefined();
 
     // Gain rate clamped to 0.75; out-of-range targetWeight without height dropped; invalid pace/goal fallback
     const gainClamped = coerceProfile(
@@ -379,6 +426,22 @@ describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coerc
 
     // Valid complete and valid empty/incomplete profiles
     expect(schema.safeParse(makeValidProfile()).success).toBe(true);
+    expect(
+      schema.safeParse(
+        makeValidProfile({
+          goal: 'keep',
+          currentWeightKg: 50,
+          heightCm: 180,
+          targetWeightKg: 60,
+          goalBeforeLoseBlock: 'lose',
+        }),
+      ).success,
+    ).toBe(true);
+    expect(
+      schema.safeParse(
+        makeValidProfile({ goalBeforeLoseBlock: 'gain' as 'lose' }),
+      ).success,
+    ).toBe(false);
     expect(schema.safeParse(DEFAULT_PROFILE).success).toBe(true);
     expect(
       schema.safeParse(

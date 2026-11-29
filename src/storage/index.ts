@@ -58,6 +58,8 @@ export type {
   ShoppingRepository,
   StorageBundle,
   StorageSnapshotPatch,
+  WeightDayChange,
+  WeightDayResult,
 } from './repositories.ts';
 
 export {
@@ -91,6 +93,11 @@ export {
   MemoryShoppingRepository,
   createMemoryStorage,
 } from './memoryRepositories.ts';
+
+export {
+  applyWeightDayChange,
+  saveProfileAndTodayWeight,
+} from './weightDay.ts';
 
 export {
   clearEdovitaLocalStorage,

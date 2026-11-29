@@ -5,19 +5,30 @@ import {
   WEIGHT_MIN_LOSE_KG,
   checkBirthDate,
   clampTargetWeight,
+  enforceLoseGoalGuard,
   isLoseBlocked,
   isProfileComplete,
   sanitizeProfileName,
   type Profile,
 } from '../domain/index.ts';
-import { useI18n, useProfile } from '../hooks/index.ts';
+import { useI18n, useJournal, useProfile, useTodayDate } from '../hooks/index.ts';
 import { BodyDataSection } from './BodyDataSection.tsx';
 
 /**
  * Profile body-data editor (`#/profil/daten`, prototype screen `daten`).
  */
 export function BodyDataPage() {
-  const { profile, loading, saveProfile } = useProfile();
+  const { profile, loading, reload } = useProfile();
+  const { saveProfileWithTodayWeight } = useJournal();
+  const { todayKey } = useTodayDate();
+
+  const persist = async (next: Profile): Promise<Profile | null> => {
+    const saved = await saveProfileWithTodayWeight(next, todayKey);
+    if (saved) {
+      await reload();
+    }
+    return saved;
+  };
 
   if (loading) {
     return <Screen>{null}</Screen>;
@@ -31,7 +42,7 @@ export function BodyDataPage() {
         heightCm: profile.heightCm ?? 170,
         currentWeightKg: profile.currentWeightKg ?? 70,
       }}
-      onSave={saveProfile}
+      onSave={persist}
     />
   );
 }
@@ -49,7 +60,9 @@ function BodyDataEditorInner({
   const navigate = useNavigate();
 
   const [draft, setDraft] = useState<Profile>(initialProfile);
-  const [wasLoseBlocked, setWasLoseBlocked] = useState<boolean>(false);
+  const [wasLoseBlocked, setWasLoseBlocked] = useState<boolean>(
+    initialProfile.goalBeforeLoseBlock === 'lose',
+  );
   const [showSexError, setShowSexError] = useState<boolean>(false);
   const [formError, setFormError] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
@@ -86,19 +99,6 @@ function BodyDataEditorInner({
         if (patch.sexForCalc !== undefined) {
           setShowSexError(false);
         }
-        const h = merged.heightCm ?? 170;
-        const w = merged.currentWeightKg ?? 70;
-        const blocked = w < WEIGHT_MIN_LOSE_KG || isLoseBlocked(w, h);
-        if (merged.goal === 'lose' && blocked) {
-          merged.goal = 'keep';
-          if (merged.pace === 'custom_rate') {
-            merged.pace = 'sustainable';
-          }
-          setWasLoseBlocked(true);
-          showToast(t('goal.lose.blocked_toast'));
-        } else if (!blocked) {
-          setWasLoseBlocked(false);
-        }
         if (merged.targetWeightKg !== undefined && merged.heightCm !== undefined) {
           const clamped = clampTargetWeight(
             merged.targetWeightKg,
@@ -108,7 +108,26 @@ function BodyDataEditorInner({
             merged.targetWeightKg = clamped;
           }
         }
-        return merged;
+        const guarded = enforceLoseGoalGuard(merged);
+        const w = guarded.currentWeightKg;
+        const h = guarded.heightCm;
+        const blocked =
+          w !== undefined &&
+          (w < WEIGHT_MIN_LOSE_KG ||
+            (h !== undefined && isLoseBlocked(w, h)));
+        if (
+          prev.goal === 'lose' &&
+          guarded.goal === 'keep' &&
+          guarded.goalBeforeLoseBlock === 'lose'
+        ) {
+          setWasLoseBlocked(true);
+          showToast(t('goal.lose.blocked_toast'));
+        } else if (!blocked) {
+          setWasLoseBlocked(false);
+        } else {
+          setWasLoseBlocked(guarded.goalBeforeLoseBlock === 'lose');
+        }
+        return guarded;
       });
     },
     [showToast, t],

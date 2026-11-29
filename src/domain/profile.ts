@@ -114,6 +114,58 @@ function coerceExcludedPreferences(raw: unknown): PreferenceTag[] | undefined {
 }
 
 /**
+ * Applies the lose-block rule to a profile (BMI under 18.5 or weight under 40 kg).
+ * Switches `lose` to `keep`, remembers the previous goal, and restores it when the
+ * block lifts. Pregnancy and eating-disorder-risk flags are ignored here.
+ * Does not mutate `profile`.
+ */
+export function enforceLoseGoalGuard(profile: Profile): Profile {
+  const weight = profile.currentWeightKg;
+  if (weight === undefined || !Number.isFinite(weight)) {
+    if (profile.goalBeforeLoseBlock === undefined) {
+      return profile;
+    }
+    const cleared: Profile = { ...profile };
+    delete cleared.goalBeforeLoseBlock;
+    return cleared;
+  }
+
+  const height = profile.heightCm;
+  const blocked =
+    weight < WEIGHT_MIN_LOSE_KG ||
+    (height !== undefined && isLoseBlocked(weight, height));
+  const remembered = profile.goalBeforeLoseBlock === 'lose';
+
+  let goal = profile.goal;
+  let keepMemory = false;
+  if (blocked && goal === 'lose') {
+    goal = 'keep';
+    keepMemory = true;
+  } else if (blocked && goal === 'keep' && remembered) {
+    keepMemory = true;
+  } else if (!blocked && goal === 'keep' && remembered) {
+    goal = 'lose';
+    keepMemory = false;
+  }
+
+  let pace = profile.pace;
+  if (goal === 'keep' && pace === 'custom_rate') {
+    pace = 'sustainable';
+  }
+
+  const next: Profile = { ...profile, goal, pace };
+  if (goal === 'keep') {
+    delete next.rateKgPerWeek;
+  }
+  if (keepMemory) {
+    next.goalBeforeLoseBlock = 'lose';
+  } else {
+    delete next.goalBeforeLoseBlock;
+  }
+  return next;
+}
+
+/**
  * Normalizes any raw profile record through strict allow-lists and E17a health bounds (ADR-002, ADR-004).
  * - Rejects prototype-pollution keys (`hasForbiddenOwnKey`).
  * - Strips bidi and C0/C1 control characters from display names (I2).
@@ -161,7 +213,7 @@ export function coerceProfile(
       ? Math.round(rawHeight * 10) / 10
       : undefined;
 
-  let goal = coerceGoal(ownField(raw, 'goal'));
+  const goal = coerceGoal(ownField(raw, 'goal'));
 
   const rawCurrentWeight = ownField(raw, 'currentWeightKg');
   const currentWeightKg =
@@ -170,14 +222,8 @@ export function coerceProfile(
       ? Math.round(rawCurrentWeight * 10) / 10
       : undefined;
 
-  if (
-    goal === 'lose' &&
-    currentWeightKg !== undefined &&
-    (currentWeightKg < WEIGHT_MIN_LOSE_KG ||
-      (heightCm !== undefined && isLoseBlocked(currentWeightKg, heightCm)))
-  ) {
-    goal = 'keep';
-  }
+  const rawMemory = ownField(raw, 'goalBeforeLoseBlock');
+  const goalBeforeLoseBlock = rawMemory === 'lose' ? 'lose' : undefined;
 
   const rawTargetWeight = ownField(raw, 'targetWeightKg');
   let targetWeightKg: number | undefined;
@@ -287,12 +333,16 @@ export function coerceProfile(
   if (excludedPreferences !== undefined) {
     profile.excludedPreferences = excludedPreferences;
   }
+  if (goalBeforeLoseBlock !== undefined) {
+    profile.goalBeforeLoseBlock = goalBeforeLoseBlock;
+  }
 
-  profile.onboardingComplete =
+  const guarded = enforceLoseGoalGuard(profile);
+  guarded.onboardingComplete =
     ownField(raw, 'onboardingComplete') === true &&
-    isProfileComplete(profile, now);
+    isProfileComplete(guarded, now);
 
-  return profile;
+  return guarded;
 }
 
 /**

@@ -422,6 +422,17 @@ export function TodayPage() {
               <Icon name="heart" size="sm" />
               <span>{t('doctor.hint.help_link')}</span>
             </button>
+            <button
+              type="button"
+              className="edo-link-chip"
+              data-testid="today-weight-log"
+              onClick={() =>
+                void navigate('/gewicht', { state: { from: 'heute' } })
+              }
+            >
+              <Icon name="scale" size="sm" />
+              <span>{t('heute.weight_log')}</span>
+            </button>
           </div>
         </section>
       </div>
