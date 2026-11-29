@@ -5,7 +5,7 @@ import {
   type Goal,
   type ThemePreference,
 } from '../domain/index.ts';
-import { useI18n, useProfile, useTheme } from '../hooks/index.ts';
+import { useI18n, useJournal, useProfile, useTheme } from '../hooks/index.ts';
 import type { UiKey } from '../i18n/index.ts';
 
 const GOAL_LABEL_KEYS: Readonly<Record<Goal, UiKey>> = {
@@ -31,6 +31,7 @@ const THEME_OPTIONS: ReadonlyArray<{
 export function ProfilePage() {
   const { lang, meta, t, fmtNumber } = useI18n();
   const { profile, targets } = useProfile();
+  const { entries, loading: journalLoading } = useJournal();
   const { preference, setPreference } = useTheme();
   const navigate = useNavigate();
 
@@ -53,6 +54,16 @@ export function ProfilePage() {
         kcal: fmtNumber(targets.goalKcal, 0),
       })
     : t('profil.body_data.empty');
+
+  const latestWeight = entries.length > 0 ? entries[entries.length - 1] : undefined;
+  const weightSummary = journalLoading
+    ? t('profil.weight_log.empty')
+    : latestWeight
+      ? t('profil.weight_log.summary', {
+          n: entries.length,
+          kg: fmtNumber(latestWeight.kg, 1),
+        })
+      : t('profil.weight_log.empty');
 
   const prefCount = profile.excludedPreferences?.length ?? 0;
   const prefsSummary =
@@ -105,6 +116,24 @@ export function ProfilePage() {
               <span className="edo-set-tx edo-grow">
                 <b>{t('profil.body_data')}</b>
                 <small>{bodySummary}</small>
+              </span>
+              <span className="edo-set-chev" aria-hidden="true">
+                <Icon name="chev" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="profil-gewicht-btn"
+              onClick={() => navigate('/gewicht', { state: { from: 'profil' } })}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="scale" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('profil.weight_log')}</b>
+                <small>{weightSummary}</small>
               </span>
               <span className="edo-set-chev" aria-hidden="true">
                 <Icon name="chev" />

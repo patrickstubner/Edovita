@@ -170,6 +170,7 @@ export {
   coerceProfile,
   coerceWeightEntry,
   coerceWeightLog,
+  enforceLoseGoalGuard,
   sanitizeProfileName,
   type CoerceHealthOptions,
 } from './profile.ts';

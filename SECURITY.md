@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review E17f (weight log and trend chart, issue #82)
+
+Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0`. No new dependencies. No network calls. CSP unchanged. The chart is hand-drawn SVG. Weight and the remembered goal stay in IndexedDB on the device (ADR-004).
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Weight is 25–200 kg and the date is a non-future `YYYY-MM-DD`, checked again by `coerceWeightEntry` before write. Non-numeric input is rejected and does not change the stored point. Out-of-range numbers are clamped by the existing stepper and are not written below 25 or above 200. `goalBeforeLoseBlock` is allow-listed to `'lose'` only. SVG labels are React text nodes. There is no `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the journal schema and the UI rejection tests. |
+| 2 | Secrets and personal data | Diff is the log screen, chart geometry, locale copy, and tests. No secrets, personal data, first names, or local paths. The weight log is not written to `localStorage`. | no finding | None. |
+| 3 | Access control (ADR-004) | Profile and weight log stay in IndexedDB. Plan transfer, shopping share, and QR do not include them. Pregnancy and ED-risk raise a doctor hint and do not block lose or open an export. `wipeAll` still clears the log, and the privacy screen now calls it after confirmation. The service worker was not changed and still does not cache IndexedDB or user data. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No chart library. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. `actionlint 1.7.12`: 0 findings. | no finding | None. |
+| 5 | Error messages | A failed save or wipe shows the existing generic storage code. Weights, names, and stacks are not logged. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. The chart does not build HTML from the weight value. `goalBeforeLoseBlock` cannot name any goal other than `lose`. `pnpm run security:check` passed for `dist/` and `dist-pages/`. Playwright J16: 0 CSP violations. `gitleaks 8.30.1` (`dir` and `git`): 0 leaks. | no finding | None. |
+
 ## Security review E17e (plan adaptation, issue #81)
 
 Reviewed against base `main` `9193e7088d5d03399d202bd25b9fb05377616085`. No new dependencies, no network calls, no CSP change. Portion writes stay on the existing plan repository. Portion writes go through the existing plan repository and, when a shopping list already exists, `refreshPlanQuantities`.

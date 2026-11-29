@@ -4,6 +4,7 @@ import { Icon, Screen, Toast } from '../components/index.ts';
 import {
   WEIGHT_MIN_LOSE_KG,
   clampTargetWeight,
+  enforceLoseGoalGuard,
   isLoseBlocked,
   isProfileComplete,
   type Profile,
@@ -44,7 +45,9 @@ function GoalPaceEditorInner({
   const navigate = useNavigate();
 
   const [draft, setDraft] = useState<Profile>(initialProfile);
-  const [wasLoseBlocked, setWasLoseBlocked] = useState<boolean>(false);
+  const [wasLoseBlocked, setWasLoseBlocked] = useState<boolean>(
+    initialProfile.goalBeforeLoseBlock === 'lose',
+  );
   const [toast, setToast] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,9 +81,6 @@ function GoalPaceEditorInner({
     (patch: Partial<Profile>) => {
       setDraft((prev) => {
         const merged: Profile = { ...prev, ...patch };
-        if (merged.goal === 'keep' && merged.pace === 'custom_rate') {
-          merged.pace = 'sustainable';
-        }
         if (merged.targetWeightKg !== undefined && merged.heightCm !== undefined) {
           const clamped = clampTargetWeight(
             merged.targetWeightKg,
@@ -90,7 +90,7 @@ function GoalPaceEditorInner({
             merged.targetWeightKg = clamped;
           }
         }
-        return merged;
+        return enforceLoseGoalGuard(merged);
       });
     },
     [],
@@ -148,7 +148,7 @@ function GoalPaceEditorInner({
           loseBlocked={loseBlockedNow}
           onSelect={(goal) => {
             setWasLoseBlocked(false);
-            handleChange({ goal });
+            handleChange({ goal, goalBeforeLoseBlock: undefined });
           }}
           onLoseBlocked={() => {
             setWasLoseBlocked(true);

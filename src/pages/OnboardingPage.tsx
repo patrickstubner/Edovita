@@ -12,6 +12,7 @@ import {
   WEIGHT_MIN_LOSE_KG,
   checkBirthDate,
   clampTargetWeight,
+  enforceLoseGoalGuard,
   isLoseBlocked,
   isProfileComplete,
   minTargetWeight,
@@ -131,23 +132,6 @@ function OnboardingWizard({
           setShowSexError(false);
         }
 
-        const nextHeight = merged.heightCm ?? 170;
-        const nextWeight = merged.currentWeightKg ?? 70;
-        const nextBlocked =
-          nextWeight < WEIGHT_MIN_LOSE_KG ||
-          isLoseBlocked(nextWeight, nextHeight);
-
-        if (merged.goal === 'lose' && nextBlocked) {
-          merged.goal = 'keep';
-          if (merged.pace === 'custom_rate') {
-            merged.pace = 'sustainable';
-          }
-          setWasLoseBlocked(true);
-          showToast(t('goal.lose.blocked_toast'));
-        } else if (!nextBlocked) {
-          setWasLoseBlocked(false);
-        }
-
         if (merged.targetWeightKg !== undefined && merged.heightCm !== undefined) {
           const clampedTarget = clampTargetWeight(
             merged.targetWeightKg,
@@ -158,7 +142,26 @@ function OnboardingWizard({
           }
         }
 
-        return merged;
+        const guarded = enforceLoseGoalGuard(merged);
+        const nextWeight = guarded.currentWeightKg;
+        const nextHeight = guarded.heightCm;
+        const nextBlocked =
+          nextWeight !== undefined &&
+          (nextWeight < WEIGHT_MIN_LOSE_KG ||
+            (nextHeight !== undefined && isLoseBlocked(nextWeight, nextHeight)));
+        if (
+          prev.goal === 'lose' &&
+          guarded.goal === 'keep' &&
+          guarded.goalBeforeLoseBlock === 'lose'
+        ) {
+          setWasLoseBlocked(true);
+          showToast(t('goal.lose.blocked_toast'));
+        } else if (!nextBlocked) {
+          setWasLoseBlocked(false);
+        } else {
+          setWasLoseBlocked(guarded.goalBeforeLoseBlock === 'lose');
+        }
+        return guarded;
       });
     },
     [showToast, t],

@@ -65,6 +65,7 @@ describe('E9 + E10 + E17d Navigation: Whitelist & Tab-Zuordnung (navigation.ts)'
     expect(resolveActiveNavTab('/profil/vorlieben')).toBe('profil');
     expect(resolveActiveNavTab('/profil/rechtliches')).toBe('profil');
     expect(resolveActiveNavTab('/profil/hilfe')).toBe('profil');
+    expect(resolveActiveNavTab('/gewicht')).toBe('profil');
     expect(resolveActiveNavTab('/onboarding')).toBeNull();
     expect(resolveActiveNavTab('/')).toBeNull();
     expect(resolveActiveNavTab('/status')).toBeNull();

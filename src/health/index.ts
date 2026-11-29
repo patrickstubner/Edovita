@@ -132,6 +132,30 @@ export {
 } from './today.ts';
 
 export {
+  BMI_GUIDE_VALUES,
+  WEIGHT_CHART_3M_DAYS,
+  WEIGHT_CHART_HEIGHT,
+  WEIGHT_CHART_WIDTH,
+  addDaysIso,
+  buildWeightChart,
+  daysBefore,
+  remainingToTarget,
+  weightBmiBand,
+  weightRangeDelta,
+  type WeightChartBand,
+  type WeightChartEntry,
+  type WeightChartGeometry,
+  type WeightChartGuide,
+  type WeightChartPoint,
+  type WeightChartRangeId,
+  type WeightChartTick,
+  type WeightChartXLabel,
+  type WeightRangeDelta,
+  type WeightRemainKind,
+  type WeightRemaining,
+} from './weightChart.ts';
+
+export {
   ADAPT_KCAL_STEP,
   ADAPT_PER_MEAL_CAP_KCAL,
   ADAPT_PORTIONS_MAX,

@@ -85,6 +85,9 @@ export function resolveActiveNavTab(pathname: string): NavTabId | null {
   if (pathname === '/profil' || pathname.startsWith('/profil/')) {
     return 'profil';
   }
+  if (pathname === '/gewicht' || pathname.startsWith('/gewicht/')) {
+    return 'profil';
+  }
   return null;
 }
 

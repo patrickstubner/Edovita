@@ -7,7 +7,7 @@ import {
   PLAN_EXPORT_MAX_BYTES,
   type ParsedPlanExportBundle,
 } from '../domain/index.ts';
-import { useI18n, usePlan } from '../hooks/index.ts';
+import { useDeviceData, useI18n, usePlan } from '../hooks/index.ts';
 
 const MAX_PREVIEW_SHOP_ITEMS = 8;
 
@@ -20,6 +20,7 @@ export function PrivacyPage() {
   const { lang, t } = useI18n();
   const { exportTransferBundle, parseTransferFile, applyTransferBundle } =
     usePlan();
+  const { wipeDevice } = useDeviceData();
   const navigate = useNavigate();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -27,7 +28,10 @@ export function PrivacyPage() {
 
   const [pendingImport, setPendingImport] =
     useState<ParsedPlanExportBundle | null>(null);
+  const [wipeOpen, setWipeOpen] = useState<boolean>(false);
+  const [wiping, setWiping] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const wipeTitleRef = useRef<HTMLHeadingElement | null>(null);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -48,6 +52,41 @@ export function PrivacyPage() {
     },
     [],
   );
+
+  useEffect(() => {
+    if (!wipeOpen) {
+      return;
+    }
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    wipeTitleRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setWipeOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      previous?.focus();
+    };
+  }, [wipeOpen]);
+
+  const handleWipe = async () => {
+    if (wiping) {
+      return;
+    }
+    setWiping(true);
+    const ok = await wipeDevice();
+    if (!ok) {
+      setWiping(false);
+      setWipeOpen(false);
+      showToast(t('storage.error.write'));
+    }
+  };
 
   const handleExport = useCallback(() => {
     try {
@@ -221,9 +260,60 @@ export function PrivacyPage() {
               data-testid="data-import-file"
               onChange={handleFileChange}
             />
+
+            <button
+              type="button"
+              className="edo-set edo-langrow"
+              data-testid="data-wipe-open"
+              onClick={() => setWipeOpen(true)}
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="trash" />
+              </span>
+              <span className="edo-set-tx edo-grow">
+                <b>{t('datenschutz.wipe')}</b>
+                <small>{t('datenschutz.wipe.sub')}</small>
+              </span>
+            </button>
           </section>
         </div>
       </div>
+
+      {wipeOpen ? (
+        <div className="edo-sheet-backdrop" role="presentation">
+          <div
+            className="edo-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="data-wipe-title"
+            data-testid="data-wipe-dialog"
+          >
+            <h2 id="data-wipe-title" ref={wipeTitleRef} tabIndex={-1}>
+              {t('datenschutz.wipe.confirm')}
+            </h2>
+            <p>{t('datenschutz.wipe.body')}</p>
+            <div className="edo-sheet-actions">
+              <button
+                type="button"
+                className="edo-btn edo-btn-secondary"
+                data-testid="data-wipe-cancel"
+                onClick={() => setWipeOpen(false)}
+              >
+                {t('datenschutz.wipe.cancel')}
+              </button>
+              <button
+                type="button"
+                className="edo-btn"
+                disabled={wiping}
+                data-testid="data-wipe-apply"
+                onClick={() => void handleWipe()}
+              >
+                {t('datenschutz.wipe.apply')}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <DataImportSheet
         open={pendingImport !== null}

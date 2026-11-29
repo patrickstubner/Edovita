@@ -14,6 +14,7 @@ import { RecipeDetailPage } from '../pages/RecipeDetailPage.tsx';
 import { RecipesPage } from '../pages/RecipesPage.tsx';
 import { ShoppingListPage } from '../pages/ShoppingListPage.tsx';
 import { TodayPage } from '../pages/TodayPage.tsx';
+import { WeightLogPage } from '../pages/WeightLogPage.tsx';
 import { Shell } from './Shell.tsx';
 
 export const appRoutes = [
@@ -23,6 +24,7 @@ export const appRoutes = [
     children: [
       { index: true, element: <HomePage /> },
       { path: 'heute', element: <TodayPage /> },
+      { path: 'gewicht', element: <WeightLogPage /> },
       { path: 'onboarding', element: <OnboardingPage /> },
       { path: 'profil', element: <ProfilePage /> },
       { path: 'profil/daten', element: <BodyDataPage /> },

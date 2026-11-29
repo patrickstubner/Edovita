@@ -397,6 +397,7 @@ export function createProfileSchema(now?: Date) {
         .max(WEIGHT_MAX_KG)
         .optional(),
       goal: z.enum(GOALS),
+      goalBeforeLoseBlock: z.literal('lose').optional(),
       pace: z.enum(PACES),
       rateKgPerWeek: z
         .number()

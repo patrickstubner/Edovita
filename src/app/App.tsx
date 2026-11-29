@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import { RouterProvider } from 'react-router';
 import type { LangCode, LanguagesRegistry } from '../domain/index.ts';
 import { createDexieStorage, type StorageBundle } from '../storage/index.ts';
+import { DeviceDataProvider } from './DeviceDataProvider.tsx';
 import { I18nProvider } from './I18nProvider.tsx';
+import { JournalProvider } from './JournalProvider.tsx';
 import { PlanProvider } from './PlanProvider.tsx';
 import { ProfileProvider } from './ProfileProvider.tsx';
 import { RatingsProvider } from './RatingsProvider.tsx';
@@ -66,7 +68,13 @@ export function App({
           enablePseudoRtl={enablePseudoRtl}
         >
           <ThemeProvider>
+            <DeviceDataProvider storage={activeStorage}>
             <ProfileProvider repository={activeStorage.profile}>
+              <JournalProvider
+                repository={activeStorage.journal}
+                profileRepository={activeStorage.profile}
+                applyImport={activeStorage.applyImport}
+              >
               <ShoppingProvider repository={activeStorage.shopping}>
                 <RatingsProvider repository={activeStorage.ratings}>
                   <PlanProvider
@@ -79,7 +87,9 @@ export function App({
                   </PlanProvider>
                 </RatingsProvider>
               </ShoppingProvider>
+              </JournalProvider>
             </ProfileProvider>
+            </DeviceDataProvider>
           </ThemeProvider>
         </SecondLangProvider>
       </I18nProvider>
