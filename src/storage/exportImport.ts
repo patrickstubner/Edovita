@@ -50,8 +50,9 @@ const MAX_IMPORT_JSON_BYTES = 1_000_000;
 const LOCAL_STORAGE_PREFIX = 'edovita.';
 
 /**
- * Exports all local user data (including device-only profile and weight log) as a
+ * Exports local user data (including device-only profile and weight log) as a
  * versioned JSON bundle (`format: 1`, ADR-002, ADR-004, E17b). Stays on device.
+ * Share history (E15c) is intentionally omitted: it never leaves the device in a file.
  * Uses `safeParse` and throws only a generic G1 `StorageOperationError` (never raw `ZodError`; L3).
  */
 export async function exportAll(
@@ -372,8 +373,9 @@ export function clearEdovitaLocalStorage(): void {
 
 /**
  * "Delete all" per ADR-004: clears all repositories atomically in a single transaction
- * across all 7 tables (L2 / G2, including device-only health profile and weight log),
- * then removes all `edovita.*` keys in `localStorage`.
+ * across all 8 tables (L2 / G2, including device-only health profile, weight log,
+ * and share history), then removes all `edovita.*` keys in `localStorage`.
+ * Share history is wiped here and is not part of `exportAll` or plan transfer.
  */
 export async function wipeAll(
   storage: StorageBundle,
@@ -395,6 +397,7 @@ export async function wipeAll(
           db.ratings,
           db.saved,
           db.plan,
+          db.shareHistory,
         ],
         async () => {
           await db.settings.clear();
@@ -404,6 +407,7 @@ export async function wipeAll(
           await db.ratings.clear();
           await db.saved.clear();
           await db.plan.clear();
+          await db.shareHistory.clear();
         },
       );
     } else if (storage.wipeAll) {
@@ -416,6 +420,7 @@ export async function wipeAll(
         storage.shopping.clear(),
         storage.ratings.clear(),
         storage.plan.clear(),
+        storage.shareHistory.clear(),
       ]);
     }
   } catch (err) {
