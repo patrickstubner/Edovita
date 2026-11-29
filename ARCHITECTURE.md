@@ -57,6 +57,8 @@ E15d (merged in #92 on base `main` `9193e7088d5d03399d202bd25b9fb05377616085`) a
 
 E15e (base `main` `93bf29578079a2f935db4a1603e04151e002b9d0`) adds `#/geteilt`. The preview uses `parseShareImport`, `resolveShareImport`, and `aggregateSharedMealQuantities`. Confirm writes shopping lines as `open` and the receive log. Cancel and viewing write nothing. The meal plan is not imported. `history.replaceState` drops the fragment after read. The service worker does not cache `#import=` fragments as shell variants.
 
+E15g (base `main` `d0f7edca517dbb3413a0035038d973be2c4e838f`) stops a second confirm of the same `sid` and `rev` from adding amounts again. A higher `rev` replaces that share's last recorded contribution (`current - previous + confirmed`) instead of summing both versions. The contribution lines live on the existing receive-log entry. Dexie writes `shopping` and `shareHistory` in one transaction. `cleanShareName` NFC-normalizes sender names and still agrees with `parseShareImport`.
+
 ## E15b shared-meal quantities (issue #62, base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`)
 
 `aggregateSharedMealQuantities` in `src/domain/sharedMealQuantities.ts` is a pure domain function (ADR-001 Rule 1). It scales catalog ingredient rows by `portions / servings`, sums equal `(food, unit)` pairs, and returns counted skips for unknown or unusable rows. It does not import the prototype demo quantity module, does not write storage, and does not encode a share link. E15e maps `resolveShareImport` meals from `{ r, p }` to `{ recipeId, portions }` and passes the on-device catalog. The function still does not encode a link or write storage.
