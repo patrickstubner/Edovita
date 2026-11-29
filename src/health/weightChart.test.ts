@@ -77,6 +77,25 @@ describe('E17f weight chart geometry', () => {
     expect(remainingToTarget(Number.NaN, 70, 'lose')).toBeNull();
   });
 
+  it('keeps y-axis labels from stacking on a wide range', () => {
+    const geometry = buildWeightChart({
+      entries: [
+        { date: '2020-01-01', kg: 40 },
+        { date: '2026-11-29', kg: 140 },
+      ],
+      range: 'all',
+      today: '2026-11-29',
+      heightCm: 180,
+      targetKg: 70,
+    });
+    expect(geometry).not.toBeNull();
+    const ticks = geometry!.yTicks;
+    expect(ticks.length).toBeGreaterThan(1);
+    for (let i = 1; i < ticks.length; i += 1) {
+      expect(Math.abs(ticks[i]!.y - ticks[i - 1]!.y)).toBeGreaterThanOrEqual(16);
+    }
+  });
+
   it('returns null when the range has no points', () => {
     expect(
       buildWeightChart({ entries: [], range: '3m', today: TODAY }),

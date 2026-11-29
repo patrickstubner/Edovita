@@ -147,11 +147,17 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+const Y_LABEL_GAP = 16;
+
 function niceStep(range: number): number {
-  if (range > 24) return 5;
-  if (range > 11) return 2;
-  if (range > 5) return 1;
-  return 0.5;
+  const minStep = range / 8;
+  const candidates = [0.5, 1, 2, 5, 10, 20, 25, 50];
+  for (const step of candidates) {
+    if (step + 1e-9 >= minStep) {
+      return step;
+    }
+  }
+  return 50;
 }
 
 function yOf(kg: number, yMin: number, yMax: number): number {
@@ -241,7 +247,12 @@ export function buildWeightChart(input: {
   const firstTick = Math.ceil((yMin - 1e-9) / step) * step;
   for (let value = firstTick; value <= yMax + 1e-6; value += step) {
     const kg = round1(value);
-    yTicks.push({ kg, y: round1(yOf(kg, yMin, yMax)) });
+    const y = round1(yOf(kg, yMin, yMax));
+    const previous = yTicks[yTicks.length - 1];
+    if (previous && Math.abs(previous.y - y) < Y_LABEL_GAP) {
+      continue;
+    }
+    yTicks.push({ kg, y });
   }
 
   const bands: WeightChartBand[] = [];
