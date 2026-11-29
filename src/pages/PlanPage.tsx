@@ -30,9 +30,11 @@ import {
   type PlanSlot,
   type RecipeId,
 } from '../domain/index.ts';
-import { useI18n, usePlan, usePlanShopping } from '../hooks/index.ts';
+import { stablePartitionBudgetFit } from '../health/index.ts';
+import { useI18n, usePlan, usePlanShopping, useTodayEnergy } from '../hooks/index.ts';
 import { MEAL_LABEL_KEYS, MEAL_SHORT_LABEL_KEYS } from '../i18n/index.ts';
 import { dayPlanNutrition, nutrientsForServings } from '../nutrition/index.ts';
+import { PlanAdaptSection } from './PlanAdaptSection.tsx';
 
 const DAY_CHOICES: readonly number[] = Array.from(
   { length: PLAN_DAYS_MAX - PLAN_DAYS_MIN + 1 },
@@ -70,6 +72,7 @@ interface PlanSheetState {
 export function PlanPage() {
   const { lang, fmtDate, fmtNumber, t } = useI18n();
   const { plan } = usePlan();
+  const { budgetFitIds } = useTodayEnergy();
   const {
     makeShopFromPlan,
     syncPlanDays,
@@ -165,19 +168,19 @@ export function PlanPage() {
       return [];
     }
     const filter = sheet.filterMeal;
-    return allRecipes
-      .filter((r) => {
-        if (!filter || filter === 'snack') {
-          return true;
-        }
-        return r.meal === filter || r.meal === 'snack';
-      })
-      .map((r) => ({
-        id: r.id,
-        title: recipeTitle(r.id),
-        mealLabel: t(MEAL_LABEL_KEYS[r.meal]),
-      }));
-  }, [allRecipes, recipeTitle, sheet, t]);
+    const filtered = allRecipes.filter((r) => {
+      if (!filter || filter === 'snack') {
+        return true;
+      }
+      return r.meal === filter || r.meal === 'snack';
+    });
+    const ordered = stablePartitionBudgetFit(filtered, budgetFitIds);
+    return ordered.map((r) => ({
+      id: r.id,
+      title: recipeTitle(r.id),
+      mealLabel: t(MEAL_LABEL_KEYS[r.meal]),
+    }));
+  }, [allRecipes, budgetFitIds, recipeTitle, sheet, t]);
 
   const handleOpenAdd = useCallback((date: string, slot: PlanSlot) => {
     setSheet({
@@ -269,6 +272,7 @@ export function PlanPage() {
       actionsLabel={t('plan.title')}
     >
       <div className="edo-stack">
+        <PlanAdaptSection />
         <div className="edo-stack edo-stack-sm">
           <p className="edo-section-heading">{t('plan.days')}</p>
           <div

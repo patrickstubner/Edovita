@@ -121,6 +121,25 @@ describe('catalog/recipes', () => {
       { b_ind: true },
     );
     expect(withSaved[0]?.id).toBe('b_ind');
+
+    // A budget fit is a small nudge: the other recipe stays in the list,
+    // and a 5-star recipe still ranks ahead of an unrated fit.
+    const nudged = rankRecipes(
+      [mk('plain', 'swiss'), mk('fits', 'indian')],
+      {},
+      undefined,
+      {},
+      new Set(['fits']),
+    );
+    expect(nudged.map((r) => r.id)).toEqual(['fits', 'plain']);
+    const starsStillWin = rankRecipes(
+      [mk('star', 'swiss'), mk('fits', 'indian')],
+      { star: 5 },
+      undefined,
+      {},
+      new Set(['fits']),
+    );
+    expect(starsStillWin.map((r) => r.id)).toEqual(['star', 'fits']);
   });
 
   it('lehnt Prototype-Schlüssel in getRecipeText, getRecipeTitle und savedIds ab (N2 / Object.hasOwn)', () => {

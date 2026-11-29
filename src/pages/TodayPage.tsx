@@ -28,6 +28,7 @@ import {
 import { MEAL_LABEL_KEYS, type UiKey } from '../i18n/index.ts';
 import { dayPlanNutrition, nutrientsForServings } from '../nutrition/index.ts';
 import { HealthSafetyNotices } from './HealthSafetyNotices.tsx';
+import { PlanAdaptSection } from './PlanAdaptSection.tsx';
 
 const GOAL_LABEL_KEYS: Readonly<Record<Goal, UiKey>> = {
   lose: 'goal.lose',
@@ -268,6 +269,8 @@ export function TodayPage() {
               })}
               palNoteText={t('sum.pal_note')}
             />
+
+            <PlanAdaptSection />
 
             <ProteinBarCard
               title={t('heute.protein.title')}

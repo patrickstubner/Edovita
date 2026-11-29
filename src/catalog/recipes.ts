@@ -150,19 +150,29 @@ export function listRecipes(filter?: RecipeFilter): Recipe[] {
 /**
  * Bewertet und sortiert Rezepte gemäss Prototyp `rscore` + `rlist` (`prototype/app.js` Z. 731–747):
  * - Punktzahl: `(sterne ? sterne * 2 : 5) + pop / 2 + (gemerkt ? 1 : 0)`
+ * - Optional `budgetFitIds`: +1 when the recipe fits the remaining kcal budget (E17e).
+ *   The bonus never removes a recipe.
  * - Vielfalt: nie zweimal hintereinander dieselbe Küche, solange eine Alternative da ist.
  */
+/** Small nudge so a recipe that fits today's remaining kcal sorts a little earlier. */
+const BUDGET_FIT_BONUS = 1;
+
 export function rankRecipes(
   list: readonly Recipe[],
   ratings: Readonly<Record<string, number>> = {},
   saved?: Readonly<Record<string, boolean>> | ReadonlySet<string>,
   popularity: Readonly<Record<string, number>> = {},
+  budgetFitIds?: ReadonlySet<string>,
 ): Recipe[] {
   const score = (recipe: Recipe): number => {
     const stars = ratings[recipe.id];
     const pop = popularity[recipe.id] ?? DEFAULT_POPULARITY;
     const savedBonus = isSavedId(recipe.id, saved) ? 1 : 0;
-    return (stars && stars > 0 ? stars * 2 : 5) + pop / 2 + savedBonus;
+    const fitBonus =
+      budgetFitIds !== undefined && budgetFitIds.has(recipe.id)
+        ? BUDGET_FIT_BONUS
+        : 0;
+    return (stars && stars > 0 ? stars * 2 : 5) + pop / 2 + savedBonus + fitBonus;
   };
 
   const remaining = [...list].sort((a, b) => {
