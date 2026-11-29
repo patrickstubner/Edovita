@@ -56,6 +56,7 @@ describe('E9 + E10 + E17d Navigation: Whitelist & Tab-Zuordnung (navigation.ts)'
     expect(resolveActiveNavTab('/rezepte')).toBe('rezepte');
     expect(resolveActiveNavTab('/rezept/oven_salmon')).toBe('rezepte');
     expect(resolveActiveNavTab('/einkauf')).toBe('rezepte');
+    expect(resolveActiveNavTab('/geteilt')).toBe('rezepte');
     expect(resolveActiveNavTab('/plan')).toBe('plan');
     expect(resolveActiveNavTab('/profil')).toBe('profil');
     expect(resolveActiveNavTab('/profil/sprache')).toBe('profil');

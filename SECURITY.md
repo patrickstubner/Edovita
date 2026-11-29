@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review E15e (receive preview, issue #65)
+
+Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (includes merged E17e). No new dependencies. The shared plan is not imported. Issue #67 (blocking a second confirm) and issue #68 (signing) are not implemented. Prototype `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | The address fragment is parsed only by `parseShareImport`. Rejection codes are the fixed set (`format`, `size`, `parse`, `schema`, `count`, `id`, `name`). The raw fragment, HTML, and bidi are not rendered. A parsed display name that still contains `javascript:` is rejected with code `name` and is not turned into a link. Meal titles and ingredient names come from the catalog. Unknown recipe ids are counted and omitted. React text nodes only. No `innerHTML`. | no finding | Keep the unverified-name hint whenever "From {name}" is shown. |
+| 2 | Secrets and personal data | The link still has no health fields. Confirm writes shopping lines and the receive log (`sid`, `rev`) on this device only. Share history stays out of export, plan transfer, shopping share, QR, and `localStorage`. The payload is removed from the address bar after read. | no finding | None. |
+| 3 | Access control | Device-only. Viewing and cancel write nothing. Confirm is explicit. A link cannot be revoked over the network. No account and no server. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. No new CDN or workflow permissions. | no finding | None. |
+| 5 | Error messages | The rejection line is "Link rejected ({code}). Nothing was saved." Storage failures use the existing generic write message. They do not echo the payload, the name, or a stack. | no finding | None. |
+| 6 | Attack surface | New route `#/geteilt`. The service worker does not cache `#/einkauf#import=` or `#/geteilt#import=` as a shell variant; navigation still uses `index.html`. CSP is unchanged. `security:check` passed for `dist/` and `dist-pages/`. A second confirm of the same version can still sum amounts; the banner warns, and #67 is the follow-up. | low (known) | A display name is not authenticity. The unverified hint stays mandatory. Do not treat the already-added banner as a write lock. |
+
+---
+
 ## Security review E17e (plan adaptation, issue #81)
 
 Reviewed against base `main` `9193e7088d5d03399d202bd25b9fb05377616085`. No new dependencies, no network calls, no CSP change. Portion writes stay on the existing plan repository. Portion writes go through the existing plan repository and, when a shopping list already exists, `refreshPlanQuantities`.

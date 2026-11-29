@@ -4,7 +4,8 @@
  *
  * Strictly whitelists same-origin static assets only.
  * Never caches user data, IndexedDB/Dexie content, API responses,
- * non-GET requests, cross-origin requests, query-string assets, or #import fragments.
+ * non-GET requests, cross-origin requests, query-string assets, or #import fragments
+ * (`#/einkauf#import=` and `#/geteilt#import=` are never a separate shell cache key).
  */
 
 export const PWA_CACHE_PREFIX = 'edovita-shell-';
@@ -251,6 +252,11 @@ export function resolveShellCacheLookup(
     return null;
   }
   if (parsed.origin !== origin) {
+    return null;
+  }
+  // Shopping QR and share-receive fragments are not app-shell variants.
+  // Navigation still resolves to the canonical index.html entry.
+  if (parsed.hash.includes('import=') && request.mode !== 'navigate') {
     return null;
   }
   const base = normalizeBasePath(basePath);

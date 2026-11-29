@@ -2186,3 +2186,82 @@ html[data-eff='dark'] .edo-plan-empty {
   overflow-wrap: anywhere;
   resize: none;
 }
+
+.edo-btn:disabled {
+  opacity: 0.55;
+}
+
+.edo-receive-meal + .edo-receive-meal {
+  border-block-start: 1px solid var(--edo-border);
+  margin-block-start: 10px;
+  padding-block-start: 10px;
+}
+
+.edo-receive-title {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.edo-receive-tick {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  inline-size: 100%;
+  min-block-size: 56px;
+  padding-block: 8px;
+  padding-inline: 0;
+  text-align: start;
+  background: transparent;
+  color: inherit;
+}
+
+.edo-receive-tick + .edo-receive-tick {
+  border-block-start: 1px solid var(--edo-border);
+}
+
+.edo-receive-tick:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
+}
+
+.edo-receive-box {
+  inline-size: 22px;
+  block-size: 22px;
+  border: 2px solid var(--edo-border-strong);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--edo-on-primary);
+}
+
+.edo-receive-tick[aria-pressed='true'] .edo-receive-box {
+  background: var(--edo-primary);
+  border-color: var(--edo-primary);
+}
+
+.edo-receive-tick[aria-pressed='true'] .edo-receive-name {
+  color: var(--edo-text-muted);
+  text-decoration: line-through;
+}
+
+.edo-receive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.edo-receive-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 44px;
+}
+
+.edo-receive-row + .edo-receive-row {
+  border-block-start: 1px solid var(--edo-border);
+}
