@@ -537,6 +537,20 @@ Reviewed against base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`. No new 
 
 ---
 
+## Security review E15c (local share history, issue #63)
+
+Reviewed against base `main` `cb971ac69ca661088c735c84d6b51ad1a04a04ae`. Prototype reference, read-only: `f540c5e96e9ad23a89ec0a37bcd25b4d243a0c42`. No new dependencies, no UI, no network, no CSP change. Checks: `pnpm run lint` (`dependency-cruiser`: `2225 modules, 2730 dependencies`, 0 violations), `pnpm run test:arch` (4/4), `pnpm run content:check` (2 files, 18/18), `pnpm test` (38 files, 264/264), both production builds (`9743.4 kB` / `7989.3 kB` gzip and `9745.4 kB` / `7989.5 kB` gzip) with `security:check` OK, `pnpm audit --audit-level=moderate` (0), `pnpm peers check` (0). `gitleaks` and `actionlint` were not installed here. No E2E. Share history is device-only IndexedDB. It is not part of `exportAll`, `edovita-plan-einkauf.json`, shopping share, QR, or `localStorage`. `sid` is an identifier, not a secret. `shareContentHash` is not authentication. Sender-name signing (#68) and apostrophe loosening (#66) are not in this slice. Names use the E15a `cleanShareName` rules.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `sanitizeStore` rebuilds the store from allow-listed fields. It drops non-objects, broken JSON, oversized strings, reserved own keys (`__proto__`, `constructor`, `prototype`), bad ids, and names that fail `cleanShareName` / `isSafeRecordKey`. Caps are 8 labels, 60 history rows, and 100 receive-log rows. Scan windows are bounded. Output objects are new; inputs are not mutated. A tampered row cannot inject HTML because `<`, `>`, quotes, controls, bidi, and zero-width characters are replaced before storage through the repository and again on read. No `innerHTML`. | no finding | Keep repository reads on `sanitizeStore`. Do not render the raw IndexedDB value. |
+| 2 | Secrets and personal data | Fixtures use placeholders such as "Person A" and "Person X". No secrets, first names, or local paths. `sid` comes from `crypto.getRandomValues` with rejection sampling and is not a credential. | no finding | None. |
+| 3 | Access control and data leaving the device | The store is not in `exportAll` or plan transfer. `importAll` does not restore or delete it. `wipeAll` clears it with the other tables. Health profile and weight rows are not written into `shareHistory`. Read failures become an empty store and are not logged. Write failures are generic `StorageOperationError` codes and do not echo names, ids, or payloads. An older tab that opens a v6 database with the v5 schema still reads profile and weight; VersionError is not returned to the caller, and the newer rows stay in place. A missing or empty sender name does not wipe the stored name. | no finding | Sender and receive UI must keep using the repository and must not add this store to a file or a link. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN and no workflow edits. | no finding | None. |
+| 5 | Attack surface | No new route, no network call, no service-worker change. The service worker still does not cache IndexedDB. History is written when a caller generates a link, which is local. | low (accepted) | The sender-UI issue must say that history is saved when the link is created, not when a message is sent. Do not treat `h` as a signature. |
+
+---
+
 ## Security Review – Package E17d (`feat/e17d-today-heute`, Issue `#80`, 29.11.2026)
 
 - **Base:** `main` `cb971ac69ca661088c735c84d6b51ad1a04a04ae` (includes E0–E11 `#48`, test fix `#54`, E11 follow-up `#52`, E12a `#49`, E12 `#50`, E8 v5.11 `#51`, E13 `#53`, E14 `#55`, docs `#56`, E7a `#57`, E7b `#58`, H1 test fix `#59`, E17a `#83`, E15b `#84`, E16b `#85`, E15a `#86`, E17b `#87`, and E17c `#88`; app version `0.1.0`).
@@ -550,9 +564,3 @@ Reviewed against base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`. No new 
 | 3 | Injection, CSP & rendering sinks | `CalorieRingCard` uses SVG `strokeDasharray` attributes and `ProteinBarCard` uses native `<progress>` (zero `innerHTML`, zero `dangerouslySetInnerHTML`, zero inline HTML `style` attributes). Recipe titles and display names are rendered as plain React text nodes. Strict CSP unchanged (`0` violations in Playwright). | no finding | Automated via ESLint, `security:check`, and Playwright J14. |
 | 4 | Safety guardrails & target integrity | `TodayPage` never invents a sex (`sexForCalc`) or calorie target when the profile is incomplete, never invents eaten amounts (eaten starts at `0 kcal`), repeats doctor hints on Today while keeping `lose` enabled for pregnancy/ED-risk self-reports, uses gain-safe wording with zero lose/deficit terms on `gain`, and recalculates age-derived targets on local date change. | no finding | Verified by `src/health/health.test.ts`, `src/pages/Today.test.tsx`, and Playwright J14. |
 | 5 | Supply chain, network & governance | Zero new dependencies, zero external network requests, `pnpm audit` (0), `pnpm peers check` (0), `gitleaks` (0), `actionlint` (0). Draft medical/legal copy remains tracked for pre-release sign-off. | medium (domain/legal, tracked) | Complete clinical/legal review before public store launch. |
-
-
-
-
-
-

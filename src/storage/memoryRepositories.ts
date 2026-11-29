@@ -26,6 +26,7 @@ import type {
   StorageBundle,
   StorageSnapshotPatch,
 } from './repositories.ts';
+import { MemoryShareHistoryRepository } from './shareHistoryRepository.ts';
 
 const DEFAULT_KNOWN_RECIPE_IDS: ReadonlySet<string> = new Set(
   RECIPES.map((r) => r.id),
@@ -260,6 +261,7 @@ export function createMemoryStorage(
   const shopping = new MemoryShoppingRepository();
   const ratings = new MemoryRatingsRepository();
   const plan = new MemoryPlanRepository(undefined, knownRecipeIds);
+  const shareHistory = new MemoryShareHistoryRepository();
 
   return {
     settings,
@@ -268,6 +270,7 @@ export function createMemoryStorage(
     shopping,
     ratings,
     plan,
+    shareHistory,
     applyImport: async (
       patch: StorageSnapshotPatch,
       now?: Date,
@@ -350,6 +353,7 @@ export function createMemoryStorage(
       const prevRatings = await ratings.listRatings();
       const prevSaved = await ratings.listSaved();
       const prevPlan = await plan.get();
+      const prevShare = await shareHistory.get();
 
       try {
         await settings.clear();
@@ -357,6 +361,7 @@ export function createMemoryStorage(
         await journal.clear();
         await shopping.clear();
         await ratings.clear();
+        await shareHistory.clear();
         await plan.clear();
       } catch (err) {
         if (prevSettings === null) {
@@ -379,6 +384,7 @@ export function createMemoryStorage(
           await ratings.setSaved(recipeId, true);
         }
         await plan.set(prevPlan);
+        await shareHistory.replace(prevShare);
         throw err;
       }
     },

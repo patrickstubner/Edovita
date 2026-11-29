@@ -4,12 +4,13 @@ import {
   type MealPlan,
   type Profile,
   type Settings,
+  type ShareHistoryStore,
   type ShoppingItem,
   type WeightEntry,
 } from '../domain/index.ts';
 
 export const DEFAULT_DB_NAME = 'edovita';
-export const CURRENT_DB_VERSION = 5;
+export const CURRENT_DB_VERSION = 6;
 
 export interface StoredSettingsRow {
   key: 'current';
@@ -24,6 +25,12 @@ export interface StoredPlanRow {
 export interface StoredProfileRow {
   key: 'current';
   value: Profile;
+}
+
+/** Single device-only document for share history (E15c). Not a health record. */
+export interface StoredShareHistoryRow {
+  key: 'current';
+  value: ShareHistoryStore;
 }
 
 export interface StoredRatingRow {
@@ -64,6 +71,12 @@ export const EDOVITA_SCHEMA_V5: Readonly<Record<string, string>> = {
   ...EDOVITA_SCHEMA_V3,
   profile: 'key',
   weightLog: 'date',
+};
+
+/** Schema v6 (E15c): device-only share history. Not included in plan transfer or backup export. */
+export const EDOVITA_SCHEMA_V6: Readonly<Record<string, string>> = {
+  ...EDOVITA_SCHEMA_V5,
+  shareHistory: 'key',
 };
 
 export const EDOVITA_MIGRATIONS: readonly SchemaMigration[] = [
@@ -139,6 +152,14 @@ export const EDOVITA_MIGRATIONS: readonly SchemaMigration[] = [
       await tx.table('weightLog').count();
     },
   },
+  {
+    version: 6,
+    stores: { ...EDOVITA_SCHEMA_V6 },
+    upgrade: async (tx) => {
+      // Share history starts empty. Profile, weight log, and every older table stay as they are.
+      await tx.table('shareHistory').count();
+    },
+  },
 ];
 
 export function applyMigrations(
@@ -161,6 +182,7 @@ export class EdovitaDb extends Dexie {
   plan!: EntityTable<StoredPlanRow, 'key'>;
   profile!: EntityTable<StoredProfileRow, 'key'>;
   weightLog!: EntityTable<WeightEntry, 'date'>;
+  shareHistory!: EntityTable<StoredShareHistoryRow, 'key'>;
 
   constructor(
     name: string = DEFAULT_DB_NAME,

@@ -3,6 +3,9 @@ import type {
   Profile,
   RecipeId,
   Settings,
+  ShareHistoryStore,
+  ShareRecordInput,
+  ShareRecordResult,
   ShoppingItem,
   WeightEntry,
 } from '../domain/index.ts';
@@ -79,6 +82,20 @@ export interface PlanRepository {
   clear(): Promise<void>;
 }
 
+/**
+ * Device-only share history (E15c). Not part of plan transfer or full backup export.
+ * `rxRecord` is for the receive UI to call on confirm.
+ */
+export interface ShareHistoryRepository {
+  /** Sanitized store. Tampered or unreadable data becomes an empty store. */
+  get(): Promise<ShareHistoryStore>;
+  /** Persists `recordShare`. Does not mutate `info`. */
+  recordShare(info: ShareRecordInput): Promise<ShareRecordResult>;
+  /** Replace-by-sid receive log. Does not mutate the stored input row in place. */
+  rxRecord(sid: string, rev: number): Promise<ShareHistoryStore>;
+  clear(): Promise<void>;
+}
+
 export interface StorageSnapshotPatch {
   readonly settings?: Settings;
   readonly profile?: Profile | null;
@@ -96,6 +113,7 @@ export interface StorageBundle {
   readonly shopping: ShoppingRepository;
   readonly ratings: RatingsRepository;
   readonly plan: PlanRepository;
+  readonly shareHistory: ShareHistoryRepository;
   /** Ersetzt importierte Bereiche atomar in einer Transaktion (G2 / F1b). */
   applyImport?: (patch: StorageSnapshotPatch, now?: Date) => Promise<void>;
   /** Clears all persisted tables atomically in a single transaction (L2 / G2). */

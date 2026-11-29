@@ -22,6 +22,7 @@ import {
   DexieProfileRepository,
 } from './dexieHealthRepositories.ts';
 import { toGenericStorageError } from './errors.ts';
+import { DexieShareHistoryRepository } from './shareHistoryRepository.ts';
 import type {
   PlanRepository,
   RatingsRepository,
@@ -284,6 +285,7 @@ export function createDexieStorage(
     shopping: new DexieShoppingRepository(db),
     ratings: new DexieRatingsRepository(db),
     plan: new DexiePlanRepository(db, knownRecipeIds),
+    shareHistory: new DexieShareHistoryRepository(db),
     applyImport: async (
       patch: StorageSnapshotPatch,
       now?: Date,
@@ -383,6 +385,7 @@ export function createDexieStorage(
             db.ratings,
             db.saved,
             db.plan,
+            db.shareHistory,
           ],
           async () => {
             await db.settings.clear();
@@ -392,6 +395,7 @@ export function createDexieStorage(
             await db.ratings.clear();
             await db.saved.clear();
             await db.plan.clear();
+            await db.shareHistory.clear();
           },
         );
       } catch (err) {

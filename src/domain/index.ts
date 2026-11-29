@@ -247,6 +247,27 @@ export {
   type ShareCapOverrides,
 } from './parseShareImport.ts';
 export { mergeRecipeIntoShoppingList } from './shopping.ts';
+export {
+  SHARE_HISTORY_MAX_ENTRIES,
+  SHARE_HISTORY_MAX_LABELS,
+  SHARE_HISTORY_MAX_RX,
+  emptyShareHistory,
+  entryStatus,
+  findShareEntry,
+  newShareSid,
+  recordShare,
+  rxKnown,
+  rxRecord,
+  sanitizeStore,
+  shareHistoryFor,
+  type ShareEntryStatus,
+  type ShareHistoryEntry,
+  type ShareHistoryStore,
+  type ShareRandomFill,
+  type ShareReceiveEntry,
+  type ShareRecordInput,
+  type ShareRecordResult,
+} from './shareHistory.ts';
 
 export {
   aggregateSharedMealQuantities,
