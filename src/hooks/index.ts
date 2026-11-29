@@ -20,6 +20,8 @@ export {
 } from './useSecondLang.ts';
 export { useServings, type UseServingsResult } from './useServings.ts';
 export { useSettings } from './useSettings.ts';
+export { useShareHistory } from './useShareHistory.ts';
+export { useMealShare } from './useMealShare.ts';
 export {
   useShareList,
   type ShareOutcome,

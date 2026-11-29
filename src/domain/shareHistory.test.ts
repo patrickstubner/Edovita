@@ -259,7 +259,7 @@ describe('share history', () => {
       ],
     };
     const sanitized = sanitizeStore(evil);
-    expect(sanitizeStore({ from: "Person's" }).from).toBe('Person s');
+    expect(sanitizeStore({ from: "Person's" }).from).toBe("Person's");
     expect(sanitized.from).toBe('script');
     expect(sanitized.labels).toEqual(['x', 'ok']);
     expect(sanitized.hist).toHaveLength(0);
@@ -412,5 +412,31 @@ describe('share history', () => {
     ).toBe('changed');
     expect(shareHistoryFor(emptyShareHistory(), 'nope', 'oats')).toEqual([]);
     expect(findShareEntry(emptyShareHistory(), 'recipe', 'oats', '   ')).toBeNull();
+  });
+
+  it('keeps an apostrophe and diacritics and still strips markup and bidi', () => {
+    const saved = recordShare(emptyShareHistory(), {
+      kind: 'recipe',
+      tk: 'oats',
+      label: "O'Brien",
+      from: 'naïve',
+      h: 'ab',
+      now: 10,
+    });
+    expect(saved.entry?.label).toBe("O'Brien");
+    expect(saved.entry?.from).toBe('naïve');
+    expect(sanitizeStore(saved.store).from).toBe('naïve');
+
+    const stripped = recordShare(emptyShareHistory(), {
+      kind: 'recipe',
+      tk: 'oats',
+      label: '<img src=x>',
+      from: 'a\u202Eb\u200Bc',
+      h: 'ab',
+      now: 11,
+    });
+    expect(stripped.entry?.label).toBe('img src=x');
+    expect(stripped.entry?.from).toBe('a b c');
+    expect(JSON.stringify(stripped).includes('<img')).toBe(false);
   });
 });

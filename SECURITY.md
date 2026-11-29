@@ -23,7 +23,7 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ## Security review E17e (plan adaptation, issue #81)
 
-Reviewed against base `main` `dffd8712d328a6588aa4b7600212bb59ae79b3ba`. No new dependencies, no network calls, no CSP change, no change to share/QR/plan-transfer shape. Portion writes go through the existing plan repository and, when a shopping list already exists, `refreshPlanQuantities`.
+Reviewed against base `main` `9193e7088d5d03399d202bd25b9fb05377616085`. No new dependencies, no network calls, no CSP change. Portion writes stay on the existing plan repository. Portion writes go through the existing plan repository and, when a shopping list already exists, `refreshPlanQuantities`.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
@@ -33,6 +33,18 @@ Reviewed against base `main` `dffd8712d328a6588aa4b7600212bb59ae79b3ba`. No new 
 | 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. `actionlint 1.7.12`: 0 findings. | no finding | None. |
 | 5 | Error messages | A failed confirm leaves the dialog up and uses the existing generic storage error. The suggestion does not log kcal, names, or recipe payloads. | no finding | None. |
 | 6 | Attack surface | No new endpoint, redirect, or cache rule. Service worker rules are unchanged. `pnpm run security:check` passed for `dist/` and `dist-pages/`. Playwright J15: 0 CSP violations. `gitleaks 8.30.1` (`dir` and `git`): 0 leaks. | no finding | None. |
+## Security review E15d and E15f (sender share UI and display-name apostrophes)
+
+Reviewed against base `main` `8a43dd285f900e475e6a0d24addfcea6d249015a`. No new dependencies. No signing and no trust badge (issue #68 is not implemented). Prototype `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Share `from` and the local recipient label go through `cleanShareName`. Parse accepts a name only when that cleaner would keep it unchanged. Apostrophe U+0027 and diacritics such as naïve stay. `< > & "`, ASCII controls, C1 controls (U+0080–U+009F), Arabic letter mark (U+061C), line and paragraph separators (U+2028, U+2029), bidi controls, and zero-width characters are stripped, and parse rejects any name that still contains them (I5). Exact `from` values `__proto__`, `constructor`, and `prototype` are dropped by `cleanShareName` and rejected by `parseShareImport` (I4). The recipient label is not placed in the link. Every `from` value is rendered as a React text node. The QR matrix is a path string from `buildQrMatrix` (no SVG markup, no `innerHTML`, no `DOMParser`). Shopping-list QR names still use `UNSAFE_QR_NAME_RE`, which rejects the apostrophe. A regression test locks that E5 behaviour. | no finding | Keep the unverified-name hint on the compose sheet and on the result sheet. |
+| 2 | Secrets and personal data | No keys, tokens, or health fields in the link or the system-share text. Test labels are placeholders (`Kitchen`) plus the issue fixtures `O'Brien` and `naïve`. History stays in IndexedDB and is still omitted from export, plan transfer, shopping share, and `localStorage`. | no finding | None. |
+| 3 | Access control | Device-only. A link cannot be revoked over the network; the result sheet says so. No account and no server. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. No new CDN or workflow permissions. | no finding | None. |
+| 5 | Error messages | Encode and storage failures use fixed copy (`sh.err.encode`) and generic G1 storage codes. They do not echo the payload, the name, or a stack. | no finding | None. |
+| 6 | Attack surface | New UI is a local dialog. The share URL is `origin + path + #/geteilt#import=`. The QR tries error correction M, then L, on that full URL, then keeps copy and system share with no QR. System-share text lists resolved meal titles, an optional "From …" line, and the URL. CSP is unchanged. `security:check` passed for `dist/` and `dist-pages/`. | low (known) | A display name is not authenticity. The unverified hint stays mandatory. A very large week can exceed QR capacity; copy and system share remain. |
 
 ---
 

@@ -535,6 +535,33 @@ function runRepositoryContractSuite(
         rx: [],
       });
     });
+
+    it('keeps an apostrophe in a recipient label and diacritics in the sender name', async () => {
+      const { shareHistory } = setup();
+      const saved = await shareHistory.recordShare({
+        kind: 'recipe',
+        tk: 'oats',
+        label: "O'Brien",
+        from: 'naïve',
+        h: 'ab',
+        now: 40,
+      });
+      expect(saved.entry?.label).toBe("O'Brien");
+      expect(saved.entry?.from).toBe('naïve');
+      expect((await shareHistory.get()).from).toBe('naïve');
+      await shareHistory.replace({
+        from: "O'Brien",
+        labels: ['Kitchen'],
+        hist: [],
+        rx: [],
+      });
+      expect(await shareHistory.get()).toEqual({
+        from: "O'Brien",
+        labels: ['Kitchen'],
+        hist: [],
+        rx: [],
+      });
+    });
   });
 }
 

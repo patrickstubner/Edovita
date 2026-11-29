@@ -741,7 +741,7 @@ html[data-eff='dark'] .edo-rimg-has-photo img {
   border-radius: 16px;
   font-weight: 600;
   font-size: 15px;
-  z-index: 20;
+  z-index: 70;
   max-inline-size: min(92vw, 440px);
   display: flex;
   align-items: center;
@@ -1721,6 +1721,7 @@ html[data-eff='dark'] .edo-plan-empty {
   background: var(--edo-primary);
 }
 
+
 /* E17d: Today dashboard (calorie ring, protein bar, today's plan slots) */
 .edo-sr-only {
   position: absolute;
@@ -2008,6 +2009,180 @@ html[data-eff='dark'] .edo-plan-empty {
 }
 
 
+.edo-share-iconbtn {
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--edo-primary-dark);
+  background: var(--edo-primary-soft);
+}
 
+.edo-share-iconbtn:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
+}
 
+.edo-share-textbtn {
+  align-self: flex-start;
+  min-block-size: 44px;
+  padding-block: 8px;
+  padding-inline: 14px;
+  border: 1.5px solid var(--edo-border-strong);
+  border-radius: 22px;
+  color: var(--edo-primary-dark);
+  background: var(--edo-surface);
+  font-weight: 700;
+}
 
+.edo-share-textbtn:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
+}
+
+.edo-share-cap {
+  margin: 0;
+  color: var(--edo-primary-dark);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.edo-share-cap-changed {
+  color: var(--edo-warn-text);
+  background: var(--edo-warn);
+  border-radius: 10px;
+  padding-block: 4px;
+  padding-inline: 8px;
+}
+
+.edo-share-field,
+.edo-share-step {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.edo-share-label {
+  font-weight: 700;
+}
+
+.edo-share-hint {
+  margin: 0;
+  color: var(--edo-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.edo-share-err {
+  margin: 0;
+  color: var(--edo-bad-text);
+  font-weight: 700;
+}
+
+.edo-share-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.edo-share-chip {
+  min-block-size: 44px;
+  padding-block: 8px;
+  padding-inline: 14px;
+  border-radius: 22px;
+  border: 1.5px solid var(--edo-border-strong);
+  background: var(--edo-surface);
+  color: var(--edo-text);
+  font-weight: 700;
+}
+
+.edo-share-chip:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
+}
+
+.edo-share-hist {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--edo-primary-soft);
+  border-radius: 16px;
+  padding-block: 8px;
+  padding-inline: 14px;
+}
+
+.edo-share-hist b {
+  color: var(--edo-text-muted);
+  font-size: 14px;
+}
+
+.edo-share-hist button {
+  min-block-size: 44px;
+  inline-size: 100%;
+  text-align: start;
+  padding-block: 8px;
+  color: var(--edo-primary-dark);
+  font-weight: 600;
+  background: transparent;
+}
+
+.edo-share-hist button + button {
+  border-block-start: 1px solid var(--edo-border);
+}
+
+.edo-share-hist button:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
+}
+
+.edo-share-hist button.edo-share-hist-changed {
+  color: var(--edo-warn-text);
+}
+
+.edo-share-qr {
+  display: grid;
+  place-items: center;
+}
+
+.edo-share-qr .edo-qr-svg {
+  inline-size: min(100%, 280px);
+  block-size: auto;
+  background: #fff;
+  border-radius: 12px;
+}
+
+.edo-share-status {
+  min-block-size: 22px;
+  margin: 0;
+  font-weight: 600;
+  color: var(--edo-primary-dark);
+}
+
+.edo-share-row {
+  display: flex;
+  gap: 10px;
+}
+
+.edo-share-row .edo-btn {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  font-size: 16px;
+}
+
+.edo-share-link {
+  inline-size: 100%;
+  min-block-size: 84px;
+  border: 1.5px solid var(--edo-border-strong);
+  border-radius: 14px;
+  padding-block: 10px;
+  padding-inline: 12px;
+  font: inherit;
+  font-size: 13px;
+  background: var(--edo-surface);
+  color: var(--edo-text);
+  overflow-wrap: anywhere;
+  resize: none;
+}

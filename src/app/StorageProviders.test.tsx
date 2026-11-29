@@ -311,6 +311,7 @@ describe('Separate storage providers with repository injection (ADR-001 Rule 6, 
           entry: null,
         }),
         rxRecord: async () => ({ from: '', labels: [], hist: [], rx: [] }),
+        replace: async () => {},
         clear: async () => {},
       },
     };

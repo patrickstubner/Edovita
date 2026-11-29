@@ -5,6 +5,7 @@ import {
   Icon,
   RecipeCard,
   Screen,
+  ShareSheet,
   Toast,
   type RecipePaletteTone,
 } from '../components/index.ts';
@@ -16,6 +17,7 @@ import {
 } from '../domain/index.ts';
 import {
   useI18n,
+  useMealShare,
   usePlanShopping,
   useProfile,
   useRatings,
@@ -82,6 +84,7 @@ export function RecipesPage() {
   const { budgetFitIds } = useTodayEnergy();
   const { setRating, toggleSaved } = useRatings();
   const { addRecipeToList, undoPlanAndShopping } = usePlanShopping();
+  const share = useMealShare();
 
   const [meal, setMeal] = useState<Meal | 'all'>('all');
   const [fast, setFast] = useState<boolean>(false);
@@ -356,6 +359,7 @@ export function RecipesPage() {
               const proteinVal = Math.round(
                 recipe.nutritionPerServing.values.protein,
               );
+              const shareCaption = share.recipeCaption(recipe.id);
 
               return (
                 <RecipeCard
@@ -397,6 +401,10 @@ export function RecipesPage() {
                   onAddToList={
                     index === 0 ? handleTopCardAddToList : undefined
                   }
+                  shareLabel={t('sh.recipe.share.aria', { name: title })}
+                  shareCaption={shareCaption?.text}
+                  shareCaptionChanged={shareCaption?.changed}
+                  onShare={share.openRecipe}
                 />
               );
             })
@@ -427,6 +435,7 @@ export function RecipesPage() {
         undoLabel={toast?.canUndo ? t('detail.undo') : undefined}
         onUndo={toast?.canUndo ? handleUndo : undefined}
       />
+      {share.sheet ? <ShareSheet {...share.sheet} /> : null}
     </Screen>
   );
 }

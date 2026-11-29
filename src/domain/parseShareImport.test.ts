@@ -94,7 +94,8 @@ describe('cleanShareName', () => {
     expect(cleanShareName(null)).toBe('');
     expect(cleanShareName(5)).toBe('5');
     expect(cleanShareName('  <b>Name</b>\u202E  \n x ')).toBe('b Name /b x');
-    expect(cleanShareName("a'b")).toBe('a b');
+    expect(cleanShareName("O'Brien")).toBe("O'Brien");
+    expect(cleanShareName('naïve')).toBe('naïve');
     expect(cleanShareName('x'.repeat(100))).toHaveLength(SHARE_MAX_NAME_LENGTH);
     expect(cleanShareName('hello world', 5)).toBe('hello');
     expect(cleanShareName('x'.repeat(100), 100)).toHaveLength(SHARE_MAX_NAME_LENGTH);
@@ -378,7 +379,6 @@ describe('encodeShareImport and parseShareImport', () => {
       '<img src=x onerror=1>',
       'a&b',
       'a"b',
-      "a'b",
       'a\nb',
       'a\u202Eb',
       'a\u200Bb',
@@ -398,7 +398,60 @@ describe('encodeShareImport and parseShareImport', () => {
     }
     expect(parseShareImport(fragmentOf(recipe({ from: 'naïve 🌱' }))).ok).toBe(true);
     expect(parseShareImport(fragmentOf(recipe({ from: 'x'.repeat(40) }))).ok).toBe(true);
-    expect(parseShareImport(fragmentOf(recipe({ from: 'a  b' }))).ok).toBe(true);
+    expect(parseShareImport(fragmentOf(recipe({ from: 'a  b' }))).ok).toBe(false);
+  });
+
+  it('keeps apostrophes and diacritics and agrees with cleanShareName', () => {
+    const kept = ["O'Brien", 'naïve', 'Kitchen'];
+    for (const name of kept) {
+      expect(cleanShareName(name)).toBe(name);
+      const encoded = encodeShareImport(recipe({ from: name }));
+      expect(encoded.ok).toBe(true);
+      if (!encoded.ok) {
+        continue;
+      }
+      const parsed = parseShareImport(encoded.value.fragment);
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok && parsed.value.kind === 'recipe') {
+        expect(parsed.value.from).toBe(name);
+      }
+      expect(JSON.stringify(encoded).includes('label')).toBe(false);
+    }
+    const changed = [
+      'a  b',
+      '<img src=x onerror=1>',
+      'a"b',
+      'a\u202Eb',
+      'a\u200Bb',
+      'a\uFEFFb',
+      'a\u2060b',
+      'a\u061Cb',
+      'a\u0085b',
+      'a\u2028b',
+      'a\u2029b',
+    ];
+    for (const name of changed) {
+      expect(cleanShareName(name)).not.toBe(name);
+      const parsed = parseShareImport(fragmentOf(recipe({ from: name })));
+      expect(parsed.ok).toBe(false);
+      expect(JSON.stringify(parsed).includes('<img')).toBe(false);
+    }
+    const shop = encodeShopImport([{ id: 'oats', name: "O'Brien", st: 'open' }]);
+    expect(parseShopImport(shop).ok).toBe(false);
+  });
+
+  it('rejects reserved display names as from and drops them in cleanShareName', () => {
+    for (const name of ['__proto__', 'constructor', 'prototype']) {
+      expect(cleanShareName(name)).toBe('');
+      expect(parseShareImport(fragmentOf(recipe({ from: name }))).ok).toBe(false);
+      const encoded = encodeShareImport(recipe({ from: name }));
+      expect(encoded.ok).toBe(false);
+      if (!encoded.ok) {
+        expect(encoded.error).toBe('name');
+      }
+    }
+    expect(cleanShareName('constructorX')).toBe('constructorX');
+    expect(parseShareImport(fragmentOf(recipe({ from: 'constructorX' }))).ok).toBe(true);
   });
 
   it('enforces day and week constraints', () => {

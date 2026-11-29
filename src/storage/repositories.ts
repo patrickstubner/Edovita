@@ -93,6 +93,11 @@ export interface ShareHistoryRepository {
   recordShare(info: ShareRecordInput): Promise<ShareRecordResult>;
   /** Replace-by-sid receive log. Does not mutate the stored input row in place. */
   rxRecord(sid: string, rev: number): Promise<ShareHistoryStore>;
+  /**
+   * Writes a sanitized store. Used after a successful encode so a failed
+   * encode is not recorded. Does not echo the payload on failure.
+   */
+  replace(raw: unknown): Promise<void>;
   clear(): Promise<void>;
 }
 
