@@ -21,6 +21,7 @@ import {
   DexieJournalRepository,
   DexieProfileRepository,
 } from './dexieHealthRepositories.ts';
+import { toGenericStorageError } from './errors.ts';
 import type {
   PlanRepository,
   RatingsRepository,
@@ -369,6 +370,33 @@ export function createDexieStorage(
           }
         },
       );
+    },
+    wipeAll: async (): Promise<void> => {
+      try {
+        await db.transaction(
+          'rw',
+          [
+            db.settings,
+            db.profile,
+            db.weightLog,
+            db.shopping,
+            db.ratings,
+            db.saved,
+            db.plan,
+          ],
+          async () => {
+            await db.settings.clear();
+            await db.profile.clear();
+            await db.weightLog.clear();
+            await db.shopping.clear();
+            await db.ratings.clear();
+            await db.saved.clear();
+            await db.plan.clear();
+          },
+        );
+      } catch (err) {
+        throw toGenericStorageError(err, 'write');
+      }
     },
     close: () => db.close(),
   };

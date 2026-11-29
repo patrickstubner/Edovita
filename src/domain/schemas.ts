@@ -396,7 +396,10 @@ export function createProfileSchema(now?: Date) {
         .optional(),
       customKcalConfirmedAt: z
         .string()
-        .refine(isValidIsoTimestamp, 'Invalid confirmation timestamp.')
+        .refine(
+          (value) => isValidIsoTimestamp(value, now),
+          'Invalid or future confirmation timestamp.',
+        )
         .optional(),
       customKcalConfirmedAtKcal: z
         .number()
@@ -462,25 +465,26 @@ export function createProfileSchema(now?: Date) {
         }
       }
 
-      if (
-        data.customKcalConfirmedAt !== undefined &&
-        data.customKcal === undefined
-      ) {
+      const hasConfirmedAt = data.customKcalConfirmedAt !== undefined;
+      const hasConfirmedKcal = data.customKcalConfirmedAtKcal !== undefined;
+      if (hasConfirmedAt !== hasConfirmedKcal) {
         ctx.addIssue({
           code: 'custom',
-          path: ['customKcalConfirmedAt'],
-          message: 'Confirmation timestamp requires customKcal.',
+          path: [
+            hasConfirmedAt
+              ? 'customKcalConfirmedAtKcal'
+              : 'customKcalConfirmedAt',
+          ],
+          message:
+            'Custom calorie confirmation requires both timestamp and confirmed kcal.',
         });
       }
 
-      if (
-        data.customKcalConfirmedAtKcal !== undefined &&
-        data.customKcalConfirmedAt === undefined
-      ) {
+      if ((hasConfirmedAt || hasConfirmedKcal) && data.customKcal === undefined) {
         ctx.addIssue({
           code: 'custom',
-          path: ['customKcalConfirmedAtKcal'],
-          message: 'Confirmed kcal requires customKcalConfirmedAt.',
+          path: ['customKcalConfirmedAt'],
+          message: 'Confirmation requires customKcal.',
         });
       }
 

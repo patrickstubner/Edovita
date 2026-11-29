@@ -50,6 +50,9 @@ export const PROTEIN_STEP_G = 10;
 export const WEIGHT_LOG_MAX_ENTRIES = 730;
 export const WEIGHT_LOG_MIN_YEAR = 1900;
 
+/** Allowed clock skew when validating medical-supervision confirmation timestamps (5 minutes; I1). */
+export const CONFIRMATION_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
 export const DEFAULT_PROFILE_ID = 'primary';
 
 /** Empty/incomplete profile returned when no local profile has been saved yet. */
@@ -305,8 +308,14 @@ export function checkBirthDate(
   };
 }
 
-/** Validates a strict ISO-8601 timestamp (used for `customKcalConfirmedAt`). */
-export function isValidIsoTimestamp(raw: unknown): raw is string {
+/**
+ * Validates a strict ISO-8601 timestamp (used for `customKcalConfirmedAt`) and rejects
+ * future timestamps beyond `CONFIRMATION_CLOCK_SKEW_MS` (5 minutes; I1).
+ */
+export function isValidIsoTimestamp(
+  raw: unknown,
+  now: Date = new Date(),
+): raw is string {
   if (typeof raw !== 'string' || raw.length > 40) {
     return false;
   }
@@ -325,7 +334,11 @@ export function isValidIsoTimestamp(raw: unknown): raw is string {
   ) {
     return false;
   }
-  return Number.isFinite(Date.parse(raw));
+  const parsedMs = Date.parse(raw);
+  return (
+    Number.isFinite(parsedMs) &&
+    parsedMs <= now.getTime() + CONFIRMATION_CLOCK_SKEW_MS
+  );
 }
 
 /**

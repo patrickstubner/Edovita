@@ -98,5 +98,7 @@ export interface StorageBundle {
   readonly plan: PlanRepository;
   /** Ersetzt importierte Bereiche atomar in einer Transaktion (G2 / F1b). */
   applyImport?: (patch: StorageSnapshotPatch, now?: Date) => Promise<void>;
+  /** Clears all persisted tables atomically in a single transaction (L2 / G2). */
+  wipeAll?: () => Promise<void>;
   close?: () => void;
 }

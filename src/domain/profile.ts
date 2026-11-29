@@ -178,15 +178,22 @@ export function coerceProfile(
   const customKcal = coerceKcalInBounds(ownField(raw, 'customKcal'));
 
   const rawConfirmedAt = ownField(raw, 'customKcalConfirmedAt');
-  const customKcalConfirmedAt =
-    customKcal !== undefined && isValidIsoTimestamp(rawConfirmedAt)
+  const validConfirmedAt =
+    customKcal !== undefined && isValidIsoTimestamp(rawConfirmedAt, now)
       ? rawConfirmedAt
       : undefined;
-
-  const customKcalConfirmedAtKcal =
-    customKcalConfirmedAt !== undefined
-      ? coerceKcalInBounds(ownField(raw, 'customKcalConfirmedAtKcal'))
-      : undefined;
+  const validConfirmedAtKcal = coerceKcalInBounds(
+    ownField(raw, 'customKcalConfirmedAtKcal'),
+  );
+  // L1: confirmation requires BOTH a valid non-future timestamp AND a valid confirmed kcal value.
+  const hasFullConfirmation =
+    validConfirmedAt !== undefined && validConfirmedAtKcal !== undefined;
+  const customKcalConfirmedAt = hasFullConfirmation
+    ? validConfirmedAt
+    : undefined;
+  const customKcalConfirmedAtKcal = hasFullConfirmation
+    ? validConfirmedAtKcal
+    : undefined;
 
   const rawProtein = ownField(raw, 'proteinTargetG');
   const proteinTargetG = normalizeProteinTarget(
@@ -231,10 +238,8 @@ export function coerceProfile(
   if (customKcal !== undefined) {
     profile.customKcal = customKcal;
   }
-  if (customKcalConfirmedAt !== undefined) {
+  if (customKcalConfirmedAt !== undefined && customKcalConfirmedAtKcal !== undefined) {
     profile.customKcalConfirmedAt = customKcalConfirmedAt;
-  }
-  if (customKcalConfirmedAtKcal !== undefined) {
     profile.customKcalConfirmedAtKcal = customKcalConfirmedAtKcal;
   }
   if (pregnancySelfReport !== undefined) {
@@ -249,6 +254,29 @@ export function coerceProfile(
     isProfileComplete(profile, now);
 
   return profile;
+}
+
+/**
+ * Clears a carried-over medical-supervision confirmation stamp whenever `customKcal` changes (L1).
+ * A freshly supplied confirmation pair on the new `customKcal` is preserved.
+ */
+export function clearStaleKcalConfirmation(
+  previous: Profile | null,
+  next: Profile,
+): Profile {
+  if (
+    previous !== null &&
+    previous.customKcal !== next.customKcal &&
+    next.customKcalConfirmedAt !== undefined &&
+    next.customKcalConfirmedAt === previous.customKcalConfirmedAt &&
+    next.customKcalConfirmedAtKcal === previous.customKcalConfirmedAtKcal
+  ) {
+    const cleaned: Profile = { ...next };
+    delete cleaned.customKcalConfirmedAt;
+    delete cleaned.customKcalConfirmedAtKcal;
+    return cleaned;
+  }
+  return next;
 }
 
 /**

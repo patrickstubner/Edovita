@@ -24,6 +24,7 @@ import {
   type Result,
 } from '../domain/index.ts';
 import type { EdovitaDb } from './db.ts';
+import { StorageOperationError, toGenericStorageError } from './errors.ts';
 import type { StorageBundle } from './repositories.ts';
 
 const KNOWN_RECIPE_IDS: ReadonlySet<string> = new Set(RECIPES.map((r) => r.id));
@@ -51,6 +52,7 @@ const LOCAL_STORAGE_PREFIX = 'edovita.';
 /**
  * Exports all local user data (including device-only profile and weight log) as a
  * versioned JSON bundle (`format: 1`, ADR-002, ADR-004, E17b). Stays on device.
+ * Uses `safeParse` and throws only a generic G1 `StorageOperationError` (never raw `ZodError`; L3).
  */
 export async function exportAll(
   storage: StorageBundle,
@@ -89,7 +91,11 @@ export async function exportAll(
     },
   };
 
-  return createExportBundleV1Schema(registry, nowDate).parse(bundle);
+  const parsed = createExportBundleV1Schema(registry, nowDate).safeParse(bundle);
+  if (!parsed.success) {
+    throw new StorageOperationError('storage.error.invalid');
+  }
+  return parsed.data;
 }
 
 /**
@@ -365,8 +371,9 @@ export function clearEdovitaLocalStorage(): void {
 }
 
 /**
- * "Delete all" per ADR-004: clears all repositories (IndexedDB/Memory, including device-only
- * health profile and weight log) as well as all `edovita.*` keys in `localStorage`.
+ * "Delete all" per ADR-004: clears all repositories atomically in a single transaction
+ * across all 7 tables (L2 / G2, including device-only health profile and weight log),
+ * then removes all `edovita.*` keys in `localStorage`.
  */
 export async function wipeAll(
   storage: StorageBundle,
@@ -375,40 +382,47 @@ export async function wipeAll(
     db?: EdovitaDb;
   },
 ): Promise<void> {
-  await Promise.all([
-    storage.settings.clear(),
-    storage.profile.clear(),
-    storage.journal.clear(),
-    storage.shopping.clear(),
-    storage.ratings.clear(),
-    storage.plan.clear(),
-  ]);
+  try {
+    if (options?.db) {
+      const db = options.db;
+      await db.transaction(
+        'rw',
+        [
+          db.settings,
+          db.profile,
+          db.weightLog,
+          db.shopping,
+          db.ratings,
+          db.saved,
+          db.plan,
+        ],
+        async () => {
+          await db.settings.clear();
+          await db.profile.clear();
+          await db.weightLog.clear();
+          await db.shopping.clear();
+          await db.ratings.clear();
+          await db.saved.clear();
+          await db.plan.clear();
+        },
+      );
+    } else if (storage.wipeAll) {
+      await storage.wipeAll();
+    } else {
+      await Promise.all([
+        storage.settings.clear(),
+        storage.profile.clear(),
+        storage.journal.clear(),
+        storage.shopping.clear(),
+        storage.ratings.clear(),
+        storage.plan.clear(),
+      ]);
+    }
+  } catch (err) {
+    throw toGenericStorageError(err, 'write');
+  }
 
   if (options?.clearLocalStorage !== false) {
     clearEdovitaLocalStorage();
-  }
-
-  if (options?.db) {
-    await options.db.transaction(
-      'rw',
-      [
-        options.db.settings,
-        options.db.profile,
-        options.db.weightLog,
-        options.db.shopping,
-        options.db.ratings,
-        options.db.saved,
-        options.db.plan,
-      ],
-      async () => {
-        await options.db!.settings.clear();
-        await options.db!.profile.clear();
-        await options.db!.weightLog.clear();
-        await options.db!.shopping.clear();
-        await options.db!.ratings.clear();
-        await options.db!.saved.clear();
-        await options.db!.plan.clear();
-      },
-    );
   }
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import {
+  CONFIRMATION_CLOCK_SKEW_MS,
   DEFAULT_PROFILE,
   WEIGHT_LOG_MAX_ENTRIES,
+  clearStaleKcalConfirmation,
   coerceProfile,
   coerceWeightEntry,
   coerceWeightLog,
@@ -35,19 +37,40 @@ function makeValidProfile(overrides: Partial<Profile> = {}): Profile {
 }
 
 describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coercers', () => {
-  it('validates ISO timestamps and local weight-log dates strictly', () => {
+  it('validates ISO timestamps (with 5-min future clock skew) and local weight-log dates strictly', () => {
     expect(todayLocalIso(FIXED_NOW)).toBe('2026-11-29');
     expect(todayLocalIso()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-    // isValidIsoTimestamp
-    expect(isValidIsoTimestamp('2026-11-29T10:00:00Z')).toBe(true);
-    expect(isValidIsoTimestamp('2026-11-29T10:00:00.123Z')).toBe(true);
-    expect(isValidIsoTimestamp('2026-11-29T10:00:00+01:00')).toBe(true);
-    expect(isValidIsoTimestamp(12345)).toBe(false);
-    expect(isValidIsoTimestamp('2026-11-29T10:00:00.0000000000000000000000000Z')).toBe(false);
-    expect(isValidIsoTimestamp('not-a-timestamp')).toBe(false);
-    expect(isValidIsoTimestamp('2026-02-30T10:00:00Z')).toBe(false);
-    expect(isValidIsoTimestamp('2026-11-29T99:99:99Z')).toBe(false);
+    // isValidIsoTimestamp (I1: allows <= 5 min clock skew, rejects further future)
+    expect(isValidIsoTimestamp('2026-11-29T10:00:00Z', FIXED_NOW)).toBe(true);
+    expect(isValidIsoTimestamp('2026-11-29T10:00:00.123Z', FIXED_NOW)).toBe(true);
+    expect(isValidIsoTimestamp('2026-11-29T10:00:00+01:00', FIXED_NOW)).toBe(true);
+    expect(isValidIsoTimestamp('2020-01-01T00:00:00Z')).toBe(true); // default now branch
+    expect(
+      isValidIsoTimestamp(
+        new Date(FIXED_NOW.getTime() + CONFIRMATION_CLOCK_SKEW_MS).toISOString(),
+        FIXED_NOW,
+      ),
+    ).toBe(true);
+    expect(
+      isValidIsoTimestamp(
+        new Date(
+          FIXED_NOW.getTime() + CONFIRMATION_CLOCK_SKEW_MS + 1000,
+        ).toISOString(),
+        FIXED_NOW,
+      ),
+    ).toBe(false);
+    expect(isValidIsoTimestamp('2099-01-01T00:00:00Z', FIXED_NOW)).toBe(false);
+    expect(isValidIsoTimestamp(12345, FIXED_NOW)).toBe(false);
+    expect(
+      isValidIsoTimestamp(
+        '2026-11-29T10:00:00.0000000000000000000000000Z',
+        FIXED_NOW,
+      ),
+    ).toBe(false);
+    expect(isValidIsoTimestamp('not-a-timestamp', FIXED_NOW)).toBe(false);
+    expect(isValidIsoTimestamp('2026-02-30T10:00:00Z', FIXED_NOW)).toBe(false);
+    expect(isValidIsoTimestamp('2026-11-29T99:99:99Z', FIXED_NOW)).toBe(false);
 
     // isValidWeightLogDate
     expect(isValidWeightLogDate('2026-11-29', FIXED_NOW)).toBe(true);
@@ -291,7 +314,7 @@ describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coerc
     expect(gainClamped.customKcal).toBe(1800);
     expect(gainClamped.customKcalConfirmedAt).toBeUndefined();
 
-    // Unknown goal / unknown pace / invalid confirmedAtKcal
+    // Unknown goal / unknown pace / invalid confirmedAtKcal drops BOTH confirmation fields (L1)
     const unknownEnums = coerceProfile(
       {
         goal: 'shred',
@@ -304,8 +327,50 @@ describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coerc
     );
     expect(unknownEnums.goal).toBe('keep');
     expect(unknownEnums.pace).toBe('sustainable');
-    expect(unknownEnums.customKcalConfirmedAt).toBe('2026-11-28T09:00:00Z');
+    expect(unknownEnums.customKcalConfirmedAt).toBeUndefined();
     expect(unknownEnums.customKcalConfirmedAtKcal).toBeUndefined();
+
+    // Future confirmation timestamp (> 5 min ahead) drops BOTH confirmation fields (I1/L1)
+    const futureConfirmed = coerceProfile(
+      {
+        customKcal: 1100,
+        customKcalConfirmedAt: new Date(
+          FIXED_NOW.getTime() + CONFIRMATION_CLOCK_SKEW_MS + 60_000,
+        ).toISOString(),
+        customKcalConfirmedAtKcal: 1100,
+      },
+      { now: FIXED_NOW },
+    );
+    expect(futureConfirmed.customKcal).toBe(1100);
+    expect(futureConfirmed.customKcalConfirmedAt).toBeUndefined();
+    expect(futureConfirmed.customKcalConfirmedAtKcal).toBeUndefined();
+
+    // clearStaleKcalConfirmation clears carried-over confirmation when customKcal changes (L1)
+    const prevConfirmed = makeValidProfile({
+      pace: 'custom_kcal',
+      customKcal: 1150,
+      customKcalConfirmedAt: '2026-11-28T09:00:00Z',
+      customKcalConfirmedAtKcal: 1150,
+    });
+    expect(clearStaleKcalConfirmation(null, prevConfirmed)).toEqual(prevConfirmed);
+    expect(
+      clearStaleKcalConfirmation(prevConfirmed, { ...prevConfirmed, name: 'Next' }),
+    ).toEqual({ ...prevConfirmed, name: 'Next' });
+    const changedKcal = clearStaleKcalConfirmation(prevConfirmed, {
+      ...prevConfirmed,
+      customKcal: 1050,
+    });
+    expect(changedKcal.customKcal).toBe(1050);
+    expect(changedKcal.customKcalConfirmedAt).toBeUndefined();
+    expect(changedKcal.customKcalConfirmedAtKcal).toBeUndefined();
+    const freshConfirm = clearStaleKcalConfirmation(prevConfirmed, {
+      ...prevConfirmed,
+      customKcal: 1050,
+      customKcalConfirmedAt: '2026-11-29T10:00:00Z',
+      customKcalConfirmedAtKcal: 1050,
+    });
+    expect(freshConfirm.customKcalConfirmedAt).toBe('2026-11-29T10:00:00Z');
+    expect(freshConfirm.customKcalConfirmedAtKcal).toBe(1050);
   });
 
   it('strict profileSchema accepts valid complete/incomplete profiles and rejects every violation', () => {
@@ -396,12 +461,22 @@ describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coerc
       ).success,
     ).toBe(false);
 
-    // Rejects confirmation timestamp without customKcal, or confirmedAtKcal without confirmedAt
+    // L1 & I1: rejects unpaired confirmation fields, confirmation without customKcal, and future timestamps
     expect(
       schema.safeParse(
         makeValidProfile({
           customKcal: undefined,
           customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+          customKcalConfirmedAtKcal: 1100,
+        }),
+      ).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse(
+        makeValidProfile({
+          customKcal: 1100,
+          customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+          customKcalConfirmedAtKcal: undefined,
         }),
       ).success,
     ).toBe(false);
@@ -411,6 +486,18 @@ describe('E17b domain: healthPrimitives, Profile & WeightEntry schemas and coerc
           customKcal: 1200,
           customKcalConfirmedAt: undefined,
           customKcalConfirmedAtKcal: 1200,
+        }),
+      ).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse(
+        makeValidProfile({
+          pace: 'custom_kcal',
+          customKcal: 1100,
+          customKcalConfirmedAt: new Date(
+            FIXED_NOW.getTime() + CONFIRMATION_CLOCK_SKEW_MS + 60_000,
+          ).toISOString(),
+          customKcalConfirmedAtKcal: 1100,
         }),
       ).success,
     ).toBe(false);

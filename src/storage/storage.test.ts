@@ -1014,6 +1014,44 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
         exportedAt: fixedNow.toISOString(),
         data: { profile: sampleProfile, weightLog: [{ date: '2026-11-28', kg: 10 }] },
       }),
+      // L1: unpaired customKcalConfirmedAt without customKcalConfirmedAtKcal
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: {
+            ...sampleProfile,
+            customKcalConfirmedAt: '2026-11-28T08:30:00.000Z',
+            customKcalConfirmedAtKcal: undefined,
+          },
+        },
+      },
+      // L1: unpaired customKcalConfirmedAtKcal without customKcalConfirmedAt
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: {
+            ...sampleProfile,
+            customKcalConfirmedAt: undefined,
+            customKcalConfirmedAtKcal: 1150,
+          },
+        },
+      },
+      // I1: confirmation timestamp beyond 5-minute clock skew
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: {
+            ...sampleProfile,
+            customKcalConfirmedAt: new Date(
+              fixedNow.getTime() + 6 * 60 * 1000,
+            ).toISOString(),
+            customKcalConfirmedAtKcal: 1150,
+          },
+        },
+      },
     ];
 
     for (const payload of invalidPayloads) {
@@ -1285,27 +1323,31 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     const origProfileGet = storage.db.profile.get.bind(storage.db.profile);
     const origProfilePut = storage.db.profile.put.bind(storage.db.profile);
     const origProfileClear = storage.db.profile.clear.bind(storage.db.profile);
-    storage.db.profile.get = (() => {
-      throw leakErr;
-    }) as typeof storage.db.profile.get;
-    storage.db.profile.put = (() => {
-      throw quotaErr;
-    }) as typeof storage.db.profile.put;
-    storage.db.profile.clear = (() => {
-      throw leakErr;
-    }) as typeof storage.db.profile.clear;
 
     try {
+      storage.db.profile.get = (() => {
+        throw leakErr;
+      }) as typeof storage.db.profile.get;
       await expect(storage.profile.getStored(fixedNow)).rejects.toMatchObject({
         code: 'storage.error.read',
         message: 'storage.error.read',
       });
+      storage.db.profile.get = origProfileGet;
+
+      storage.db.profile.put = (() => {
+        throw quotaErr;
+      }) as typeof storage.db.profile.put;
       await expect(
         storage.profile.set(sampleProfile, fixedNow),
       ).rejects.toMatchObject({
         code: 'storage.error.quota',
         message: 'storage.error.quota',
       });
+      storage.db.profile.put = origProfilePut;
+
+      storage.db.profile.clear = (() => {
+        throw leakErr;
+      }) as typeof storage.db.profile.clear;
       await expect(storage.profile.clear()).rejects.toMatchObject({
         code: 'storage.error.write',
         message: 'storage.error.write',
@@ -1532,5 +1574,210 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
         expect(serializedParsed).not.toContain(token);
       }
     }
+  });
+
+  it('L2: wipeAll clears all 7 tables atomically and rolls back completely on failure without clearing localStorage', async () => {
+    const dbName = nextDbName('e17b_l2_atomic_wipe');
+    const storage = createDexieStorage(dbName);
+    createdDbs.push(storage.db);
+
+    const today = todayLocalIso(fixedNow);
+    const seedSettings: Settings = {
+      uiLang: 'de',
+      secondLang: 'ja',
+      theme: 'dark',
+      sound: false,
+      hymn: 'H5',
+    };
+    const seedItem: ShoppingItem = {
+      id: 'oats__g',
+      food: asFoodId('oats'),
+      amount: 200,
+      unit: 'g',
+      qtyPlan: 200,
+      qtyExtra: 0,
+      qtyHave: 50,
+      state: 'open',
+      fromRecipes: [asRecipeId('birchermuesli')],
+      recipesPlan: [asRecipeId('birchermuesli')],
+      recipesExtra: [],
+      addedAt: fixedNow.toISOString(),
+    };
+    const seedPlan = {
+      days: 5,
+      items: [
+        {
+          id: 'pwipe01',
+          date: today,
+          slot: 'breakfast' as const,
+          recipeId: asRecipeId('birchermuesli'),
+          portions: 2,
+        },
+      ],
+    };
+
+    await storage.settings.set(seedSettings);
+    await storage.profile.set(sampleProfile, fixedNow);
+    await storage.journal.putWeight({ date: today, kg: 71.5 }, fixedNow);
+    await storage.shopping.upsert(seedItem);
+    await storage.ratings.setRating('birchermuesli', 5);
+    await storage.ratings.setSaved('birchermuesli', true);
+    await storage.plan.set(seedPlan, fixedNow);
+    window.localStorage.setItem('edovita.lang', 'de');
+    window.localStorage.setItem('unrelated.keep', 'yes');
+
+    // 1. Force error on the final table (plan.clear) inside wipeAll(storage, { db })
+    const origPlanClear = storage.db.plan.clear.bind(storage.db.plan);
+    storage.db.plan.clear = (() => {
+      throw new Error('SECRET_WIPE_PAYLOAD_LEAK');
+    }) as typeof storage.db.plan.clear;
+
+    try {
+      await expect(wipeAll(storage, { db: storage.db })).rejects.toMatchObject({
+        code: 'storage.error.write',
+        message: 'storage.error.write',
+      });
+      // 2. Also verify storage.wipeAll() path (no options.db) rolls back atomically
+      await expect(wipeAll(storage)).rejects.toMatchObject({
+        code: 'storage.error.write',
+        message: 'storage.error.write',
+      });
+    } finally {
+      storage.db.plan.clear = origPlanClear;
+    }
+
+    // All 7 tables AND localStorage remain untouched after rollback
+    expect(await storage.settings.get()).toEqual(seedSettings);
+    expect(await storage.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await storage.journal.listWeights(fixedNow)).toEqual([
+      { date: today, kg: 71.5 },
+    ]);
+    expect(await storage.shopping.list()).toEqual([seedItem]);
+    expect(await storage.ratings.listRatings()).toEqual({ birchermuesli: 5 });
+    expect(await storage.ratings.listSaved()).toEqual(['birchermuesli']);
+    expect(await storage.plan.get(fixedNow)).toEqual(seedPlan);
+    expect(window.localStorage.getItem('edovita.lang')).toBe('de');
+
+    // Without error, wipeAll(storage) clears all 7 tables and edovita.* localStorage
+    await wipeAll(storage);
+    expect(await storage.settings.get()).toEqual({
+      uiLang: 'en',
+      secondLang: null,
+      theme: 'system',
+      sound: true,
+      hymn: 'H1',
+    });
+    expect(await storage.profile.getStored(fixedNow)).toBeNull();
+    expect(await storage.journal.listWeights(fixedNow)).toEqual([]);
+    expect(await storage.shopping.list()).toEqual([]);
+    expect(await storage.ratings.listRatings()).toEqual({});
+    expect(await storage.ratings.listSaved()).toEqual([]);
+    expect(await storage.plan.get(fixedNow)).toEqual({ days: 5, items: [] });
+    expect(window.localStorage.getItem('edovita.lang')).toBeNull();
+    expect(window.localStorage.getItem('unrelated.keep')).toBe('yes');
+
+    // 3. MemoryStorageBundle wipeAll atomic rollback & success parity
+    const mem = createMemoryStorage();
+    await mem.settings.set(seedSettings);
+    await mem.profile.set(sampleProfile, fixedNow);
+    await mem.journal.putWeight({ date: today, kg: 71.5 }, fixedNow);
+    await mem.shopping.upsert(seedItem);
+    await mem.ratings.setRating('birchermuesli', 5);
+    await mem.ratings.setSaved('birchermuesli', true);
+    await mem.plan.set(seedPlan, fixedNow);
+    window.localStorage.setItem('edovita.theme', 'dark');
+
+    const origMemPlanClear = mem.plan.clear.bind(mem.plan);
+    let failMemOnce = true;
+    mem.plan.clear = async () => {
+      if (failMemOnce) {
+        failMemOnce = false;
+        throw new Error('Simulated memory wipe failure');
+      }
+      return origMemPlanClear();
+    };
+    await expect(wipeAll(mem)).rejects.toMatchObject({
+      code: 'storage.error.write',
+      message: 'storage.error.write',
+    });
+    expect(await mem.settings.get()).toEqual(seedSettings);
+    expect(await mem.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await mem.journal.listWeights(fixedNow)).toEqual([
+      { date: today, kg: 71.5 },
+    ]);
+    expect(await mem.shopping.list()).toEqual([seedItem]);
+    expect(await mem.ratings.listRatings()).toEqual({ birchermuesli: 5 });
+    expect(await mem.ratings.listSaved()).toEqual(['birchermuesli']);
+    expect(await mem.plan.get(fixedNow)).toEqual(seedPlan);
+    expect(window.localStorage.getItem('edovita.theme')).toBe('dark');
+
+    // Memory rollback when settings and profile were previously null
+    await mem.settings.clear();
+    await mem.profile.clear();
+    failMemOnce = true;
+    await expect(wipeAll(mem)).rejects.toMatchObject({
+      code: 'storage.error.write',
+    });
+    expect(await mem.profile.getStored(fixedNow)).toBeNull();
+    expect(await mem.shopping.list()).toEqual([seedItem]);
+
+    // Clean memory wipeAll succeeds
+    await wipeAll(mem);
+    expect(await mem.shopping.list()).toEqual([]);
+    expect(window.localStorage.getItem('edovita.theme')).toBeNull();
+
+    // 4. Fallback custom bundle without wipeAll / db
+    const memFallback = createMemoryStorage();
+    await memFallback.profile.set(sampleProfile, fixedNow);
+    const plainBundle: StorageBundle = {
+      settings: memFallback.settings,
+      profile: memFallback.profile,
+      journal: memFallback.journal,
+      shopping: memFallback.shopping,
+      ratings: memFallback.ratings,
+      plan: memFallback.plan,
+    };
+    await wipeAll(plainBundle);
+    expect(await plainBundle.profile.getStored(fixedNow)).toBeNull();
+  });
+
+  it('L3: exportAll uses safeParse and throws a generic StorageOperationError without raw ZodError or leaked values', async () => {
+    const base = createMemoryStorage();
+    const corruptBundle: StorageBundle = {
+      ...base,
+      profile: {
+        ...base.profile,
+        getStored: async () =>
+          ({
+            id: 'primary',
+            name: 'SECRET_LEAK_TOKEN_1991_71KG',
+            birthDate: '1991-06-18',
+            sexForCalc: 'na',
+            heightCm: 168,
+            currentWeightKg: 71.5,
+            targetWeightKg: 64,
+            goal: 'lose',
+            pace: 'sustainable',
+            onboardingComplete: true,
+          }) as unknown as Profile,
+      },
+    };
+
+    let caught: unknown;
+    try {
+      await exportAll(corruptBundle, { now: () => fixedNow });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(StorageOperationError);
+    const storageErr = caught as StorageOperationError;
+    expect(storageErr.name).toBe('StorageOperationError');
+    expect(storageErr.code).toBe('storage.error.invalid');
+    expect(storageErr.message).toBe('storage.error.invalid');
+    expect(String(storageErr)).not.toContain('ZodError');
+    expect(String(storageErr)).not.toContain('SECRET_LEAK_TOKEN');
+    expect(String(storageErr)).not.toContain('sexForCalc');
+    expect(String(storageErr)).not.toContain('1991-06-18');
   });
 });

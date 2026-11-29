@@ -342,5 +342,45 @@ export function createMemoryStorage(
         throw err;
       }
     },
+    wipeAll: async (): Promise<void> => {
+      const prevSettings = await settings.getStored();
+      const prevProfile = await profile.getStored();
+      const prevWeights = await journal.listWeights();
+      const prevShopping = await shopping.list();
+      const prevRatings = await ratings.listRatings();
+      const prevSaved = await ratings.listSaved();
+      const prevPlan = await plan.get();
+
+      try {
+        await settings.clear();
+        await profile.clear();
+        await journal.clear();
+        await shopping.clear();
+        await ratings.clear();
+        await plan.clear();
+      } catch (err) {
+        if (prevSettings === null) {
+          await settings.clear();
+        } else {
+          await settings.set(prevSettings);
+        }
+        if (prevProfile === null) {
+          await profile.clear();
+        } else {
+          await profile.set(prevProfile);
+        }
+        await journal.replaceWeights(prevWeights);
+        await shopping.replaceAll(prevShopping);
+        await ratings.clear();
+        for (const [recipeId, stars] of Object.entries(prevRatings)) {
+          await ratings.setRating(recipeId, stars);
+        }
+        for (const recipeId of prevSaved) {
+          await ratings.setSaved(recipeId, true);
+        }
+        await plan.set(prevPlan);
+        throw err;
+      }
+    },
   };
 }

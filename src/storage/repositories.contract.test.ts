@@ -276,6 +276,110 @@ function runRepositoryContractSuite(
       expect(await profile.get(fixedNow)).toEqual(DEFAULT_PROFILE);
     });
 
+    it('ProfileRepository (L1/I1): preserves confirmation when customKcal is unchanged and clears it whenever customKcal changes', async () => {
+      const { profile } = setup();
+      const fixedNow = new Date('2026-11-29T12:00:00.000Z');
+      const confirmedAt = '2026-11-29T11:55:00.000Z';
+
+      const confirmed = await profile.set(
+        {
+          id: 'primary',
+          name: 'Profile One',
+          birthDate: '1991-04-12',
+          sexForCalc: 'f',
+          heightCm: 168,
+          currentWeightKg: 70.4,
+          targetWeightKg: 64,
+          goal: 'lose',
+          pace: 'custom_kcal',
+          customKcal: 1150,
+          customKcalConfirmedAt: confirmedAt,
+          customKcalConfirmedAtKcal: 1150,
+          proteinTargetG: 120,
+          onboardingComplete: true,
+        },
+        fixedNow,
+      );
+      expect(confirmed.customKcalConfirmedAt).toBe(confirmedAt);
+      expect(confirmed.customKcalConfirmedAtKcal).toBe(1150);
+
+      // Updating an unrelated field keeps the confirmation pair intact
+      const renamed = await profile.update({ name: 'Profile Two' }, fixedNow);
+      expect(renamed.customKcal).toBe(1150);
+      expect(renamed.customKcalConfirmedAt).toBe(confirmedAt);
+      expect(renamed.customKcalConfirmedAtKcal).toBe(1150);
+
+      // Changing customKcal via update() clears the old confirmation stamp (L1)
+      const lowered = await profile.update({ customKcal: 1050 }, fixedNow);
+      expect(lowered.customKcal).toBe(1050);
+      expect(lowered.customKcalConfirmedAt).toBeUndefined();
+      expect(lowered.customKcalConfirmedAtKcal).toBeUndefined();
+
+      // Re-confirm at 1050, then change customKcal via set() carrying old stamp -> cleared (L1)
+      const reconfirmedAt = '2026-11-29T11:58:00.000Z';
+      const reconfirmed = await profile.update(
+        {
+          customKcalConfirmedAt: reconfirmedAt,
+          customKcalConfirmedAtKcal: 1050,
+        },
+        fixedNow,
+      );
+      expect(reconfirmed.customKcalConfirmedAt).toBe(reconfirmedAt);
+      expect(reconfirmed.customKcalConfirmedAtKcal).toBe(1050);
+
+      const changedViaSet = await profile.set(
+        {
+          ...reconfirmed,
+          customKcal: 1100,
+        },
+        fixedNow,
+      );
+      expect(changedViaSet.customKcal).toBe(1100);
+      expect(changedViaSet.customKcalConfirmedAt).toBeUndefined();
+      expect(changedViaSet.customKcalConfirmedAtKcal).toBeUndefined();
+
+      // Changing customKcal WITH a fresh confirmation pair keeps the new confirmation
+      const freshAt = '2026-11-29T11:59:00.000Z';
+      const freshConfirmed = await profile.set(
+        {
+          ...reconfirmed,
+          customKcal: 1000,
+          customKcalConfirmedAt: freshAt,
+          customKcalConfirmedAtKcal: 1000,
+        },
+        fixedNow,
+      );
+      expect(freshConfirmed.customKcal).toBe(1000);
+      expect(freshConfirmed.customKcalConfirmedAt).toBe(freshAt);
+      expect(freshConfirmed.customKcalConfirmedAtKcal).toBe(1000);
+
+      // Unpaired confirmation (missing customKcalConfirmedAtKcal) is dropped (L1)
+      const unpaired = await profile.set(
+        {
+          ...reconfirmed,
+          customKcal: 1050,
+          customKcalConfirmedAt: freshAt,
+          customKcalConfirmedAtKcal: undefined,
+        },
+        fixedNow,
+      );
+      expect(unpaired.customKcalConfirmedAt).toBeUndefined();
+      expect(unpaired.customKcalConfirmedAtKcal).toBeUndefined();
+
+      // Future confirmation timestamp (> 5 min clock skew) is dropped (I1)
+      const futureStamp = await profile.set(
+        {
+          ...reconfirmed,
+          customKcal: 1050,
+          customKcalConfirmedAt: '2026-11-29T12:06:00.000Z',
+          customKcalConfirmedAtKcal: 1050,
+        },
+        fixedNow,
+      );
+      expect(futureStamp.customKcalConfirmedAt).toBeUndefined();
+      expect(futureStamp.customKcalConfirmedAtKcal).toBeUndefined();
+    });
+
     it('JournalRepository: daily last-write-wins, sorting, validation, cap enforcement, replaceWeights, removeWeight, and clear (E17b)', async () => {
       const { journal } = setup();
       const fixedNow = new Date(2026, 10, 29, 12, 0, 0);

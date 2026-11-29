@@ -118,6 +118,7 @@ export {
   BMI_NORMAL_MAX,
   BMI_UNDERWEIGHT,
   BMI_VERY_LOW,
+  CONFIRMATION_CLOCK_SKEW_MS,
   DEFAULT_PROFILE,
   DEFAULT_PROFILE_ID,
   HEIGHT_MAX_CM,
@@ -165,6 +166,7 @@ export {
 } from './healthPrimitives.ts';
 
 export {
+  clearStaleKcalConfirmation,
   coerceProfile,
   coerceWeightEntry,
   coerceWeightLog,

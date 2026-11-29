@@ -1,8 +1,28 @@
+import { isValidIsoTimestamp } from '../domain/healthPrimitives.ts';
 import type { Pace, Profile } from '../domain/types.ts';
 import type { PaceMode } from './constants.ts';
 import { checkBirthDate } from './dob.ts';
 import { calcGoalTargets, calcKcalSafe, calcBmr, type GoalTargetsResult } from './energy.ts';
 import { evaluateSafetyFlags, type SafetyFlags } from './safety.ts';
+
+/**
+ * Resolves a medical-supervision confirmation strictly when BOTH a valid non-future
+ * `customKcalConfirmedAt` timestamp AND `customKcalConfirmedAtKcal` are present (L1/I1).
+ * Never falls back to the current `customKcal`.
+ */
+function resolveConfirmedAtKcal(
+  profile: Profile,
+  referenceDate: Date,
+): number | null {
+  if (
+    profile.customKcalConfirmedAt === undefined ||
+    profile.customKcalConfirmedAtKcal === undefined ||
+    !isValidIsoTimestamp(profile.customKcalConfirmedAt, referenceDate)
+  ) {
+    return null;
+  }
+  return profile.customKcalConfirmedAtKcal;
+}
 
 /** Maps storage `Profile.pace` to `src/health` `PaceMode`. */
 export function profilePaceToPaceMode(pace: Pace): PaceMode {
@@ -60,10 +80,7 @@ export function computeProfileTargets(
     paceMode: profilePaceToPaceMode(profile.pace),
     ownRateKgPerWeek: profile.rateKgPerWeek,
     customKcal: profile.customKcal,
-    confirmedAtKcal:
-      profile.customKcalConfirmedAt !== undefined
-        ? (profile.customKcalConfirmedAtKcal ?? profile.customKcal ?? null)
-        : null,
+    confirmedAtKcal: resolveConfirmedAtKcal(profile, referenceDate),
     proteinTargetG: profile.proteinTargetG,
   });
 }
@@ -101,10 +118,7 @@ export function evaluateProfileSafety(
     }
   }
 
-  const confirmedAtKcal =
-    profile.customKcalConfirmedAt !== undefined
-      ? (profile.customKcalConfirmedAtKcal ?? profile.customKcal ?? null)
-      : null;
+  const confirmedAtKcal = resolveConfirmedAtKcal(profile, referenceDate);
   const medicalSupervisionConfirmed =
     confirmedAtKcal !== null &&
     profile.customKcal !== undefined &&

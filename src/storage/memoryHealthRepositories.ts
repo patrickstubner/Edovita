@@ -2,6 +2,7 @@ import {
   DEFAULT_PROFILE,
   ISO_DATE_RE,
   WEIGHT_LOG_MAX_ENTRIES,
+  clearStaleKcalConfirmation,
   coerceProfile,
   coerceWeightEntry,
   coerceWeightLog,
@@ -48,7 +49,12 @@ export class MemoryProfileRepository implements ProfileRepository {
     if (!isSafePlainObject(next)) {
       throw new StorageOperationError('storage.error.invalid');
     }
-    const safe = coerceProfile(next, { now });
+    const previous =
+      this.raw !== undefined ? coerceProfile(this.raw, { now }) : null;
+    const safe = clearStaleKcalConfirmation(
+      previous,
+      coerceProfile(next, { now }),
+    );
     this.raw = structuredClone(safe);
     return structuredClone(safe);
   }

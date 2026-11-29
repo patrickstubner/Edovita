@@ -878,7 +878,7 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
       computeProfileTargets({ ...baseProfile, birthDate: '2020-01-01' }, refDate),
     ).toEqual({ ok: false, error: 'health.err.invalid_body_metrics' });
 
-    // Custom kcal with confirmation (both explicit confirmedAtKcal and fallback to customKcal / null)
+    // L1: confirmation requires BOTH customKcalConfirmedAt AND customKcalConfirmedAtKcal (no fallback)
     const confirmedExplicit = computeProfileTargets(
       {
         ...baseProfile,
@@ -895,7 +895,8 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
       expect(confirmedExplicit.goalKcal).toBe(1100);
     }
 
-    const confirmedFallback = computeProfileTargets(
+    // Timestamp without confirmedAtKcal does NOT fall back to customKcal -> stays at kcalSafe
+    const timestampOnly = computeProfileTargets(
       {
         ...baseProfile,
         sexForCalc: 'f',
@@ -905,9 +906,28 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
       },
       refDate,
     );
-    expect(confirmedFallback.ok).toBe(true);
-    if (confirmedFallback.ok) {
-      expect(confirmedFallback.goalKcal).toBe(1100);
+    expect(timestampOnly.ok).toBe(true);
+    if (timestampOnly.ok) {
+      expect(timestampOnly.goalKcal).toBe(timestampOnly.kcalSafe);
+      expect(timestampOnly.customKcal?.awaitingMedicalConfirmation).toBe(true);
+    }
+
+    // I1: future confirmation timestamp (> 5 min ahead) is ignored -> stays at kcalSafe
+    const futureConfirmed = computeProfileTargets(
+      {
+        ...baseProfile,
+        sexForCalc: 'f',
+        pace: 'custom_kcal',
+        customKcal: 1100,
+        customKcalConfirmedAt: '2026-12-01T10:00:00Z',
+        customKcalConfirmedAtKcal: 1100,
+      },
+      refDate,
+    );
+    expect(futureConfirmed.ok).toBe(true);
+    if (futureConfirmed.ok) {
+      expect(futureConfirmed.goalKcal).toBe(futureConfirmed.kcalSafe);
+      expect(futureConfirmed.customKcal?.awaitingMedicalConfirmation).toBe(true);
     }
 
     const confirmedMissingKcal = computeProfileTargets(
@@ -917,6 +937,7 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
         pace: 'custom_kcal',
         customKcal: undefined,
         customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+        customKcalConfirmedAtKcal: 1100,
       },
       refDate,
     );
@@ -961,7 +982,7 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
     );
     expect(badHeightSafety?.kcalBelowSafe).toBe(false);
 
-    // evaluateProfileSafety: custom_kcal below kcalSafe (unconfirmed, confirmed via explicit, confirmed fallback, missing customKcal)
+    // evaluateProfileSafety: custom_kcal below kcalSafe (unconfirmed, confirmed via pair, unpaired timestamp-only, future timestamp, missing customKcal)
     const belowUnconfirmed = evaluateProfileSafety(
       {
         ...baseProfile,
@@ -986,7 +1007,7 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
     expect(belowConfirmed?.kcalBelowSafe).toBe(true);
     expect(belowConfirmed?.kcalAwaitingConfirmation).toBe(false);
 
-    const belowConfirmedFallback = evaluateProfileSafety(
+    const belowUnpairedTimestamp = evaluateProfileSafety(
       {
         ...baseProfile,
         pace: 'custom_kcal',
@@ -995,7 +1016,19 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
       },
       refDate,
     );
-    expect(belowConfirmedFallback?.kcalAwaitingConfirmation).toBe(false);
+    expect(belowUnpairedTimestamp?.kcalAwaitingConfirmation).toBe(true);
+
+    const belowFutureTimestamp = evaluateProfileSafety(
+      {
+        ...baseProfile,
+        pace: 'custom_kcal',
+        customKcal: 1200,
+        customKcalConfirmedAt: '2026-12-01T10:00:00Z',
+        customKcalConfirmedAtKcal: 1200,
+      },
+      refDate,
+    );
+    expect(belowFutureTimestamp?.kcalAwaitingConfirmation).toBe(true);
 
     const customMissingKcalSafety = evaluateProfileSafety(
       {
@@ -1003,6 +1036,7 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
         pace: 'custom_kcal',
         customKcal: undefined,
         customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+        customKcalConfirmedAtKcal: 1200,
       },
       refDate,
     );

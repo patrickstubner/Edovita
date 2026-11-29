@@ -2,6 +2,7 @@ import {
   DEFAULT_PROFILE,
   ISO_DATE_RE,
   WEIGHT_LOG_MAX_ENTRIES,
+  clearStaleKcalConfirmation,
   coerceProfile,
   coerceWeightEntry,
   coerceWeightLog,
@@ -56,10 +57,16 @@ export class DexieProfileRepository implements ProfileRepository {
     if (!isSafePlainObject(next)) {
       throw new StorageOperationError('storage.error.invalid');
     }
-    const safe = coerceProfile(next, { now });
+    const coerced = coerceProfile(next, { now });
     try {
-      await this.db.profile.put({ key: 'current', value: safe });
-      return structuredClone(safe);
+      const saved = await this.db.transaction('rw', this.db.profile, async () => {
+        const prevRow = await this.db.profile.get('current');
+        const previous = prevRow ? coerceProfile(prevRow.value, { now }) : null;
+        const safe = clearStaleKcalConfirmation(previous, coerced);
+        await this.db.profile.put({ key: 'current', value: safe });
+        return safe;
+      });
+      return structuredClone(saved);
     } catch (err) {
       throw toGenericStorageError(err, 'write');
     }
