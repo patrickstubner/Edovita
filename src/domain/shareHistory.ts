@@ -4,7 +4,8 @@
  * Callers persist the returned store. History is recorded when a link is
  * generated, not when a message is actually sent (the sender UI owns that copy).
  * `sid` is an identifier, not a secret. `h` is the E15a content hash, not authentication.
- * Display names use the E15a cleaner (`cleanShareName`); apostrophes stay rejected.
+ * Display names use `cleanShareName`. Apostrophes (U+0027) and diacritics stay.
+ * `< > & "`, ASCII controls, bidi controls, and zero-width characters are removed.
  */
 
 import { cleanShareName } from './parseShareImport.ts';

@@ -9,6 +9,7 @@ import { RatingsProvider } from './RatingsProvider.tsx';
 import { createAppRouter } from './router.tsx';
 import { SecondLangProvider } from './SecondLangProvider.tsx';
 import { SettingsProvider } from './SettingsProvider.tsx';
+import { ShareHistoryProvider } from './ShareHistoryProvider.tsx';
 import { ShoppingProvider } from './ShoppingProvider.tsx';
 import { ThemeProvider } from './ThemeProvider.tsx';
 
@@ -72,7 +73,9 @@ export function App({
                     repository={activeStorage.plan}
                     applyImport={activeStorage.applyImport}
                   >
-                    <RouterProvider router={router} />
+                    <ShareHistoryProvider repository={activeStorage.shareHistory}>
+                      <RouterProvider router={router} />
+                    </ShareHistoryProvider>
                   </PlanProvider>
                 </RatingsProvider>
               </ShoppingProvider>

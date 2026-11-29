@@ -48,7 +48,10 @@ z.config({ jitless: true });
 // eslint-disable-next-line no-control-regex
 export const UNSAFE_TEXT_RE = /[<>&"\u0000-\u001F\u007F]/;
 
-/** Strenger für QR-Namen: zusätzlich einfaches Anführungszeichen (edo-qr.js). */
+/**
+ * Shopping-list QR names (E5). The apostrophe stays forbidden here.
+ * Share display names use a separate cleaner that keeps U+0027 (E15f).
+ */
 // eslint-disable-next-line no-control-regex
 export const UNSAFE_QR_NAME_RE = /[<>&"'\u0000-\u001F\u007F]/;
 

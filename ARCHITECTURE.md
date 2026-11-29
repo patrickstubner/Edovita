@@ -48,8 +48,12 @@ See `docs/architektur/adr/ADR-002-datenmodell-und-speicherung.md`: `Food`, `Reci
 ## Entscheide
 ADR-001 Schichten, ADR-002 Datenmodell und Dexie, ADR-003 Sprachen und Zweitsprache (aktualisiert in E6/E6b), ADR-004 Gesundheitsdaten und Datenschutz, ADR-005 Rezeptinhalte (akzeptiert 15.11.2026), ADR-006 Rstest als Testrunner (akzeptiert 22.11.2026).
 
-## Share links (E15a)
-Pure domain codec `src/domain/parseShareImport.ts` for `#/geteilt#import=` (base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`). A recipe, day, or week is JSON then base64url: ids, slots, portions, share id, revision, and an optional display name. Titles, steps, photos, and ingredient names stay out of the payload. `#/einkauf#import=` stays on `parseShopImport` and is unchanged. No UI or signing in the E15a slice. Prototype reference `f540c5e96e9ad23a89ec0a37bcd25b4d243a0c42` is read-only. E15c adds device-only history beside the codec (`src/domain/shareHistory.ts`, Dexie `shareHistory`, schema v6) and still does not put that history on a link, in `exportAll`, or in `edovita-plan-einkauf.json`.
+## Share links (E15a, E15c, E15d)
+Pure domain codec `src/domain/parseShareImport.ts` for `#/geteilt#import=`. A recipe, day, or week is JSON then base64url: ids, slots, portions, share id, revision, and an optional display name. Titles, steps, photos, and ingredient names stay out of the payload. `#/einkauf#import=` stays on `parseShopImport`. The sender display name keeps apostrophe U+0027 and letters with diacritics (`cleanShareName` and `parseShareImport` agree). Shopping-list QR names still reject the apostrophe. There is no signing. Prototype reference `f540c5e96e9ad23a89ec0a37bcd25b4d243a0c42` is read-only.
+
+E15c stores device-only history in Dexie `shareHistory` (schema v6). It is not on the link, in `exportAll`, or in `edovita-plan-einkauf.json`.
+
+E15d (base `main` `8a43dd285f900e475e6a0d24addfcea6d249015a`) adds the sender sheet on the existing recipe card, recipe detail, and `#/plan` screen. The recipient label stays on the device. The optional sender name is attacker-controlled text and is rendered as React text, with the unverified hint always visible. The QR is the full page URL, built with the E5 path matrix (`buildShareQrMatrix`: error correction M, then L, then no QR). A link encodes a full snapshot. One row per slot; extra snacks stay on the device.
 
 ## E15b shared-meal quantities (issue #62, base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`)
 

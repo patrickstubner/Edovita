@@ -64,6 +64,7 @@ export {
 } from './SafetyBanner.tsx';
 export { SaveButton, type SaveButtonProps } from './SaveButton.tsx';
 export { Screen, type ScreenProps } from './Screen.tsx';
+export { ShareSheet, type ShareSheetProps } from './ShareSheet.tsx';
 export {
   SecondLangSwitcher,
   type SecondLangOptionValue,

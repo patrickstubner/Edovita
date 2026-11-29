@@ -14,6 +14,7 @@ import { I18nContext } from '../app/I18nProvider.tsx';
 import { PlanProvider } from '../app/PlanProvider.tsx';
 import { RatingsProvider } from '../app/RatingsProvider.tsx';
 import { SecondLangProvider } from '../app/SecondLangProvider.tsx';
+import { ShareHistoryProvider } from '../app/ShareHistoryProvider.tsx';
 import { ShoppingProvider } from '../app/ShoppingProvider.tsx';
 import { getRecipe } from '../catalog/index.ts';
 import {
@@ -370,6 +371,7 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
             <SecondLangProvider enablePseudoRtl={enablePseudoRtl}>
               <ShoppingProvider repository={storage.shopping}>
                 <PlanProvider repository={storage.plan}>
+                  <ShareHistoryProvider repository={storage.shareHistory}>
                   <RatingsProvider repository={storage.ratings}>
                     <MemoryRouter initialEntries={[`/rezept/${recipeId}`]}>
                       <Routes>
@@ -380,6 +382,7 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
                       </Routes>
                     </MemoryRouter>
                   </RatingsProvider>
+                  </ShareHistoryProvider>
                 </PlanProvider>
               </ShoppingProvider>
             </SecondLangProvider>
@@ -499,6 +502,7 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
           <SecondLangProvider>
             <ShoppingProvider repository={storage.shopping}>
               <PlanProvider repository={storage.plan}>
+                <ShareHistoryProvider repository={storage.shareHistory}>
                 <RatingsProvider repository={storage.ratings}>
                   <MemoryRouter initialEntries={['/rezept/oven_salmon']}>
                     <Routes>
@@ -509,6 +513,7 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
                     </Routes>
                   </MemoryRouter>
                 </RatingsProvider>
+                </ShareHistoryProvider>
               </PlanProvider>
             </ShoppingProvider>
           </SecondLangProvider>

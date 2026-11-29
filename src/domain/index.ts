@@ -270,6 +270,29 @@ export {
 } from './shareHistory.ts';
 
 export {
+  buildDayShare,
+  buildRecipeShare,
+  buildWeekShare,
+  clampSharePortions,
+  defaultSharePortions,
+  formatMealShareText,
+  matchingShareEntry,
+  otherRecipientLabels,
+  payloadForShare,
+  prefillRecipient,
+  shareActionFor,
+  shareCaption,
+  shareDisplayName,
+  sharePageUrl,
+  type MealShareTextParts,
+  type ShareAction,
+  type ShareBuilt,
+  type ShareCaptionModel,
+  type ShareDraft,
+  type SharePlanRow,
+} from './shareCompose.ts';
+
+export {
   aggregateSharedMealQuantities,
   type CatalogIngredientQuantity,
   type CatalogRecipeQuantities,
