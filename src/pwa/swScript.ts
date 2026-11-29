@@ -27,7 +27,8 @@ export interface ServiceWorkerBuildConfig {
  * - Full-size recipe images (`static/image/<id>.<hash>.webp`) are NOT precached;
  *   they are served cache-first into a bounded, versioned runtime cache on first open.
  * - Never caches user data, IndexedDB/Dexie content, API responses, non-GET,
- *   cross-origin, query-string assets, or URL hash fragments (`#import=...`).
+ *   cross-origin, query-string assets, or URL hash fragments
+ *   (`#/einkauf#import=` and `#/geteilt#import=` are not cache keys).
  * - Never calls `skipWaiting()` automatically during `install`; waits for explicit
  *   `{ type: 'SKIP_WAITING' }` message after user confirmation in the update banner.
  * - Cleans up only obsolete Edovita caches during `activate`.
@@ -61,7 +62,7 @@ export function generateServiceWorkerScript(
    - Precaches ONLY whitelisted app shell (HTML/JS/CSS/manifest/icons/logos) and *-thumb.webp thumbnails.
    - Full-size recipe images are cache-first in a bounded, versioned runtime cache.
    - Never caches user data, IndexedDB/Dexie content, API responses, non-GET, cross-origin,
-     query-string assets, or #import fragments.
+     query-string assets, or #import fragments (#/einkauf#import= and #/geteilt#import=).
    - Never calls skipWaiting() silently; activates waiting updates only on user SKIP_WAITING message. */
 'use strict';
 
@@ -248,6 +249,10 @@ self.addEventListener('fetch', function (event) {
   }
 
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  if (url.hash.indexOf('import=') !== -1 && request.mode !== 'navigate') {
     return;
   }
 

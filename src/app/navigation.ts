@@ -75,7 +75,8 @@ export function resolveActiveNavTab(pathname: string): NavTabId | null {
     pathname === '/rezepte' ||
     pathname === '/rezept' ||
     pathname.startsWith('/rezept/') ||
-    pathname === '/einkauf'
+    pathname === '/einkauf' ||
+    pathname === '/geteilt'
   ) {
     return 'rezepte';
   }

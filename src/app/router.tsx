@@ -12,6 +12,7 @@ import { PrivacyPage } from '../pages/PrivacyPage.tsx';
 import { ProfilePage } from '../pages/ProfilePage.tsx';
 import { RecipeDetailPage } from '../pages/RecipeDetailPage.tsx';
 import { RecipesPage } from '../pages/RecipesPage.tsx';
+import { ShareReceivePage } from '../pages/ShareReceivePage.tsx';
 import { ShoppingListPage } from '../pages/ShoppingListPage.tsx';
 import { TodayPage } from '../pages/TodayPage.tsx';
 import { WeightLogPage } from '../pages/WeightLogPage.tsx';
@@ -38,6 +39,7 @@ export const appRoutes = [
       { path: 'rezepte', element: <RecipesPage /> },
       { path: 'rezept/:id', element: <RecipeDetailPage /> },
       { path: 'einkauf', element: <ShoppingListPage /> },
+      { path: 'geteilt', element: <ShareReceivePage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

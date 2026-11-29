@@ -194,6 +194,7 @@ describe('PWA cache naming and asset whitelists (E7b + L2)', () => {
     expect(isAppShellAssetPath('/static/js\\index.js', '/')).toBe(false);
     expect(isAppShellAssetPath('/index.html?token=1', '/')).toBe(false);
     expect(isAppShellAssetPath('/index.html#import=secret', '/')).toBe(false);
+    expect(isAppShellAssetPath('/index.html#/geteilt#import=abc', '/')).toBe(false);
     expect(isAppShellAssetPath('/icons/unlisted.png', '/')).toBe(false);
 
     const filtered = filterAppShellPaths(
@@ -343,6 +344,38 @@ describe('PWA cache naming and asset whitelists (E7b + L2)', () => {
         '/',
       ),
     ).toBeNull();
+    expect(
+      resolveShellCacheLookup(
+        {
+          method: 'GET',
+          url: 'https://edovita.example/index.html#/geteilt#import=abc',
+          mode: 'navigate',
+        },
+        origin,
+        shellSet,
+        '/',
+      ),
+    ).toBe('/index.html');
+    expect(
+      resolveShellCacheLookup(
+        {
+          method: 'GET',
+          url: 'https://edovita.example/#/einkauf#import=abc',
+          mode: 'navigate',
+        },
+        origin,
+        shellSet,
+        '/',
+      ),
+    ).toBe('/index.html');
+    expect(
+      resolveShellCacheLookup(
+        { method: 'GET', url: 'https://edovita.example/index.html#/geteilt#import=abc' },
+        origin,
+        shellSet,
+        '/',
+      ),
+    ).toBeNull();
   });
 });
 
@@ -416,6 +449,7 @@ describe('Service worker offline script lifecycle (E7b)', () => {
     expect(script).not.toContain('/api/secret');
     expect(script).not.toContain('oven_salmon.1234abcd.webp');
     expect(script).not.toContain('importScripts');
+    expect(script).toContain("url.hash.indexOf('import=')");
 
     const store = new Map<string, Map<string, MockResponse>>([
       [

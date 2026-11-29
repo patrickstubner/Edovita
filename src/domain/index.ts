@@ -294,6 +294,13 @@ export {
 } from './shareCompose.ts';
 
 export {
+  receiveLineKey,
+  receiveRevisionNotice,
+  shareDisplayNameRejected,
+  type ReceiveRevisionNotice,
+} from './shareReceive.ts';
+
+export {
   aggregateSharedMealQuantities,
   type CatalogIngredientQuantity,
   type CatalogRecipeQuantities,
