@@ -445,6 +445,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 | 4 | Strict CSP, code sinks & supply chain | Strict CSP unchanged (`worker-src 'self'`, `manifest-src 'self'`, `connect-src 'self'`, no `unsafe-inline`/`unsafe-eval`). Zero new npm packages; zero `eval`/`new Function`/`innerHTML`/`importScripts`. `pnpm audit --audit-level=moderate` (0), `pnpm peers check` (0), `gitleaks` (0 leaks), `actionlint` (0). | no finding | Automated in CI. |
 | 5 | Platform note (`_headers` on GitHub Pages) | GitHub Pages ignores `public/_headers`; mitigated by `updateViaCache: 'none'`, `cache: 'reload'` precaching, deterministic build-hashed cache names across all 3 caches, and `<meta http-equiv="Content-Security-Policy">` derived from `public/_headers`. | low (platform behavior, mitigated) | Keep `public/_headers` for preview and future Cloudflare origin. |
 
+---
+
+## Security Review – Package E17a (`feat/e17a-health-rules`, Issue `#77`, 28.11.2026)
+
+- **Base:** `main` `5082b93b0fd903a9aa9bd29d6b910863b2de33d0` (includes E0–E11 `#48`, test fix `#54`, E11 follow-up `#52`, E12a `#49`, E12 `#50`, E8 v5.11 `#51`, E13 `#53`, E14 `#55`, docs `#56`, E7a `#57`, E7b `#58`, and H1 test fix `#59`; app version `0.1.0`). Reference: `prototype/app.js` on `main` (read-only).
+- **Scope:** Pure domain-only health safety rules and target math under `src/health/` (`constants.ts`, `bmi.ts`, `dob.ts`, `energy.ts`, `safety.ts`, `index.ts`) and table tests (`src/health/health.test.ts`). No UI, no Dexie/storage, no routes, no locales, and **no new packages** (`package.json`, `pnpm-lock.yaml`, `.github/workflows/`, `.npmrc`, `pnpm-workspace.yaml`, `tsconfig.json`, `eslint.config.mjs`, `.dependency-cruiser.mjs`, `playwright.config.ts`, `rsbuild.config.ts`, and `prototype/` unchanged).
+- **Checks:** `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2194 modules, 2579 dependencies`, 0 violations), `pnpm run test:arch` (4/4), `pnpm run content:check` (2 files, 15/15), `pnpm test` (Rstest `0.12.6`, 32 files, 193/193 including 13 suites in `src/health/health.test.ts`), Node 22 V8 coverage (**100.00% lines / 100.00% branches / 100.00% functions** on `src/health/*.ts`), `pnpm run build` (`9582.8 kB`, `7946.9 kB` gzip) + `pnpm run security:check` (OK), `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`9584.8 kB`, `7947.1 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK), `pnpm audit --audit-level=moderate` (0 vulnerabilities), `pnpm peers check` (0 issues), `gitleaks dir` (0 leaks), `actionlint` (0 findings).
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation, allow-lists & fail-closed safety | All union inputs (`sexForCalc`, `goal`, `paceMode`) are validated via strict allow-list guards; numeric inputs check `Number.isFinite` and bounded ranges (`140–210 cm`, `25/40–200 kg`, `13–110` age, `800–4'500` kcal). Birth-date parsing uses strict numeric regex plus calendar round-trip validation; invalid or future dates fail closed. Missing/`'na'` `sexForCalc` and blocked `lose` never emit calorie targets. | no finding | Enforced by table tests with 100% branch coverage. |
+| 2 | Error handling & health-data isolation (ADR-004) | Pure functions with zero storage, zero network, zero DOM/HTML sinks, and zero logging. Error results return fixed allow-listed codes only (`dob.err.*`, `health.err.*`) and never echo raw user input (verified with `<script>` payload test). | no finding | Enforced by ADR-001 Rule 3 (`health-is-pure` in `dependency-cruiser`) and `security:check`. |
+| 3 | Layer purity, supply chain & CSP | `src/health/` imports only `src/health/*` (zero React, zero storage, zero UI, zero external packages). Zero new dependencies, strict CSP unchanged, `pnpm audit` (0), `pnpm peers check` (0), `gitleaks` (0 leaks), `actionlint` (0). | no finding | Automated in CI. |
+| 4 | Medical/product governance (open, pre-release) | Safety thresholds and copy wording remain directional values ported from the prototype and require clinical/legal sign-off before public release (tracked in `docs/architektur/SECURITY.md`; UI strings land in E17c). | medium (domain/legal, tracked) | Review thresholds and copy with qualified advisors before release. |
+
 
 
 
