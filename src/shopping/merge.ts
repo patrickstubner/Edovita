@@ -1,7 +1,6 @@
 import { getFood } from '../catalog/index.ts';
 import {
   FOOD_ID_RE,
-  UNITS,
   asFoodId,
   isSafeRecordKey,
   mergeRecipeIntoShoppingList,
@@ -231,69 +230,6 @@ export function addCatalogItem(
 
   next.push(created);
   return next;
-}
-
-const RECEIVED_UNIT_SET: ReadonlySet<string> = new Set<Unit>(UNITS);
-const RECEIVED_AMOUNT_MAX = 1_000_000;
-
-export interface ReceivedOpenLine {
-  readonly food: FoodId;
-  readonly unit: Unit;
-  readonly amount: number;
-}
-
-/**
- * Adds confirmed share-preview lines as things to buy.
- * Merges equal `(food, unit)` pairs onto the existing list and forces
- * `state: 'open'` with `qtyHave` cleared, so a line the recipient asked
- * to buy is not left at home. Does not touch the meal plan.
- */
-export function addReceivedOpenItems(
-  list: readonly ShoppingItem[],
-  lines: readonly ReceivedOpenLine[],
-  nowIso: string = new Date().toISOString(),
-): ShoppingItem[] {
-  const touched = new Set<string>();
-  let next: ShoppingItem[] = list.slice();
-
-  for (const line of lines) {
-    if (!isSafeRecordKey(line.food) || !FOOD_ID_RE.test(line.food)) {
-      continue;
-    }
-    if (!RECEIVED_UNIT_SET.has(line.unit)) {
-      continue;
-    }
-    if (
-      typeof line.amount !== 'number' ||
-      !Number.isFinite(line.amount) ||
-      line.amount <= 0 ||
-      line.amount > RECEIVED_AMOUNT_MAX
-    ) {
-      continue;
-    }
-    touched.add(`${line.food}\0${line.unit}`);
-    next = addCatalogItem(next, line.food, {
-      amount: line.amount,
-      unit: line.unit,
-      nowIso,
-    });
-  }
-
-  if (touched.size === 0) {
-    return next;
-  }
-
-  return next.map((item) => {
-    const unit = item.unit ?? '';
-    if (!touched.has(`${item.food}\0${unit}`)) {
-      return item;
-    }
-    return {
-      ...item,
-      state: 'open',
-      qtyHave: 0,
-    };
-  });
 }
 
 /**

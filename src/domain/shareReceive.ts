@@ -6,8 +6,11 @@
  * `list(food, unit) = list - previousLines + confirmedLines`.
  * Unchanged pairs are left untouched, including `qtyHave`.
  * The same or an older `rev` is a no-op unless the caller passes `mode: 'again'`.
- * A log entry from before contribution lines existed is not summed with the new
- * snapshot. The new lines are recorded so the next update can diff.
+ * A log entry from before contribution lines existed does not sum the new
+ * snapshot onto the list. Confirmed lines that are not already on the list
+ * are added. Lines already present stay as they are. The new lines are
+ * recorded so the next update can diff. `added` counts only lines whose
+ * amount actually increased.
  */
 
 import {
@@ -79,6 +82,8 @@ export interface ReceivedShareConfirmResult {
   readonly action: 'noop' | 'wrote';
   readonly items: ShoppingItem[];
   readonly store: ShareHistoryStore;
+  /** Confirmed lines whose shopping amount increased. Never a promised count. */
+  readonly added: number;
 }
 
 function roundTenth(value: number): number {
@@ -188,8 +193,56 @@ function applyDelta(list: ShoppingItem[], delta: SignedLine, nowIso: string): vo
     existing.qtyHave = existing.amount;
   }
   if (delta.delta > 0) {
-    existing.state = 'open';
+    // A newer revision keeps an explicit home mark only while qtyHave still
+    // covers the new amount. A larger amount becomes open so the extra is visible.
+    const have = typeof existing.qtyHave === 'number' ? existing.qtyHave : 0;
+    const need = existing.amount ?? 0;
+    const stillHome = existing.state === 'home' && need > 0 && have >= need;
+    if (!stillHome) {
+      existing.state = 'open';
+    }
   }
+}
+
+function amountOf(list: readonly ShoppingItem[], food: string, unit: string): number {
+  const hit = list.find((item) => item.food === food && (item.unit ?? '') === unit);
+  return typeof hit?.amount === 'number' && Number.isFinite(hit.amount) ? hit.amount : 0;
+}
+
+/** Lines whose shopping amount grew. A reduction or an unchanged line does not count. */
+function countAdded(
+  before: readonly ShoppingItem[],
+  after: readonly ShoppingItem[],
+  lines: readonly ShareReceiveLine[],
+): number {
+  let added = 0;
+  for (const line of lines) {
+    if (amountOf(after, line.food, line.unit) > amountOf(before, line.food, line.unit)) {
+      added += 1;
+    }
+  }
+  return added;
+}
+
+/**
+ * Legacy receive rows have a revision and no contribution lines.
+ * Add a confirmed line only when that `(food, unit)` is absent.
+ * Do not top up or subtract amounts already on the list: those may be the
+ * previous confirm, a manual edit, or both, and this row has no baseline.
+ */
+function legacyMissingDeltas(
+  list: readonly ShoppingItem[],
+  next: readonly ShareReceiveLine[],
+): SignedLine[] {
+  const present = new Set(list.map((item) => `${item.food}\0${item.unit ?? ''}`));
+  const deltas: SignedLine[] = [];
+  for (const line of next) {
+    if (present.has(`${line.food}\0${line.unit}`)) {
+      continue;
+    }
+    deltas.push({ food: line.food, unit: line.unit, delta: line.amount });
+  }
+  return deltas;
 }
 
 function applyDeltas(
@@ -218,14 +271,14 @@ export function applyReceivedShare(
   const safe = sanitizeStore(store);
   const items = list.map(cloneItem);
   if (!isShareSid(input.sid) || !isShareRev(input.rev)) {
-    return { action: 'noop', items, store: safe };
+    return { action: 'noop', items, store: safe, added: 0 };
   }
   const known = safe.rx.find((entry) => entry.sid === input.sid);
   const knownRev = known?.rev ?? 0;
   const nextLines = normalizeReceiveLines(input.lines);
   const repeat = knownRev > 0 && input.rev <= knownRev;
   if (input.mode !== 'again' && repeat) {
-    return { action: 'noop', items, store: safe };
+    return { action: 'noop', items, store: safe, added: 0 };
   }
 
   const nowIso =
@@ -251,7 +304,7 @@ export function applyReceivedShare(
     recorded = sumLines(previous, nextLines);
     revToStore = Math.max(knownRev, input.rev);
   } else if (legacyUnknown) {
-    deltas = [];
+    deltas = legacyMissingDeltas(items, nextLines);
     recorded = nextLines;
     revToStore = input.rev;
   } else {
@@ -262,5 +315,10 @@ export function applyReceivedShare(
 
   const nextItems = applyDeltas(items, deltas, nowIso);
   const nextStore = rxRecord(safe, input.sid, revToStore, recorded);
-  return { action: 'wrote', items: nextItems, store: nextStore };
+  return {
+    action: 'wrote',
+    items: nextItems,
+    store: nextStore,
+    added: countAdded(items, nextItems, nextLines),
+  };
 }

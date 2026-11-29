@@ -105,7 +105,7 @@ describe('share receive helpers', () => {
     expect(broccoli).toMatchObject({ amount: 20, qtyHave: 20, state: 'home' });
   });
 
-  it('does not sum a version bump onto a receive log that has no contribution lines', () => {
+  it('adds only missing lines when a receive log has no contribution baseline', () => {
     const legacy = rxRecord(emptyShareHistory(), SID, 1);
     expect(legacy.rx[0]?.lines).toBeUndefined();
     const list = [item('rice', 100)];
@@ -115,10 +115,39 @@ describe('share receive helpers', () => {
       confirm(2, [line('rice', 80), line('onion', 10)]),
     );
     expect(update.action).toBe('wrote');
+    expect(update.added).toBe(1);
     expect(amountOf(update.items, 'rice')).toBe(100);
-    expect(update.items.some((entry) => entry.food === 'onion')).toBe(false);
+    expect(amountOf(update.items, 'onion')).toBe(10);
     expect(update.store.rx[0]?.rev).toBe(2);
-    expect(update.store.rx[0]?.lines?.some((entry) => entry.food === 'onion')).toBe(true);
+    expect(update.store.rx[0]?.lines).toEqual([
+      { food: 'rice', unit: 'g', amount: 80 },
+      { food: 'onion', unit: 'g', amount: 10 },
+    ]);
+
+    const present = applyReceivedShare(
+      update.items,
+      rxRecord(emptyShareHistory(), SID, 2),
+      confirm(3, [line('rice', 80), line('onion', 10)]),
+    );
+    expect(present.added).toBe(0);
+    expect(amountOf(present.items, 'rice')).toBe(100);
+    expect(amountOf(present.items, 'onion')).toBe(10);
+  });
+
+  it('keeps a home mark when the amount at home still covers the new revision', () => {
+    const home = item('rice', 100, { qtyHave: 100, state: 'home' });
+    const first = applyReceivedShare([home], emptyShareHistory(), confirm(1, [line('rice', 80)]));
+    const covered = first.items.find((entry) => entry.food === 'rice');
+    expect(covered?.amount).toBe(180);
+    expect(covered?.qtyHave).toBe(100);
+    expect(covered?.state).toBe('open');
+
+    const still = item('rice', 80, { qtyHave: 120, state: 'home' });
+    const second = applyReceivedShare([still], emptyShareHistory(), confirm(1, [line('rice', 20)]));
+    const kept = second.items.find((entry) => entry.food === 'rice');
+    expect(kept?.amount).toBe(100);
+    expect(kept?.qtyHave).toBe(100);
+    expect(kept?.state).toBe('home');
   });
 
   it('refuses an older link and lets an explicit add-again sum once', () => {

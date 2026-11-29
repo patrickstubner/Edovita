@@ -296,6 +296,7 @@ export function ShareReceivePage() {
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState(false);
   const [againArmed, setAgainArmed] = useState(false);
+  const [peerNotice, setPeerNotice] = useState(false);
   const addButtonRef = useRef<HTMLButtonElement | null>(null);
 
   if (liveIncoming && heldHash !== liveHash) {
@@ -303,6 +304,7 @@ export function ShareReceivePage() {
     setIncoming(liveIncoming);
     setDialogOpen(false);
     setAgainArmed(false);
+    setPeerNotice(false);
   }
 
   useEffect(() => {
@@ -436,7 +438,6 @@ export function ShareReceivePage() {
       unit: line.unit,
       amount: line.amount,
     }));
-    const added = linesToAdd.length;
     const mode = againArmed ? 'again' : 'confirm';
     setBusy(true);
     setWriteError(false);
@@ -454,15 +455,21 @@ export function ShareReceivePage() {
         if (result.action === 'noop') {
           setDialogOpen(false);
           setAgainArmed(false);
+          setPeerNotice(true);
+          await reload();
           return;
         }
         rememberedShareFragment = null;
+        setPeerNotice(false);
         await reload();
         setDialogOpen(false);
         void navigate('/einkauf', {
           state: {
             shopToast: {
-              message: t('sh.cf.added', { n: added }),
+              message:
+                result.added > 0
+                  ? t('sh.cf.added', { n: result.added })
+                  : t('sh.rx.unchanged'),
               canUndo: false,
             },
           },
@@ -606,6 +613,12 @@ export function ShareReceivePage() {
             <span>{t('sh.rx.skipped', { n: model.skipped })}</span>
           </div>
         ) : null}
+        {peerNotice ? (
+          <div className="edo-banner" role="status" data-testid="receive-peer">
+            <Icon name="info" />
+            <span>{t('sh.rx.peer')}</span>
+          </div>
+        ) : null}
         {writeError ? (
           <div className="edo-banner edo-banner-bad" role="alert" data-testid="receive-write-error">
             <Icon name="alert" />
@@ -639,7 +652,7 @@ export function ShareReceivePage() {
           <p className="edo-sub">{t('sh.rx.ing.hint')}</p>
           {blocked ? (
             <p className="edo-cap" role="status" data-testid="receive-already">
-              {t('sh.rx.added.lines')}
+              {t(model.notice === 'stale' ? 'sh.rx.added.olderlink' : 'sh.rx.added.review')}
             </p>
           ) : (
             <p className="edo-cap" role="status" data-testid="receive-missing">
@@ -652,6 +665,20 @@ export function ShareReceivePage() {
               const name = foodName(line.food, lang) ?? '';
               const amountLabel = fmtAmount(line.amount, line.unit);
               if (blocked) {
+                const recorded = store.rx.find((entry) => entry.sid === model.payload.sid);
+                const hasBaseline = recorded?.lines !== undefined;
+                const onList =
+                  recorded?.lines?.some(
+                    (entry) => entry.food === line.food && entry.unit === line.unit,
+                  ) ?? false;
+                const noteKey =
+                  model.notice === 'stale'
+                    ? 'sh.rx.added.olderlink'
+                    : ticked.has(key) || (hasBaseline && !onList)
+                      ? 'sh.rx.added.home'
+                      : onList
+                        ? 'sh.rx.added.lines'
+                        : 'sh.rx.added.unlisted';
                 return (
                   <div
                     key={key}
@@ -659,6 +686,7 @@ export function ShareReceivePage() {
                     data-testid={`receive-added-${index}`}
                     data-food={line.food}
                     data-unit={line.unit}
+                    data-note={noteKey}
                   >
                     <span className="edo-receive-box" aria-hidden="true">
                       ✓
@@ -667,6 +695,7 @@ export function ShareReceivePage() {
                       <bdi>{name}</bdi>
                     </span>
                     <span className="edo-cap">{amountLabel}</span>
+                    <span className="edo-cap">{t(noteKey)}</span>
                   </div>
                 );
               }
