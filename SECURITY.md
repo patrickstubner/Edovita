@@ -23,7 +23,7 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ## Security review E17f (weight log and trend chart, issue #82)
 
-Reviewed against base `main` `d0f7edca517dbb3413a0035038d973be2c4e838f`. No new dependencies. No network calls. CSP unchanged. The chart is hand-drawn SVG. Weight and the remembered goal stay in IndexedDB on the device (ADR-004).
+Reviewed against base `main` `cfc77f0bb2d14477006aba41c9204c4c81b8a17e`. No new dependencies. No network calls. CSP unchanged. The chart is hand-drawn SVG. Weight and the remembered goal stay in IndexedDB on the device (ADR-004).
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
@@ -34,9 +34,24 @@ Reviewed against base `main` `d0f7edca517dbb3413a0035038d973be2c4e838f`. No new 
 | 5 | Error messages | A failed save or wipe shows the existing generic storage code. Weights, names, and stacks are not logged. | no finding | None. |
 | 6 | Attack surface | No new endpoint, redirect, or cache rule. The chart does not build HTML from the weight value. `goalBeforeLoseBlock` cannot name any goal other than `lose`. Dexie stays schema v6. `pnpm run security:check` passed for `dist/` and `dist-pages/`. Playwright J15: 0 CSP violations. `gitleaks 8.30.1` (`dir` and `git`): 0 leaks. | no finding | None. |
 
+## Security review E15g (same-snapshot dedup, issue #67)
+
+Reviewed against base `main` `d0f7edca517dbb3413a0035038d973be2c4e838f` (E15e receive preview merged). No new dependencies. No signing (issue #68). Prototype `prototype/` is unchanged. Dexie stays schema v6.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | The fragment is still parsed only by `parseShareImport`. Rejection codes are unchanged. Contribution lines stored on the receive log are allow-listed `(food, unit, amount)` values; reserved keys, unknown units, and non-finite amounts are dropped. Banners and names are React text. No `innerHTML`. Sender names are NFC-normalized. Parse still accepts a name only when `cleanShareName` would leave it unchanged. Apostrophes, diacritics, and the reserved-key rules from the sender-name review stay. | no finding | Keep the unverified-name hint whenever "From {name}" is shown. |
+| 2 | Secrets and personal data | Confirm still writes shopping lines and the receive log on this device only. The log may now keep the amounts last contributed for that share id. Those rows stay out of export, plan transfer, shopping share, QR, and `localStorage`. A successful confirm clears the in-memory fragment. No health fields are added. | no finding | None. |
+| 3 | Access control | Device-only. Viewing, cancel, and a second confirm of the same or an older revision write nothing. A higher revision is an explicit confirm and replaces that share's recorded contribution instead of summing both versions. "Add again" is a separate control, not the primary button. No account and no server. | no finding | Do not put "Add again" next to the primary action. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. No new CDN or workflow permissions. | no finding | None. |
+| 5 | Error messages | Rejection text and storage failures stay on the existing fixed copy. They do not echo the payload, the name, or a stack. A failed combined write leaves both tables unchanged. | no finding | None. |
+| 6 | Attack surface | No new route. The service worker rules and CSP are unchanged. `security:check` passed for `dist/` and `dist-pages/`. Shopping lines and the receive log are written in one Dexie transaction over those two tables, so a failed log write does not keep a shopping edit that the page would then roll back from a stale copy. | no finding | A display name is still not authenticity. |
+
+---
+
 ## Security review E15e (receive preview, issue #65)
 
-Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (includes merged E17e). No new dependencies. The shared plan is not imported. Issue #67 (blocking a second confirm) and issue #68 (signing) are not implemented. Prototype `prototype/` is unchanged.
+Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (includes merged E17e). No new dependencies. The shared plan is not imported. Issue #67 is E15g (merged in #96). Issue #68 (signing) is not implemented. Prototype `prototype/` is unchanged.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
@@ -45,7 +60,7 @@ Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (include
 | 3 | Access control | Device-only. Viewing and cancel write nothing. Confirm is explicit. A link cannot be revoked over the network. No account and no server. | no finding | None. |
 | 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. No new CDN or workflow permissions. | no finding | None. |
 | 5 | Error messages | The rejection line is "Link rejected ({code}). Nothing was saved." Storage failures use the existing generic write message. They do not echo the payload, the name, or a stack. | no finding | None. |
-| 6 | Attack surface | New route `#/geteilt`. The service worker does not cache `#/einkauf#import=` or `#/geteilt#import=` as a shell variant; navigation still uses `index.html`. CSP is unchanged. `security:check` passed for `dist/` and `dist-pages/`. A second confirm of the same version can still sum amounts; the banner warns, and #67 is the follow-up. | low (known) | A display name is not authenticity. The unverified hint stays mandatory. Do not treat the already-added banner as a write lock. |
+| 6 | Attack surface | New route `#/geteilt`. The service worker does not cache `#/einkauf#import=` or `#/geteilt#import=` as a shell variant; navigation still uses `index.html`. CSP is unchanged. `security:check` passed for `dist/` and `dist-pages/`. A second confirm of the same version is handled by E15g (#96): the primary action does not sum it again. | low (known) | A display name is not authenticity. The unverified hint stays mandatory. Do not treat the already-added banner as a write lock. |
 
 ---
 

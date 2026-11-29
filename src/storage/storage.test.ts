@@ -1171,6 +1171,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
       ratings: memBase.ratings,
       plan: memBase.plan,
       shareHistory: memBase.shareHistory,
+      confirmReceivedShare: (input) => memBase.confirmReceivedShare(input),
     };
     const fallbackOk = await importAll(
       fallbackBundle,
@@ -1764,6 +1765,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
       ratings: memFallback.ratings,
       plan: memFallback.plan,
       shareHistory: memFallback.shareHistory,
+      confirmReceivedShare: (input) => memFallback.confirmReceivedShare(input),
     };
     await wipeAll(plainBundle);
     expect(await plainBundle.profile.getStored(fixedNow)).toBeNull();
@@ -1981,6 +1983,57 @@ describe('E15c: device-only share history', () => {
       { date: '2026-11-27', kg: 71.5 },
     ]);
     expect((await again.shareHistory.get()).hist[0]?.sid).toBe(sid);
+  });
+
+  it('rolls back a received share when the receive-log write fails', async () => {
+    const nowIso = '2026-11-29T08:00:00.000Z';
+    const salt: ShoppingItem = {
+      id: 'salt__g',
+      food: asFoodId('salt'),
+      amount: 4,
+      unit: 'g',
+      qtyHave: 4,
+      qtyPlan: 0,
+      qtyExtra: 4,
+      state: 'home',
+      fromRecipes: [],
+      recipesPlan: [],
+      recipesExtra: [],
+      addedAt: nowIso,
+    };
+    const input = {
+      sid: 'srollback1',
+      rev: 1,
+      lines: [{ food: 'rice', unit: 'g' as const, amount: 100 }],
+      mode: 'confirm' as const,
+      nowIso,
+    };
+
+    const memory = createMemoryStorage();
+    await memory.shopping.replaceAll([salt]);
+    memory.shareHistory.replace = async () => {
+      throw new Error('boom');
+    };
+    await expect(memory.confirmReceivedShare(input)).rejects.toMatchObject({
+      code: 'storage.error.write',
+    });
+    const memoryItems = await memory.shopping.list();
+    expect(memoryItems).toHaveLength(1);
+    expect(memoryItems[0]).toMatchObject({ food: 'salt', amount: 4, qtyHave: 4, state: 'home' });
+    expect((await memory.shareHistory.get()).rx).toEqual([]);
+
+    const dexie = createDexieStorage(nextDbName('rx-rollback'));
+    createdDbs.push(dexie.db);
+    await dexie.shopping.replaceAll([salt]);
+    const table = dexie.db.shareHistory;
+    table.put = (() => Promise.reject(new Error('boom'))) as unknown as typeof table.put;
+    await expect(dexie.confirmReceivedShare(input)).rejects.toMatchObject({
+      code: 'storage.error.write',
+    });
+    const dexieItems = await dexie.shopping.list();
+    expect(dexieItems).toHaveLength(1);
+    expect(dexieItems[0]).toMatchObject({ food: 'salt', amount: 4, qtyHave: 4 });
+    expect((await dexie.shareHistory.get()).rx).toEqual([]);
   });
 });
 

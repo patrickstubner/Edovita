@@ -26,6 +26,7 @@ import type {
   StorageBundle,
   StorageSnapshotPatch,
 } from './repositories.ts';
+import { confirmReceivedShareMemory } from './receiveConfirm.ts';
 import { MemoryShareHistoryRepository } from './shareHistoryRepository.ts';
 import {
   applyWeightDayChange,
@@ -353,6 +354,8 @@ export function createMemoryStorage(
       applyWeightDayChange(profile, journal, change, now),
     saveProfileWithTodayWeight: (next, today, now) =>
       saveProfileAndTodayWeight(profile, journal, next, today, now),
+    confirmReceivedShare: (input) =>
+      confirmReceivedShareMemory(shopping, shareHistory, input),
     wipeAll: async (): Promise<void> => {
       const prevSettings = await settings.getStored();
       const prevProfile = await profile.getStored();

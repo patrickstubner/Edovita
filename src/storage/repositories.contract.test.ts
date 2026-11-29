@@ -536,6 +536,81 @@ function runRepositoryContractSuite(
       });
     });
 
+    it('confirmReceivedShare writes the list and the log once, then diffs a higher revision', async () => {
+      const bundle = setup();
+      const sid = 'scontract1';
+      const nowIso = '2026-11-29T08:00:00.000Z';
+      const kept: ShoppingItem = {
+        id: 'broccoli__g',
+        food: asFoodId('broccoli'),
+        amount: 20,
+        unit: 'g',
+        qtyHave: 8,
+        qtyPlan: 0,
+        qtyExtra: 20,
+        state: 'home',
+        fromRecipes: [],
+        recipesPlan: [],
+        recipesExtra: [],
+        addedAt: nowIso,
+      };
+      await bundle.shopping.replaceAll([kept]);
+      const first = await bundle.confirmReceivedShare({
+        sid,
+        rev: 1,
+        lines: [
+          { food: 'rice', unit: 'g', amount: 300 },
+          { food: 'salmon', unit: 'g', amount: 200 },
+        ],
+        mode: 'confirm',
+        nowIso,
+      });
+      expect(first.action).toBe('wrote');
+      expect(first.items.find((entry) => entry.food === 'rice')?.amount).toBe(300);
+      expect(first.items.find((entry) => entry.food === 'broccoli')).toMatchObject({
+        amount: 20,
+        qtyHave: 8,
+        state: 'home',
+      });
+      expect((await bundle.shareHistory.get()).rx[0]).toMatchObject({ sid, rev: 1 });
+
+      const snapshot = await bundle.shopping.list();
+      const second = await bundle.confirmReceivedShare({
+        sid,
+        rev: 1,
+        lines: [
+          { food: 'rice', unit: 'g', amount: 300 },
+          { food: 'salmon', unit: 'g', amount: 200 },
+        ],
+        mode: 'confirm',
+        nowIso,
+      });
+      expect(second.action).toBe('noop');
+      expect(await bundle.shopping.list()).toEqual(snapshot);
+      expect((await bundle.shareHistory.get()).rx[0]?.rev).toBe(1);
+
+      const bumped = await bundle.confirmReceivedShare({
+        sid,
+        rev: 2,
+        lines: [
+          { food: 'rice', unit: 'g', amount: 300 },
+          { food: 'salmon', unit: 'g', amount: 50 },
+        ],
+        mode: 'confirm',
+        nowIso,
+      });
+      expect(bumped.action).toBe('wrote');
+      expect(bumped.items.find((entry) => entry.food === 'rice')?.amount).toBe(300);
+      expect(bumped.items.find((entry) => entry.food === 'salmon')?.amount).toBe(50);
+      expect((await bundle.shopping.list()).find((entry) => entry.food === 'salmon')?.amount).toBe(
+        50,
+      );
+      expect(
+        (await bundle.shopping.list()).find((entry) => entry.food === 'broccoli')?.qtyHave,
+      ).toBe(8);
+      expect((await bundle.shareHistory.get()).rx[0]?.rev).toBe(2);
+    });
+
     it('keeps an apostrophe in a recipient label and diacritics in the sender name', async () => {
       const { shareHistory } = setup();
       const saved = await shareHistory.recordShare({

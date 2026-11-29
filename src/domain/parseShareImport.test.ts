@@ -401,6 +401,28 @@ describe('encodeShareImport and parseShareImport', () => {
     expect(parseShareImport(fragmentOf(recipe({ from: 'a  b' }))).ok).toBe(false);
   });
 
+  it('normalizes sender names to NFC and still agrees with parse', () => {
+    const nfd = 'na\u0069\u0308ve';
+    expect(nfd.normalize('NFC')).toBe('naïve');
+    expect(cleanShareName(nfd)).toBe('naïve');
+    expect(cleanShareName(nfd)).not.toBe(nfd);
+    expect(parseShareImport(fragmentOf(recipe({ from: nfd }))).ok).toBe(false);
+    expect(cleanShareName('naïve')).toBe('naïve');
+    expect(cleanShareName("O'Brien")).toBe("O'Brien");
+    const encoded = encodeShareImport(recipe({ from: 'naïve' }));
+    expect(encoded.ok).toBe(true);
+    if (encoded.ok) {
+      const parsed = parseShareImport(encoded.value.fragment);
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok && parsed.value.kind === 'recipe') {
+        expect(parsed.value.from).toBe('naïve');
+      }
+    }
+    expect(cleanShareName('__proto__')).toBe('');
+    expect(cleanShareName('constructor')).toBe('');
+    expect(cleanShareName('prototype')).toBe('');
+  });
+
   it('keeps apostrophes and diacritics and agrees with cleanShareName', () => {
     const kept = ["O'Brien", 'naïve', 'Kitchen'];
     for (const name of kept) {

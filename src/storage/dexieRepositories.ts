@@ -22,6 +22,7 @@ import {
   DexieProfileRepository,
 } from './dexieHealthRepositories.ts';
 import { toGenericStorageError } from './errors.ts';
+import { confirmReceivedShareDexie } from './receiveConfirm.ts';
 import { DexieShareHistoryRepository } from './shareHistoryRepository.ts';
 import {
   applyWeightDayChange,
@@ -387,6 +388,7 @@ export function createDexieStorage(
       db.transaction('rw', db.profile, db.weightLog, () =>
         saveProfileAndTodayWeight(profile, journal, next, today, now),
       ),
+    confirmReceivedShare: (input) => confirmReceivedShareDexie(db, input),
     wipeAll: async (): Promise<void> => {
       try {
         await db.transaction(

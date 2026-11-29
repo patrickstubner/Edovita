@@ -120,6 +120,16 @@ test.describe('E15e receive preview', () => {
     await expect(recv.getByTestId(`shop-row-${foodB}__${unitB}`)).toHaveCount(0);
     await expect(recv.locator('[data-testid^="shop-row-"][data-state="open"]').first()).toBeVisible();
 
+    const openCount = await recv.locator('[data-testid^="shop-row-"][data-state="open"]').count();
+    await recv.goto(weekUrl);
+    await expect(recv.getByTestId('receive-banner-known')).toBeVisible();
+    await expect(recv.getByTestId('receive-add')).toHaveCount(0);
+    await expect(recv.getByTestId('receive-add-again')).toBeVisible();
+    await expect(recv.getByTestId('bottom-actions').getByTestId('receive-add-again')).toHaveCount(0);
+    await recv.getByTestId('receive-done').click();
+    await expect(recv).toHaveURL(/#\/einkauf/);
+    await expect(recv.locator('[data-testid^="shop-row-"][data-state="open"]')).toHaveCount(openCount);
+
     await page.getByTestId(`plan-add-${tomorrow}-dinner`).click();
     await page.getByTestId('plan-pick-oven_salmon').click();
     await page.getByTestId('plan-sheet-confirm').click();
