@@ -1,12 +1,18 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
+  DEFAULT_PROFILE,
   DEFAULT_SETTINGS,
+  WEIGHT_LOG_MAX_ENTRIES,
   asFoodId,
   asRecipeId,
+  todayLocalIso,
+  type Profile,
   type Settings,
   type ShoppingItem,
+  type WeightEntry,
 } from '../domain/index.ts';
 import {
+  StorageOperationError,
   createDexieStorage,
   createMemoryStorage,
   type DexieStorageBundle,
@@ -207,6 +213,156 @@ function runRepositoryContractSuite(
       await plan.clear();
       expect(await plan.get(fixedNow)).toEqual({ days: 5, items: [] });
     });
+
+    it('ProfileRepository: empty default, CRUD, update, sexForCalc "na" rejection, prototype guard, and clear (E17b)', async () => {
+      const { profile } = setup();
+      const fixedNow = new Date(2026, 10, 29, 12, 0, 0);
+
+      expect(await profile.getStored(fixedNow)).toBeNull();
+      expect(await profile.get(fixedNow)).toEqual(DEFAULT_PROFILE);
+
+      const saved = await profile.set(
+        {
+          id: 'primary',
+          name: 'Profile One',
+          birthDate: '1991-04-12',
+          sexForCalc: 'f',
+          heightCm: 168,
+          currentWeightKg: 70.4,
+          targetWeightKg: 64,
+          goal: 'lose',
+          pace: 'sustainable',
+          proteinTargetG: 120,
+          onboardingComplete: true,
+          pregnancySelfReport: true,
+          eatingDisorderRiskSelfReport: false,
+        },
+        fixedNow,
+      );
+      expect(saved.onboardingComplete).toBe(true);
+      expect(saved.goal).toBe('lose'); // pregnancy never blocks lose
+      expect(await profile.getStored(fixedNow)).toEqual(saved);
+      expect(await profile.get(fixedNow)).toEqual(saved);
+
+      // Partial update with 'na' strips sexForCalc and marks profile incomplete
+      const patched = await profile.update(
+        {
+          sexForCalc: 'na' as unknown as Profile['sexForCalc'],
+          onboardingComplete: true,
+        },
+        fixedNow,
+      );
+      expect(patched.sexForCalc).toBeUndefined();
+      expect(patched.onboardingComplete).toBe(false);
+
+      // Prototype-polluted or non-object inputs reject with generic G1 StorageOperationError
+      const polluted = JSON.parse('{"__proto__":{"x":1},"goal":"keep"}');
+      await expect(profile.set(polluted, fixedNow)).rejects.toMatchObject({
+        code: 'storage.error.invalid',
+        message: 'storage.error.invalid',
+      });
+      await expect(
+        profile.set(null as unknown as Profile, fixedNow),
+      ).rejects.toBeInstanceOf(StorageOperationError);
+      await expect(
+        profile.update(polluted as Partial<Profile>, fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.invalid',
+        message: 'storage.error.invalid',
+      });
+
+      await profile.clear();
+      expect(await profile.getStored(fixedNow)).toBeNull();
+      expect(await profile.get(fixedNow)).toEqual(DEFAULT_PROFILE);
+    });
+
+    it('JournalRepository: daily last-write-wins, sorting, validation, cap enforcement, replaceWeights, removeWeight, and clear (E17b)', async () => {
+      const { journal } = setup();
+      const fixedNow = new Date(2026, 10, 29, 12, 0, 0);
+
+      expect(await journal.listWeights(fixedNow)).toEqual([]);
+      expect(await journal.getWeight('2026-11-29', fixedNow)).toBeUndefined();
+      expect(await journal.getWeight('not-a-date', fixedNow)).toBeUndefined();
+
+      await journal.putWeight({ date: '2026-11-29', kg: 72.46 }, fixedNow);
+      await journal.putWeight({ date: '2026-11-27', kg: 73.1 }, fixedNow);
+      // Same local day overwrites previous entry (last write wins)
+      const updated = await journal.putWeight(
+        { date: '2026-11-29', kg: 72.1 },
+        fixedNow,
+      );
+      expect(updated).toEqual({ date: '2026-11-29', kg: 72.1 });
+      expect(await journal.getWeight('2026-11-29', fixedNow)).toEqual({
+        date: '2026-11-29',
+        kg: 72.1,
+      });
+      expect(await journal.listWeights(fixedNow)).toEqual([
+        { date: '2026-11-27', kg: 73.1 },
+        { date: '2026-11-29', kg: 72.1 },
+      ]);
+
+      // Invalid entries throw generic G1 error without leaking raw input values
+      await expect(
+        journal.putWeight({ date: '2026-11-30', kg: 71.2 }, fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.invalid',
+        message: 'storage.error.invalid',
+      });
+      await expect(
+        journal.putWeight({ date: '2026-11-28', kg: 12.3 }, fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.invalid',
+        message: 'storage.error.invalid',
+      });
+
+      // Invalid removeWeight date is a no-op; valid date deletes entry
+      await journal.removeWeight('invalid');
+      expect(await journal.listWeights(fixedNow)).toHaveLength(2);
+      await journal.removeWeight('2026-11-27');
+      expect(await journal.listWeights(fixedNow)).toEqual([
+        { date: '2026-11-29', kg: 72.1 },
+      ]);
+
+      // replaceWeights rejects non-array / polluted inputs with generic G1 error
+      await expect(
+        journal.replaceWeights(
+          'bad' as unknown as readonly WeightEntry[],
+          fixedNow,
+        ),
+      ).rejects.toMatchObject({ code: 'storage.error.invalid' });
+      await expect(
+        journal.replaceWeights(
+          [JSON.parse('{"__proto__":{"p":1},"date":"2026-11-28","kg":70}')],
+          fixedNow,
+        ),
+      ).rejects.toMatchObject({ code: 'storage.error.invalid' });
+
+      // replaceWeights handles empty array and cap enforcement
+      expect(await journal.replaceWeights([], fixedNow)).toEqual([]);
+      const bulk = Array.from(
+        { length: WEIGHT_LOG_MAX_ENTRIES },
+        (_, idx) => ({
+          date: todayLocalIso(new Date(2024, 0, 1 + idx)),
+          kg: 75,
+        }),
+      );
+      await journal.replaceWeights(bulk, fixedNow);
+      expect(await journal.listWeights(fixedNow)).toHaveLength(
+        WEIGHT_LOG_MAX_ENTRIES,
+      );
+      // Adding one more entry prunes the oldest entry to maintain cap
+      await journal.putWeight({ date: '2026-11-29', kg: 74.5 }, fixedNow);
+      const afterCap = await journal.listWeights(fixedNow);
+      expect(afterCap).toHaveLength(WEIGHT_LOG_MAX_ENTRIES);
+      expect(afterCap[0]?.date).toBe('2024-01-02');
+      expect(afterCap[afterCap.length - 1]).toEqual({
+        date: '2026-11-29',
+        kg: 74.5,
+      });
+
+      await journal.clear();
+      expect(await journal.listWeights(fixedNow)).toEqual([]);
+    });
   });
 }
 
@@ -216,6 +372,8 @@ runRepositoryContractSuite('Memory*Repository', () => {
     bundle,
     teardown: async () => {
       await bundle.settings.clear();
+      await bundle.profile.clear();
+      await bundle.journal.clear();
       await bundle.shopping.clear();
       await bundle.ratings.clear();
       await bundle.plan.clear();

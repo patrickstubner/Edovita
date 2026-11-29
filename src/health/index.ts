@@ -115,3 +115,11 @@ export {
   type SafetyFlags,
   type SafetyFlagsInput,
 } from './safety.ts';
+
+export {
+  computeProfileTargets,
+  evaluateProfileSafety,
+  profilePaceToPaceMode,
+  type ProfileTargetsErrorCode,
+  type ProfileTargetsResult,
+} from './profileTargets.ts';

@@ -1,26 +1,45 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
+  DEFAULT_PROFILE,
+  WEIGHT_LOG_MAX_ENTRIES,
   asFoodId,
   asRecipeId,
   coerceQtyHave,
   coerceShoppingItem,
+  parsePlanExportBundle,
+  parseShopImport,
+  todayLocalIso,
+  type Profile,
   type Settings,
   type ShoppingItem,
 } from '../domain/index.ts';
 import {
+  encodeShoppingListFragment,
+  formatShareText,
+  groupItems,
+} from '../shopping/index.ts';
+import {
+  CURRENT_DB_VERSION,
   EDOVITA_MIGRATIONS,
   EDOVITA_SCHEMA_V1,
   EdovitaDb,
+  MemoryJournalRepository,
+  MemoryProfileRepository,
+  StorageOperationError,
   coerceSettings,
   createDexieStorage,
+  createMemoryStorage,
   exportAll,
   exportPlanTransferBundle,
   importAll,
   importPlanTransferBundle,
+  isStorageQuotaError,
   settingsSchema,
+  toGenericStorageError,
   wipeAll,
   type DexieStorageBundle,
   type SchemaMigration,
+  type StorageBundle,
 } from './index.ts';
 
 const createdDbs: EdovitaDb[] = [];
@@ -577,11 +596,11 @@ describe('Speicher: Neuladen, Coercion, Export/Import/Wipe und Migrationen (E3)'
     await oldDb.ratings.put({ recipeId: 'pho', stars: 5 });
     oldDb.close();
 
-    // Mit aktuellem v4-Schema öffnen
+    // Open with current v5 schema
     const upgraded = createDexieStorage(dbName);
     createdDbs.push(upgraded.db);
 
-    expect(upgraded.db.verno).toBe(4);
+    expect(upgraded.db.verno).toBe(CURRENT_DB_VERSION);
     expect((await upgraded.settings.get()).uiLang).toBe('de');
     expect(await upgraded.ratings.getRating('pho')).toBe(5);
     expect(await upgraded.plan.get()).toEqual({ days: 5, items: [] });
@@ -609,7 +628,7 @@ describe('Speicher: Neuladen, Coercion, Export/Import/Wipe und Migrationen (E3)'
     const upgraded = createDexieStorage(dbName);
     createdDbs.push(upgraded.db);
 
-    expect(upgraded.db.verno).toBe(4);
+    expect(upgraded.db.verno).toBe(CURRENT_DB_VERSION);
     const list = await upgraded.shopping.list();
     expect(list).toHaveLength(1);
     const potato = list[0]!;
@@ -772,5 +791,746 @@ describe('Speicher: Neuladen, Coercion, Export/Import/Wipe und Migrationen (E3)'
     const importedPotato = importedShop.find((it) => it.food === 'potato');
     expect(importedPotato?.qtyPlan).toBe(1000);
     expect(importedPotato?.qtyHave).toBe(250);
+  });
+});
+
+describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safety, and G-data isolation', () => {
+  const fixedNow = new Date(2026, 10, 29, 12, 0, 0);
+
+  const sampleProfile: Profile = {
+    id: 'primary',
+    name: 'Test Profile',
+    birthDate: '1991-06-18',
+    sexForCalc: 'f',
+    heightCm: 168,
+    currentWeightKg: 71.5,
+    targetWeightKg: 64,
+    goal: 'lose',
+    pace: 'custom_kcal',
+    customKcal: 1150,
+    customKcalConfirmedAt: '2026-11-28T08:30:00.000Z',
+    customKcalConfirmedAtKcal: 1150,
+    proteinTargetG: 120,
+    onboardingComplete: true,
+    pregnancySelfReport: true,
+    eatingDisorderRiskSelfReport: false,
+  };
+
+  it('migrates Dexie v4 -> v5 cleanly: preserves all v4 tables and initializes empty profile & weightLog', async () => {
+    const dbName = nextDbName('mig_v4_v5');
+    const today = todayLocalIso(fixedNow);
+
+    // 1. Seed a v4 database with settings, shopping, ratings, saved, and plan
+    const v4Db = new EdovitaDb(
+      dbName,
+      EDOVITA_MIGRATIONS.filter((m) => m.version <= 4),
+    );
+    await v4Db.settings.put({
+      key: 'current',
+      value: {
+        uiLang: 'de',
+        secondLang: 'ja',
+        theme: 'dark',
+        sound: false,
+        hymn: 'H5',
+      },
+    });
+    await v4Db.shopping.put({
+      id: 'oats__g',
+      food: asFoodId('oats'),
+      amount: 200,
+      unit: 'g',
+      qtyPlan: 200,
+      qtyExtra: 0,
+      qtyHave: 50,
+      state: 'open',
+      fromRecipes: [asRecipeId('birchermuesli')],
+      recipesPlan: [asRecipeId('birchermuesli')],
+      recipesExtra: [],
+      addedAt: '2026-11-28T10:00:00.000Z',
+    });
+    await v4Db.ratings.put({ recipeId: 'birchermuesli', stars: 5 });
+    await v4Db.saved.put({
+      recipeId: 'birchermuesli',
+      savedAt: '2026-11-28T10:00:00.000Z',
+    });
+    await v4Db.plan.put({
+      key: 'current',
+      value: {
+        days: 5,
+        items: [
+          {
+            id: 'pv4001',
+            date: today,
+            slot: 'breakfast',
+            recipeId: asRecipeId('birchermuesli'),
+            portions: 2,
+          },
+        ],
+      },
+    });
+    v4Db.close();
+
+    // 2. Open with production v5 migrations
+    const upgraded = createDexieStorage(dbName);
+    createdDbs.push(upgraded.db);
+
+    expect(upgraded.db.verno).toBe(5);
+    expect(await upgraded.settings.get()).toEqual({
+      uiLang: 'de',
+      secondLang: 'ja',
+      theme: 'dark',
+      sound: false,
+      hymn: 'H5',
+    });
+    expect(await upgraded.shopping.list()).toHaveLength(1);
+    expect(await upgraded.ratings.getRating('birchermuesli')).toBe(5);
+    expect(await upgraded.ratings.isSaved('birchermuesli')).toBe(true);
+    expect((await upgraded.plan.get(fixedNow)).items).toHaveLength(1);
+
+    // New v5 tables start empty / incomplete profile
+    expect(await upgraded.profile.getStored(fixedNow)).toBeNull();
+    expect(await upgraded.profile.get(fixedNow)).toEqual(DEFAULT_PROFILE);
+    expect(await upgraded.journal.listWeights(fixedNow)).toEqual([]);
+
+    // Writing G-data onto the migrated DB persists cleanly across reload
+    await upgraded.profile.set(sampleProfile, fixedNow);
+    await upgraded.journal.putWeight({ date: today, kg: 71.5 }, fixedNow);
+    upgraded.db.close();
+
+    const reopened = createDexieStorage(dbName);
+    createdDbs.push(reopened.db);
+    expect(await reopened.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await reopened.journal.listWeights(fixedNow)).toEqual([
+      { date: today, kg: 71.5 },
+    ]);
+    // Health data must NEVER touch localStorage
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('exportAll -> wipeAll -> importAll round-trips profile and weightLog atomically and clears IndexedDB & localStorage', async () => {
+    const dbName = nextDbName('e17b_roundtrip');
+    const storage = createDexieStorage(dbName);
+    createdDbs.push(storage.db);
+
+    window.localStorage.setItem('edovita.lang', 'de');
+    window.localStorage.setItem('other.app', 'stay');
+
+    await storage.profile.set(sampleProfile, fixedNow);
+    await storage.journal.putWeight({ date: '2026-11-27', kg: 72.1 }, fixedNow);
+    await storage.journal.putWeight({ date: '2026-11-29', kg: 71.5 }, fixedNow);
+
+    // Health data never written to localStorage
+    expect(window.localStorage.getItem('edovita.profile')).toBeNull();
+    expect(window.localStorage.getItem('edovita.weightLog')).toBeNull();
+
+    const exported = await exportAll(storage, { now: () => fixedNow });
+    expect(exported.data.profile).toEqual(sampleProfile);
+    expect(exported.data.weightLog).toEqual([
+      { date: '2026-11-27', kg: 72.1 },
+      { date: '2026-11-29', kg: 71.5 },
+    ]);
+
+    await wipeAll(storage, { db: storage.db });
+    expect(await storage.profile.getStored(fixedNow)).toBeNull();
+    expect(await storage.profile.get(fixedNow)).toEqual(DEFAULT_PROFILE);
+    expect(await storage.journal.listWeights(fixedNow)).toEqual([]);
+    expect(window.localStorage.getItem('edovita.lang')).toBeNull();
+    expect(window.localStorage.getItem('other.app')).toBe('stay');
+
+    // Import restores profile and weightLog
+    const restored = await importAll(
+      storage,
+      JSON.stringify(exported),
+      undefined,
+      { now: fixedNow },
+    );
+    expect(restored.ok).toBe(true);
+    expect(await storage.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await storage.journal.listWeights(fixedNow)).toEqual([
+      { date: '2026-11-27', kg: 72.1 },
+      { date: '2026-11-29', kg: 71.5 },
+    ]);
+
+    // Importing profile: null clears the stored profile cleanly
+    const clearProfileRes = await importAll(
+      storage,
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: { profile: null, weightLog: [] },
+      },
+      undefined,
+      { now: fixedNow },
+    );
+    expect(clearProfileRes.ok).toBe(true);
+    expect(await storage.profile.getStored(fixedNow)).toBeNull();
+    expect(await storage.journal.listWeights(fixedNow)).toEqual([]);
+  });
+
+  it('rejects invalid G-data on importAll (sexForCalc "na", standalone age, blocked lose, future weight) without mutating existing data', async () => {
+    const dbName = nextDbName('e17b_reject_invalid');
+    const storage = createDexieStorage(dbName);
+    createdDbs.push(storage.db);
+
+    await storage.profile.set(sampleProfile, fixedNow);
+    await storage.journal.putWeight({ date: '2026-11-28', kg: 71.8 }, fixedNow);
+
+    const invalidPayloads: unknown[] = [
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: { profile: { ...sampleProfile, sexForCalc: 'na' } },
+      },
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: { profile: { ...sampleProfile, age: 35 } },
+      },
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: { profile: { ...sampleProfile, activityLevel: 1.6 } },
+      },
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: {
+            ...sampleProfile,
+            heightCm: 180,
+            currentWeightKg: 54,
+            goal: 'lose',
+          },
+        },
+      },
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: { weightLog: [{ date: '2026-11-30', kg: 71.0 }] },
+      },
+      JSON.stringify({
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: { profile: sampleProfile, weightLog: [{ date: '2026-11-28', kg: 10 }] },
+      }),
+    ];
+
+    for (const payload of invalidPayloads) {
+      expect(
+        await importAll(storage, payload, undefined, { now: fixedNow }),
+      ).toEqual({ ok: false, error: 'schema' });
+    }
+
+    expect(await storage.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await storage.journal.listWeights(fixedNow)).toEqual([
+      { date: '2026-11-28', kg: 71.8 },
+    ]);
+  });
+
+  it('G2 atomic rollback leaves profile and weightLog untouched on Dexie, Memory, and fallback import failures', async () => {
+    // 1. Dexie transaction rollback when weightLog.bulkPut throws QuotaExceededError
+    const dbName = nextDbName('e17b_dexie_rollback');
+    const dexie = createDexieStorage(dbName);
+    createdDbs.push(dexie.db);
+
+    await dexie.profile.set(sampleProfile, fixedNow);
+    await dexie.journal.putWeight({ date: '2026-11-28', kg: 71.8 }, fixedNow);
+
+    const origBulkPut = dexie.db.weightLog.bulkPut.bind(dexie.db.weightLog);
+    dexie.db.weightLog.bulkPut = (() => {
+      const err = new Error('Quota exceeded');
+      err.name = 'QuotaExceededError';
+      throw err;
+    }) as typeof dexie.db.weightLog.bulkPut;
+
+    try {
+      const res = await importAll(
+        dexie,
+        {
+          format: 1,
+          exportedAt: fixedNow.toISOString(),
+          data: {
+            profile: { ...sampleProfile, name: 'Changed' },
+            weightLog: [{ date: '2026-11-29', kg: 70.0 }],
+          },
+        },
+        undefined,
+        { now: fixedNow },
+      );
+      expect(res).toEqual({ ok: false, error: 'write' });
+    } finally {
+      dexie.db.weightLog.bulkPut = origBulkPut;
+    }
+
+    expect(await dexie.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await dexie.journal.listWeights(fixedNow)).toEqual([
+      { date: '2026-11-28', kg: 71.8 },
+    ]);
+
+    // 2. MemoryStorageBundle applyImport rollback (both when prevProfile is set and when null)
+    const mem = createMemoryStorage();
+    await mem.profile.set(sampleProfile, fixedNow);
+    await mem.journal.putWeight({ date: '2026-11-28', kg: 71.8 }, fixedNow);
+    const origReplaceWeights = mem.journal.replaceWeights.bind(mem.journal);
+    let failOnce = true;
+    mem.journal.replaceWeights = async (entries, now) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new StorageOperationError('storage.error.quota');
+      }
+      return origReplaceWeights(entries, now);
+    };
+    const memFail = await importAll(
+      mem,
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: null,
+          weightLog: [{ date: '2026-11-29', kg: 70.0 }],
+        },
+      },
+      undefined,
+      { now: fixedNow },
+    );
+    expect(memFail).toEqual({ ok: false, error: 'write' });
+    expect(await mem.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await mem.journal.listWeights(fixedNow)).toEqual([
+      { date: '2026-11-28', kg: 71.8 },
+    ]);
+
+    // Also test Memory rollback when prevProfile was null
+    await mem.profile.clear();
+    failOnce = true;
+    const memFailFromNull = await importAll(
+      mem,
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: sampleProfile,
+          weightLog: [{ date: '2026-11-29', kg: 70.0 }],
+        },
+      },
+      undefined,
+      { now: fixedNow },
+    );
+    expect(memFailFromNull).toEqual({ ok: false, error: 'write' });
+    expect(await mem.profile.getStored(fixedNow)).toBeNull();
+
+    // 3. Fallback importAll without applyImport: success + rollback
+    const memBase = createMemoryStorage();
+    const fallbackBundle: StorageBundle = {
+      settings: memBase.settings,
+      profile: memBase.profile,
+      journal: memBase.journal,
+      shopping: memBase.shopping,
+      ratings: memBase.ratings,
+      plan: memBase.plan,
+    };
+    const fallbackOk = await importAll(
+      fallbackBundle,
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: sampleProfile,
+          weightLog: [{ date: '2026-11-28', kg: 71.8 }],
+        },
+      },
+      undefined,
+      { now: fixedNow },
+    );
+    expect(fallbackOk.ok).toBe(true);
+    expect(await fallbackBundle.profile.getStored(fixedNow)).toEqual(
+      sampleProfile,
+    );
+
+    const fallbackClearProfile = await importAll(
+      fallbackBundle,
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: { profile: null },
+      },
+      undefined,
+      { now: fixedNow },
+    );
+    expect(fallbackClearProfile.ok).toBe(true);
+    expect(await fallbackBundle.profile.getStored(fixedNow)).toBeNull();
+
+    // Rollback on fallback when prevProfile is null and when prevProfile is set
+    const origFallbackReplace = fallbackBundle.journal.replaceWeights.bind(
+      fallbackBundle.journal,
+    );
+    let failFallback = true;
+    fallbackBundle.journal.replaceWeights = async (entries, now) => {
+      if (failFallback) {
+        failFallback = false;
+        throw new Error('Write failed');
+      }
+      return origFallbackReplace(entries, now);
+    };
+    const fbFailNull = await importAll(
+      fallbackBundle,
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: sampleProfile,
+          weightLog: [{ date: '2026-11-29', kg: 70 }],
+        },
+      },
+      undefined,
+      { now: fixedNow },
+    );
+    expect(fbFailNull).toEqual({ ok: false, error: 'write' });
+    expect(await fallbackBundle.profile.getStored(fixedNow)).toBeNull();
+
+    await fallbackBundle.profile.set(sampleProfile, fixedNow);
+    failFallback = true;
+    const fbFailSet = await importAll(
+      fallbackBundle,
+      {
+        format: 1,
+        exportedAt: fixedNow.toISOString(),
+        data: {
+          profile: null,
+          weightLog: [{ date: '2026-11-29', kg: 70 }],
+        },
+      },
+      undefined,
+      { now: fixedNow },
+    );
+    expect(fbFailSet).toEqual({ ok: false, error: 'write' });
+    expect(await fallbackBundle.profile.getStored(fixedNow)).toEqual(
+      sampleProfile,
+    );
+  });
+
+  it('G1 generic storage errors never expose raw health values or stacks (errors.ts, Dexie*, Memory*)', async () => {
+    // errors.ts branch coverage
+    expect(isStorageQuotaError(null)).toBe(false);
+    expect(isStorageQuotaError('boom')).toBe(false);
+    expect(isStorageQuotaError(new Error('normal'))).toBe(false);
+    expect(isStorageQuotaError({ name: 'QuotaExceededError' })).toBe(true);
+    expect(isStorageQuotaError({ code: 22 })).toBe(true);
+    expect(
+      isStorageQuotaError({ inner: { name: 'QuotaExceededError' } }),
+    ).toBe(true);
+    expect(isStorageQuotaError({ inner: { code: 22 } })).toBe(true);
+    expect(isStorageQuotaError({ inner: { name: 'OtherError' } })).toBe(false);
+
+    const existing = new StorageOperationError('storage.error.invalid');
+    expect(toGenericStorageError(existing, 'write')).toBe(existing);
+    expect(toGenericStorageError({ name: 'QuotaExceededError' }, 'write')).toMatchObject({
+      code: 'storage.error.quota',
+      name: 'QuotaExceededError',
+      message: 'storage.error.quota',
+    });
+    expect(toGenericStorageError(new Error('RAW_SENSITIVE_DOB_1991'), 'read')).toMatchObject({
+      code: 'storage.error.read',
+      name: 'StorageOperationError',
+      message: 'storage.error.read',
+    });
+    expect(toGenericStorageError(new Error('RAW_SENSITIVE_KG_71.5'), 'write')).toMatchObject({
+      code: 'storage.error.write',
+      name: 'StorageOperationError',
+      message: 'storage.error.write',
+    });
+
+    // Memory constructors coerce initial raw data & enforce cap
+    const memProfileInit = new MemoryProfileRepository({
+      ...sampleProfile,
+      sexForCalc: 'na',
+    });
+    expect((await memProfileInit.getStored(fixedNow))?.sexForCalc).toBeUndefined();
+
+    const oversizedInit = Array.from(
+      { length: WEIGHT_LOG_MAX_ENTRIES + 3 },
+      (_, idx) => ({
+        date: todayLocalIso(new Date(2024, 0, 1 + idx)),
+        kg: 72,
+      }),
+    );
+    const memJournalInit = new MemoryJournalRepository([
+      ...oversizedInit,
+      { date: 'invalid', kg: 999 },
+    ]);
+    expect(await memJournalInit.listWeights(fixedNow)).toHaveLength(
+      WEIGHT_LOG_MAX_ENTRIES,
+    );
+    // Corrupt raw row in MemoryJournalRepository returns undefined on getWeight
+    (
+      memJournalInit as unknown as { weights: Map<string, unknown> }
+    ).weights.set('2026-11-28', { date: '2026-11-28', kg: 999 });
+    expect(await memJournalInit.getWeight('2026-11-28', fixedNow)).toBeUndefined();
+
+    // DexieProfileRepository & DexieJournalRepository wrap DB failures generically
+    const dbName = nextDbName('e17b_g1_errors');
+    const storage = createDexieStorage(dbName);
+    createdDbs.push(storage.db);
+
+    // Corrupt weightLog row in IndexedDB -> getWeight returns undefined safely
+    await storage.db.weightLog.put({ date: '2026-11-28', kg: 999 });
+    expect(await storage.journal.getWeight('2026-11-28', fixedNow)).toBeUndefined();
+
+    const leakErr = new Error('SECRET_HEALTH_PAYLOAD_71.5kg_1991-06-18');
+    const quotaErr = Object.assign(new Error('SECRET_QUOTA_DATA'), {
+      name: 'QuotaExceededError',
+    });
+
+    // Profile getStored / set / clear failures
+    const origProfileGet = storage.db.profile.get.bind(storage.db.profile);
+    const origProfilePut = storage.db.profile.put.bind(storage.db.profile);
+    const origProfileClear = storage.db.profile.clear.bind(storage.db.profile);
+    storage.db.profile.get = (() => {
+      throw leakErr;
+    }) as typeof storage.db.profile.get;
+    storage.db.profile.put = (() => {
+      throw quotaErr;
+    }) as typeof storage.db.profile.put;
+    storage.db.profile.clear = (() => {
+      throw leakErr;
+    }) as typeof storage.db.profile.clear;
+
+    try {
+      await expect(storage.profile.getStored(fixedNow)).rejects.toMatchObject({
+        code: 'storage.error.read',
+        message: 'storage.error.read',
+      });
+      await expect(
+        storage.profile.set(sampleProfile, fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.quota',
+        message: 'storage.error.quota',
+      });
+      await expect(storage.profile.clear()).rejects.toMatchObject({
+        code: 'storage.error.write',
+        message: 'storage.error.write',
+      });
+    } finally {
+      storage.db.profile.get = origProfileGet;
+      storage.db.profile.put = origProfilePut;
+      storage.db.profile.clear = origProfileClear;
+    }
+
+    // Journal listWeights / getWeight / putWeight / replaceWeights / removeWeight / clear failures
+    const origToArray = storage.db.weightLog.toArray.bind(storage.db.weightLog);
+    const origWeightGet = storage.db.weightLog.get.bind(storage.db.weightLog);
+    const origWeightDelete = storage.db.weightLog.delete.bind(
+      storage.db.weightLog,
+    );
+    const origWeightClear = storage.db.weightLog.clear.bind(
+      storage.db.weightLog,
+    );
+    const origTx = storage.db.transaction.bind(storage.db);
+
+    storage.db.weightLog.toArray = (() => {
+      throw leakErr;
+    }) as typeof storage.db.weightLog.toArray;
+    storage.db.weightLog.get = (() => {
+      throw leakErr;
+    }) as typeof storage.db.weightLog.get;
+    storage.db.weightLog.delete = (() => {
+      throw leakErr;
+    }) as typeof storage.db.weightLog.delete;
+    storage.db.weightLog.clear = (() => {
+      throw leakErr;
+    }) as typeof storage.db.weightLog.clear;
+    storage.db.transaction = (() => {
+      throw quotaErr;
+    }) as typeof storage.db.transaction;
+
+    try {
+      await expect(storage.journal.listWeights(fixedNow)).rejects.toMatchObject({
+        code: 'storage.error.read',
+        message: 'storage.error.read',
+      });
+      await expect(
+        storage.journal.getWeight('2026-11-28', fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.read',
+        message: 'storage.error.read',
+      });
+      await expect(
+        storage.journal.putWeight({ date: '2026-11-28', kg: 71.5 }, fixedNow),
+      ).rejects.toMatchObject({
+        code: 'storage.error.quota',
+        message: 'storage.error.quota',
+      });
+      await expect(
+        storage.journal.replaceWeights(
+          [{ date: '2026-11-28', kg: 71.5 }],
+          fixedNow,
+        ),
+      ).rejects.toMatchObject({
+        code: 'storage.error.quota',
+        message: 'storage.error.quota',
+      });
+      await expect(storage.journal.removeWeight('2026-11-28')).rejects.toMatchObject({
+        code: 'storage.error.write',
+        message: 'storage.error.write',
+      });
+      await expect(storage.journal.clear()).rejects.toMatchObject({
+        code: 'storage.error.write',
+        message: 'storage.error.write',
+      });
+    } finally {
+      storage.db.weightLog.toArray = origToArray;
+      storage.db.weightLog.get = origWeightGet;
+      storage.db.weightLog.delete = origWeightDelete;
+      storage.db.weightLog.clear = origWeightClear;
+      storage.db.transaction = origTx;
+    }
+  });
+
+  it('ADR-004 G-data exclusion: plan-transfer, shopping share, and QR reject or omit all health fields', async () => {
+    const dbName = nextDbName('e17b_gdata_exclusion');
+    const storage = createDexieStorage(dbName);
+    createdDbs.push(storage.db);
+
+    const today = todayLocalIso(fixedNow);
+    await storage.profile.set(sampleProfile, fixedNow);
+    await storage.journal.putWeight({ date: today, kg: 71.5 }, fixedNow);
+    await storage.plan.set(
+      {
+        days: 5,
+        items: [
+          {
+            id: 'pexcl1',
+            date: today,
+            slot: 'breakfast',
+            recipeId: asRecipeId('birchermuesli'),
+            portions: 2,
+          },
+        ],
+      },
+      fixedNow,
+    );
+    const shopItem: ShoppingItem = {
+      id: 'oats__g',
+      food: asFoodId('oats'),
+      amount: 120,
+      unit: 'g',
+      qtyPlan: 120,
+      qtyExtra: 0,
+      qtyHave: 0,
+      state: 'open',
+      fromRecipes: [asRecipeId('birchermuesli')],
+      recipesPlan: [asRecipeId('birchermuesli')],
+      recipesExtra: [],
+      addedAt: fixedNow.toISOString(),
+    };
+    await storage.shopping.upsert(shopItem);
+
+    const forbiddenGKeys = [
+      'profile',
+      'weightLog',
+      'birthDate',
+      'sexForCalc',
+      'heightCm',
+      'currentWeightKg',
+      'targetWeightKg',
+      'goal',
+      'pace',
+      'customKcal',
+      'proteinTargetG',
+      'pregnancySelfReport',
+      'eatingDisorderRiskSelfReport',
+      '1991-06-18',
+      '71.5',
+    ];
+
+    // 1. Plan-transfer export contains zero G-fields even when profile & weightLog are stored
+    const planTransfer = await exportPlanTransferBundle(storage, {
+      now: fixedNow,
+    });
+    const planTransferJson = JSON.stringify(planTransfer);
+    for (const token of forbiddenGKeys) {
+      expect(planTransferJson).not.toContain(token);
+    }
+
+    // 2. Plan-transfer parser strictly rejects any G-fields injected into edovita-plan-einkauf.json
+    const knownRecipeIds = new Set(['birchermuesli']);
+    const knownFoodIds = new Set(['oats']);
+    for (const gPatch of [
+      { profile: sampleProfile },
+      { weightLog: [{ date: today, kg: 71.5 }] },
+      { birthDate: '1991-06-18' },
+      { pregnancySelfReport: true },
+      { eatingDisorderRiskSelfReport: true },
+      { goal: 'lose', currentWeightKg: 71.5, heightCm: 168 },
+    ]) {
+      const injected = JSON.stringify({ ...planTransfer, ...gPatch });
+      expect(
+        parsePlanExportBundle(injected, {
+          knownRecipeIds,
+          knownFoodIds,
+          now: fixedNow,
+        }),
+      ).toEqual({ ok: false, error: 'schema' });
+    }
+
+    // 3. Shopping share text contains zero G-data
+    const grouped = groupItems([shopItem], () => 'pantry');
+    const shareText = formatShareText(grouped, {
+      title: 'Shopping list',
+      groupLabel: () => 'Pantry',
+      cartHeading: 'In cart',
+      homeHeading: 'At home',
+      itemName: () => 'Oats',
+      itemAmount: () => '120 g',
+      stateLabels: { open: ' ', cart: 'x', home: 'h' },
+    });
+    for (const token of forbiddenGKeys) {
+      expect(shareText).not.toContain(token);
+    }
+
+    // 4. QR encode emits zero G-fields, and QR parser omits any G-fields injected into payload
+    const qrFragment = encodeShoppingListFragment([shopItem], () => 'Oats');
+    const decodedQr = parseShopImport(qrFragment);
+    expect(decodedQr.ok).toBe(true);
+    if (decodedQr.ok) {
+      expect(JSON.stringify(decodedQr.value)).not.toContain('birthDate');
+      expect(JSON.stringify(decodedQr.value)).not.toContain('weightLog');
+    }
+
+    const craftedQrPayload = {
+      v: 1,
+      profile: sampleProfile,
+      weightLog: [{ date: today, kg: 71.5 }],
+      birthDate: '1991-06-18',
+      pregnancySelfReport: true,
+      items: [
+        {
+          id: 'oats',
+          n: 'Oats',
+          st: 'open',
+          a: 120,
+          u: 'g',
+          goal: 'lose',
+          currentWeightKg: 71.5,
+          eatingDisorderRiskSelfReport: true,
+        },
+      ],
+    };
+    const b64 = Buffer.from(JSON.stringify(craftedQrPayload), 'utf8')
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    const parsedCrafted = parseShopImport(`#/einkauf#import=${b64}`);
+    expect(parsedCrafted.ok).toBe(true);
+    if (parsedCrafted.ok) {
+      expect(parsedCrafted.value).toEqual([
+        { id: 'oats', name: 'Oats', st: 'open', amount: 120, unit: 'g' },
+      ]);
+      const serializedParsed = JSON.stringify(parsedCrafted.value);
+      for (const token of forbiddenGKeys) {
+        expect(serializedParsed).not.toContain(token);
+      }
+    }
   });
 });

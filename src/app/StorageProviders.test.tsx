@@ -286,6 +286,21 @@ describe('Separate storage providers with repository injection (ADR-001 Rule 6, 
 
     const failingBundle: StorageBundle = {
       settings: failingSettings,
+      profile: {
+        getStored: () => Promise.reject(readError),
+        get: () => Promise.reject(readError),
+        set: () => Promise.reject(quotaError),
+        update: () => Promise.reject(quotaError),
+        clear: () => Promise.reject(quotaError),
+      },
+      journal: {
+        listWeights: () => Promise.reject(readError),
+        getWeight: () => Promise.reject(readError),
+        putWeight: () => Promise.reject(quotaError),
+        replaceWeights: () => Promise.reject(quotaError),
+        removeWeight: () => Promise.reject(quotaError),
+        clear: () => Promise.reject(quotaError),
+      },
       shopping: failingShopping,
       ratings: failingRatings,
       plan: failingPlan,

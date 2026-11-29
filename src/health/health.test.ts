@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import type { Profile } from '../domain/types.ts';
 import {
   AGE_ADULT,
   AGE_MAX,
@@ -22,8 +23,10 @@ import {
   checkBirthDate,
   clampNumber,
   clampTargetWeight,
+  computeProfileTargets,
   evaluateCustomKcal,
   evaluatePaceVerdict,
+  evaluateProfileSafety,
   evaluateSafetyFlags,
   getGoalCopyKeys,
   isGoalType,
@@ -37,6 +40,7 @@ import {
   minTargetWeight,
   minWeight,
   normalizeProteinTarget,
+  profilePaceToPaceMode,
   type GoalType,
   type PaceMode,
   type SexForCalcInput,
@@ -818,5 +822,190 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
       calorieModeKey: 'kcal.mode.keep',
       protectionBanner: null,
     });
+  });
+
+  it('recomputes targets and safety flags on read from persisted Profile (E17b bridge)', () => {
+    const refDate = new Date(2026, 10, 29);
+
+    expect(profilePaceToPaceMode('sustainable')).toBe('sus');
+    expect(profilePaceToPaceMode('custom_rate')).toBe('own');
+    expect(profilePaceToPaceMode('custom_kcal')).toBe('kcal');
+
+    const baseProfile: Profile = {
+      id: 'primary',
+      name: '',
+      birthDate: '1990-05-15',
+      sexForCalc: 'm',
+      heightCm: 180,
+      currentWeightKg: 82,
+      targetWeightKg: 75,
+      goal: 'lose',
+      pace: 'sustainable',
+      proteinTargetG: 130,
+      onboardingComplete: true,
+    };
+
+    // Sustainable targets computed on read (with explicit and default referenceDate)
+    const sus = computeProfileTargets(baseProfile, refDate);
+    expect(sus.ok).toBe(true);
+    if (sus.ok) {
+      expect(sus.pal).toBe(PAL_FIXED);
+      expect(sus.proteinTargetG).toBe(130);
+    }
+    expect(computeProfileTargets(baseProfile).ok).toBe(true);
+
+    // Missing sexForCalc -> health.err.sex_required
+    expect(
+      computeProfileTargets({ ...baseProfile, sexForCalc: undefined }, refDate),
+    ).toEqual({ ok: false, error: 'health.err.sex_required' });
+
+    // Incomplete metrics -> health.err.incomplete_profile
+    expect(
+      computeProfileTargets({ ...baseProfile, birthDate: undefined }, refDate),
+    ).toEqual({ ok: false, error: 'health.err.incomplete_profile' });
+    expect(
+      computeProfileTargets({ ...baseProfile, heightCm: undefined }, refDate),
+    ).toEqual({ ok: false, error: 'health.err.incomplete_profile' });
+    expect(
+      computeProfileTargets(
+        { ...baseProfile, currentWeightKg: undefined },
+        refDate,
+      ),
+    ).toEqual({ ok: false, error: 'health.err.incomplete_profile' });
+
+    // Invalid DOB -> health.err.invalid_body_metrics
+    expect(
+      computeProfileTargets({ ...baseProfile, birthDate: '2020-01-01' }, refDate),
+    ).toEqual({ ok: false, error: 'health.err.invalid_body_metrics' });
+
+    // Custom kcal with confirmation (both explicit confirmedAtKcal and fallback to customKcal / null)
+    const confirmedExplicit = computeProfileTargets(
+      {
+        ...baseProfile,
+        sexForCalc: 'f',
+        pace: 'custom_kcal',
+        customKcal: 1100,
+        customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+        customKcalConfirmedAtKcal: 1100,
+      },
+      refDate,
+    );
+    expect(confirmedExplicit.ok).toBe(true);
+    if (confirmedExplicit.ok) {
+      expect(confirmedExplicit.goalKcal).toBe(1100);
+    }
+
+    const confirmedFallback = computeProfileTargets(
+      {
+        ...baseProfile,
+        sexForCalc: 'f',
+        pace: 'custom_kcal',
+        customKcal: 1100,
+        customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+      },
+      refDate,
+    );
+    expect(confirmedFallback.ok).toBe(true);
+    if (confirmedFallback.ok) {
+      expect(confirmedFallback.goalKcal).toBe(1100);
+    }
+
+    const confirmedMissingKcal = computeProfileTargets(
+      {
+        ...baseProfile,
+        sexForCalc: 'f',
+        pace: 'custom_kcal',
+        customKcal: undefined,
+        customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+      },
+      refDate,
+    );
+    expect(confirmedMissingKcal).toEqual({
+      ok: false,
+      error: 'health.err.invalid_custom_kcal',
+    });
+
+    // evaluateProfileSafety: missing metrics / invalid DOB -> null
+    expect(
+      evaluateProfileSafety({ ...baseProfile, birthDate: undefined }, refDate),
+    ).toBeNull();
+    expect(
+      evaluateProfileSafety({ ...baseProfile, birthDate: '2099-01-01' }, refDate),
+    ).toBeNull();
+
+    // evaluateProfileSafety: normal with default referenceDate
+    const normalSafety = evaluateProfileSafety(baseProfile);
+    expect(normalSafety?.doctorHint).toBe(false);
+    expect(normalSafety?.loseBlocked).toBe(false);
+
+    // evaluateProfileSafety: without sexForCalc and with out-of-range heightCm (bmrRes fails)
+    const noSexSafety = evaluateProfileSafety(
+      {
+        ...baseProfile,
+        sexForCalc: undefined,
+        pregnancySelfReport: true,
+        eatingDisorderRiskSelfReport: true,
+      },
+      refDate,
+    );
+    expect(noSexSafety?.doctorHint).toBe(true);
+    expect(noSexSafety?.loseBlocked).toBe(false);
+    expect(noSexSafety?.doctorHintReasons).toEqual([
+      'pregnancy',
+      'eating_disorder_risk',
+    ]);
+
+    const badHeightSafety = evaluateProfileSafety(
+      { ...baseProfile, heightCm: 100 },
+      refDate,
+    );
+    expect(badHeightSafety?.kcalBelowSafe).toBe(false);
+
+    // evaluateProfileSafety: custom_kcal below kcalSafe (unconfirmed, confirmed via explicit, confirmed fallback, missing customKcal)
+    const belowUnconfirmed = evaluateProfileSafety(
+      {
+        ...baseProfile,
+        pace: 'custom_kcal',
+        customKcal: 1200,
+      },
+      refDate,
+    );
+    expect(belowUnconfirmed?.kcalBelowSafe).toBe(true);
+    expect(belowUnconfirmed?.kcalAwaitingConfirmation).toBe(true);
+
+    const belowConfirmed = evaluateProfileSafety(
+      {
+        ...baseProfile,
+        pace: 'custom_kcal',
+        customKcal: 1200,
+        customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+        customKcalConfirmedAtKcal: 1200,
+      },
+      refDate,
+    );
+    expect(belowConfirmed?.kcalBelowSafe).toBe(true);
+    expect(belowConfirmed?.kcalAwaitingConfirmation).toBe(false);
+
+    const belowConfirmedFallback = evaluateProfileSafety(
+      {
+        ...baseProfile,
+        pace: 'custom_kcal',
+        customKcal: 1200,
+        customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+      },
+      refDate,
+    );
+    expect(belowConfirmedFallback?.kcalAwaitingConfirmation).toBe(false);
+
+    const customMissingKcalSafety = evaluateProfileSafety(
+      {
+        ...baseProfile,
+        pace: 'custom_kcal',
+        customKcal: undefined,
+        customKcalConfirmedAt: '2026-11-28T10:00:00Z',
+      },
+      refDate,
+    );
+    expect(customMissingKcalSafety?.kcalBelowSafe).toBe(false);
   });
 });

@@ -1,5 +1,26 @@
 import { z } from 'zod';
 import {
+  HEIGHT_MAX_CM,
+  HEIGHT_MIN_CM,
+  KCAL_CUSTOM_MAX,
+  KCAL_HARD_FLOOR,
+  PACE_GAIN_MAX,
+  PACE_LOSE_MAX,
+  PACE_RATE_MIN,
+  PROTEIN_MAX_G,
+  PROTEIN_MIN_G,
+  WEIGHT_LOG_MAX_ENTRIES,
+  WEIGHT_MAX_KG,
+  WEIGHT_MIN_KG,
+  WEIGHT_MIN_LOSE_KG,
+  checkBirthDate,
+  isLoseBlocked,
+  isProfileComplete,
+  isValidIsoTimestamp,
+  isValidWeightLogDate,
+  minTargetWeight,
+} from './healthPrimitives.ts';
+import {
   ALLERGENS,
   CUISINES,
   FOOD_GROUPS,
@@ -308,18 +329,193 @@ export const shoppingItemSchema = z.strictObject({
   addedAt: z.string().min(1),
 });
 
-export const profileSchema = z.strictObject({
-  id: z.string().min(1).max(80),
-  name: safeContentStringSchema.max(80),
-  birthDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
-  sexForCalc: z.enum(SEX_FOR_CALC).optional(),
-  heightCm: z.number().finite().min(100).max(250).optional(),
-  goal: z.enum(GOALS),
-  pace: z.enum(PACES),
-});
+/**
+ * Strict Profile schema (E17b, ADR-002, ADR-004, jitless zod).
+ * Rejects `'na'` for `sexForCalc`, standalone `age`, `activityLevel`, out-of-range metrics,
+ * blocked `lose` goals, and `onboardingComplete: true` on incomplete profiles.
+ */
+export function createProfileSchema(now?: Date) {
+  return z
+    .strictObject({
+      id: z
+        .string()
+        .min(1)
+        .max(80)
+        .refine(
+          (value) => isSafeRecordKey(value) && !UNSAFE_TEXT_RE.test(value),
+          'Invalid profile id.',
+        ),
+      name: z
+        .string()
+        .trim()
+        .max(80)
+        .refine(
+          (value) => !UNSAFE_TEXT_RE.test(value),
+          'Profile name contains forbidden characters.',
+        ),
+      birthDate: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, 'Birth date must be YYYY-MM-DD.')
+        .refine(
+          (value) => checkBirthDate(value, now).ok,
+          'Birth date is invalid, in the future, or outside 13-110 years.',
+        )
+        .optional(),
+      sexForCalc: z.enum(SEX_FOR_CALC).optional(),
+      heightCm: z
+        .number()
+        .finite()
+        .min(HEIGHT_MIN_CM)
+        .max(HEIGHT_MAX_CM)
+        .optional(),
+      currentWeightKg: z
+        .number()
+        .finite()
+        .min(WEIGHT_MIN_KG)
+        .max(WEIGHT_MAX_KG)
+        .optional(),
+      targetWeightKg: z
+        .number()
+        .finite()
+        .min(WEIGHT_MIN_KG)
+        .max(WEIGHT_MAX_KG)
+        .optional(),
+      goal: z.enum(GOALS),
+      pace: z.enum(PACES),
+      rateKgPerWeek: z
+        .number()
+        .finite()
+        .min(PACE_RATE_MIN)
+        .max(PACE_LOSE_MAX)
+        .optional(),
+      customKcal: z
+        .number()
+        .finite()
+        .min(KCAL_HARD_FLOOR)
+        .max(KCAL_CUSTOM_MAX)
+        .optional(),
+      customKcalConfirmedAt: z
+        .string()
+        .refine(isValidIsoTimestamp, 'Invalid confirmation timestamp.')
+        .optional(),
+      customKcalConfirmedAtKcal: z
+        .number()
+        .finite()
+        .min(KCAL_HARD_FLOOR)
+        .max(KCAL_CUSTOM_MAX)
+        .optional(),
+      proteinTargetG: z.number().finite().min(PROTEIN_MIN_G).max(PROTEIN_MAX_G),
+      onboardingComplete: z.boolean(),
+      pregnancySelfReport: z.boolean().optional(),
+      eatingDisorderRiskSelfReport: z.boolean().optional(),
+    })
+    .superRefine((data, ctx) => {
+      if (data.goal === 'lose' && data.currentWeightKg !== undefined) {
+        if (
+          data.currentWeightKg < WEIGHT_MIN_LOSE_KG ||
+          (data.heightCm !== undefined &&
+            isLoseBlocked(data.currentWeightKg, data.heightCm))
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['goal'],
+            message: 'Weight-loss goal is blocked for current body metrics.',
+          });
+        }
+      }
+
+      if (data.targetWeightKg !== undefined && data.heightCm !== undefined) {
+        const minTarget = minTargetWeight(data.heightCm)!;
+        if (data.targetWeightKg < minTarget) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['targetWeightKg'],
+            message: 'Target weight cannot be below BMI 18.5 floor.',
+          });
+        }
+      }
+
+      if (data.pace === 'custom_rate' && data.goal === 'keep') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pace'],
+          message: 'Custom rate is not valid for keep goal.',
+        });
+      }
+
+      if (data.rateKgPerWeek !== undefined) {
+        if (data.goal === 'keep') {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['rateKgPerWeek'],
+            message: 'Weekly rate is not valid for keep goal.',
+          });
+        } else if (
+          data.goal === 'gain' &&
+          data.rateKgPerWeek > PACE_GAIN_MAX
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['rateKgPerWeek'],
+            message: 'Gain rate exceeds safe maximum.',
+          });
+        }
+      }
+
+      if (
+        data.customKcalConfirmedAt !== undefined &&
+        data.customKcal === undefined
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['customKcalConfirmedAt'],
+          message: 'Confirmation timestamp requires customKcal.',
+        });
+      }
+
+      if (
+        data.customKcalConfirmedAtKcal !== undefined &&
+        data.customKcalConfirmedAt === undefined
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['customKcalConfirmedAtKcal'],
+          message: 'Confirmed kcal requires customKcalConfirmedAt.',
+        });
+      }
+
+      if (data.onboardingComplete && !isProfileComplete(data, now)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['onboardingComplete'],
+          message: 'Incomplete profile cannot be marked onboardingComplete.',
+        });
+      }
+    });
+}
+
+export const profileSchema = createProfileSchema();
+
+/** Strict local weight log entry schema (one point per YYYY-MM-DD day, 25-200 kg). */
+export function createWeightEntrySchema(now?: Date) {
+  return z.strictObject({
+    date: z
+      .string()
+      .refine(
+        (value) => isValidWeightLogDate(value, now),
+        'Weight entry date must be a valid non-future YYYY-MM-DD date.',
+      ),
+    kg: z.number().finite().min(WEIGHT_MIN_KG).max(WEIGHT_MAX_KG),
+  });
+}
+
+export const weightEntrySchema = createWeightEntrySchema();
+
+export function createWeightLogSchema(now?: Date) {
+  return z.array(createWeightEntrySchema(now)).max(WEIGHT_LOG_MAX_ENTRIES);
+}
+
+export const weightLogSchema = createWeightLogSchema();
 
 function isApprovedInRegistry(
   code: string,
@@ -413,15 +609,19 @@ export const mealPlanSchema = z.strictObject({
 });
 
 /**
- * Erzeugt das strenge Export-Bundle-Schema (Format 1) gebunden an die Sprach-Registry (ADR-002, F1, F3a).
+ * Erzeugt das strenge Export-Bundle-Schema (Format 1) gebunden an die Sprach-Registry (ADR-002, F1, F3a, E17b).
  */
-export function createExportBundleV1Schema(registry: LanguagesRegistry) {
+export function createExportBundleV1Schema(
+  registry: LanguagesRegistry,
+  now?: Date,
+) {
   return z.strictObject({
     format: z.literal(1),
     exportedAt: z.string().min(1),
     data: z.strictObject({
       settings: createSettingsSchema(registry).optional(),
-      profile: profileSchema.nullable().optional(),
+      profile: createProfileSchema(now).nullable().optional(),
+      weightLog: createWeightLogSchema(now).optional(),
       shopping: z.array(shoppingItemSchema).max(500).optional(),
       ratings: z
         .record(
