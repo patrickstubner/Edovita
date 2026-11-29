@@ -8,6 +8,7 @@ import {
 } from '../domain/index.ts';
 import {
   addCatalogItem,
+  addReceivedOpenItems,
   addRecipe,
   applyHave,
   applyShopImport,
@@ -331,5 +332,53 @@ describe('shopping/have v5.9: Teilmenge, Rasterung, Deckelung, Herkunfts-Summe &
     expect(defaultCatalogAmountForGroup('fruit')).toEqual({ amount: 2, unit: 'pc' });
     expect(defaultCatalogAmountForGroup('spice')).toEqual({ amount: 10, unit: 'g' });
     expect(defaultCatalogAmountForGroup('pantry')).toEqual({ amount: 200, unit: 'g' });
+  });
+
+  it('adds received share lines as open and clears home on those lines only', () => {
+    const home: ShoppingItem = {
+      id: 'salt__g',
+      food: asFoodId('salt'),
+      amount: 4,
+      unit: 'g',
+      qtyHave: 4,
+      qtyPlan: 0,
+      qtyExtra: 4,
+      state: 'home',
+      fromRecipes: [],
+      recipesPlan: [],
+      recipesExtra: [],
+      addedAt: '2026-11-24T10:00:00.000Z',
+    };
+    const untouched: ShoppingItem = {
+      id: 'lemon__pc',
+      food: asFoodId('lemon'),
+      amount: 1,
+      unit: 'pc',
+      qtyHave: 1,
+      state: 'home',
+      fromRecipes: [],
+      addedAt: '2026-11-24T10:00:00.000Z',
+    };
+    const next = addReceivedOpenItems(
+      [home, untouched],
+      [
+        { food: asFoodId('salt'), unit: 'g', amount: 4 },
+        { food: asFoodId('salmon'), unit: 'g', amount: 300 },
+        { food: asFoodId('salmon'), unit: 'g', amount: Number.NaN },
+      ],
+      '2026-11-29T12:00:00.000Z',
+    );
+    const salt = next.find((item) => item.food === 'salt' && item.unit === 'g');
+    const salmon = next.find((item) => item.food === 'salmon');
+    const lemon = next.find((item) => item.food === 'lemon');
+    expect(salt?.amount).toBe(8);
+    expect(salt?.state).toBe('open');
+    expect(salt?.qtyHave).toBe(0);
+    expect(effectiveShopState(salt!)).toBe('open');
+    expect(salmon?.amount).toBe(300);
+    expect(salmon?.state).toBe('open');
+    expect(salmon?.qtyExtra).toBe(300);
+    expect(lemon?.state).toBe('home');
+    expect(lemon?.qtyHave).toBe(1);
   });
 });

@@ -1,0 +1,318 @@
+import { afterEach, describe, expect, it } from '@rstest/core';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App } from '../app/App.tsx';
+import {
+  SHARE_IMPORT_ROUTE,
+  SHARE_MAX_BASE64_LENGTH,
+  asFoodId,
+  asRecipeId,
+  encodeShareImport,
+  todayIso,
+  type SharePayload,
+  type ShoppingItem,
+} from '../domain/index.ts';
+import { createMemoryStorage, type StorageBundle } from '../storage/index.ts';
+import { resetRememberedShareFragment } from './ShareReceivePage.tsx';
+
+function fragmentOf(payload: SharePayload): string {
+  const encoded = encodeShareImport(payload);
+  if (!encoded.ok) {
+    throw new Error(encoded.error);
+  }
+  return encoded.value.fragment;
+}
+
+function rawFragment(json: string): string {
+  const b64 = Buffer.from(json, 'utf8').toString('base64url');
+  return `${SHARE_IMPORT_ROUTE}${b64}`;
+}
+
+const SID = 'sreceive01';
+
+function recipePayload(rev = 1, from?: string): SharePayload {
+  return {
+    v: 1,
+    kind: 'recipe',
+    sid: SID,
+    rev,
+    ...(from ? { from } : {}),
+    r: 'oven_salmon',
+    p: 2,
+  };
+}
+
+function weekPayload(rev = 1): SharePayload {
+  return {
+    v: 1,
+    kind: 'week',
+    sid: 'sweekrecv1',
+    rev,
+    from: 'Kitchen',
+    start: '2026-12-01',
+    days: 3,
+    items: [{ i: 0, s: 'dinner', r: 'oven_salmon', p: 2 }],
+  };
+}
+
+async function openShare(fragment: string, storage: StorageBundle = createMemoryStorage()) {
+  resetRememberedShareFragment();
+  window.location.hash = fragment;
+  render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+  return storage;
+}
+
+afterEach(() => {
+  cleanup();
+  resetRememberedShareFragment();
+  window.localStorage.clear();
+  window.location.hash = '';
+});
+
+describe('E15e receive preview', () => {
+  it('shows a recipe preview and writes nothing until confirm', async () => {
+    const storage = await openShare(fragmentOf(recipePayload(1, 'Kitchen')));
+    expect(await screen.findByTestId('receive-from')).toHaveTextContent('Von Kitchen');
+    expect(screen.getByTestId('receive-unverified')).toHaveTextContent('nicht geprüft');
+    expect(screen.getByTestId('receive-note')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/geteilt');
+    });
+    expect((await storage.shareHistory.get()).rx).toEqual([]);
+    expect(await storage.shopping.list()).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('ticks two items, confirms catalog amounts as open, and shows an update banner', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    await storage.plan.set({
+      days: 5,
+      items: [
+        {
+          id: 'pplan1',
+          date: today,
+          slot: 'lunch',
+          recipeId: asRecipeId('birchermuesli'),
+          portions: 1,
+        },
+      ],
+    });
+    const salt: ShoppingItem = {
+      id: 'salt__g',
+      food: asFoodId('salt'),
+      amount: 4,
+      unit: 'g',
+      qtyHave: 4,
+      qtyPlan: 0,
+      qtyExtra: 4,
+      state: 'home',
+      fromRecipes: [],
+      recipesPlan: [],
+      recipesExtra: [],
+      addedAt: '2026-11-29T08:00:00.000Z',
+    };
+    await storage.shopping.replaceAll([salt]);
+    const planBefore = await storage.plan.get();
+
+    await openShare(fragmentOf(weekPayload(1)), storage);
+    expect(await screen.findByTestId('receive-from')).toHaveTextContent('Von Kitchen');
+    expect(screen.getByTestId('receive-unverified')).toHaveTextContent('nicht geprüft');
+    const saltTick = screen
+      .getAllByTestId(/receive-tick-/)
+      .find((el) => el.getAttribute('data-food') === 'salt');
+    expect(saltTick).toHaveAttribute('aria-pressed', 'true');
+
+    for (const food of ['potato', 'broccoli']) {
+      const tick = screen
+        .getAllByTestId(/receive-tick-/)
+        .find((el) => el.getAttribute('data-food') === food);
+      expect(tick).toBeTruthy();
+      fireEvent.click(tick!);
+      expect(tick).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    const beforeConfirm = await storage.shopping.list();
+    expect(beforeConfirm).toEqual([salt]);
+    expect((await storage.shareHistory.get()).rx).toEqual([]);
+
+    fireEvent.click(screen.getByTestId('receive-add'));
+    const dialog = await screen.findByTestId('receive-confirm');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.textContent).not.toContain('Kartoffel');
+    expect(dialog.textContent).not.toContain('Broccoli');
+    expect(dialog.textContent).toContain('Lachs');
+
+    fireEvent.click(screen.getByTestId('receive-confirm-cancel'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('receive-confirm')).toBeNull();
+    });
+    expect(await storage.shopping.list()).toEqual([salt]);
+    expect((await storage.shareHistory.get()).rx).toEqual([]);
+    expect(await storage.plan.get()).toEqual(planBefore);
+
+    fireEvent.click(screen.getByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-backdrop'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('receive-confirm')).toBeNull();
+    });
+    expect((await storage.shareHistory.get()).rx).toEqual([]);
+
+    fireEvent.click(screen.getByTestId('receive-add'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByTestId('receive-confirm')).toBeNull();
+    });
+    expect(await storage.shopping.list()).toEqual([salt]);
+
+    fireEvent.click(screen.getByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    expect(await screen.findByTestId('toast')).toHaveTextContent('hinzugefügt');
+    await waitFor(() => {
+      expect(window.location.hash.startsWith('#/einkauf')).toBe(true);
+    });
+
+    const salmon = await screen.findByTestId('shop-row-salmon__g');
+    expect(salmon).toHaveAttribute('data-state', 'open');
+    expect(salmon.textContent).toContain('300');
+    expect(screen.queryByTestId('shop-row-potato__g')).toBeNull();
+    expect(screen.queryByTestId('shop-row-broccoli__g')).toBeNull();
+    const saltRow = screen.getByTestId('shop-row-salt__g');
+    expect(saltRow).toHaveAttribute('data-state', 'home');
+
+    const history = await storage.shareHistory.get();
+    expect(history.rx).toEqual([{ sid: 'sweekrecv1', rev: 1 }]);
+    expect(await storage.plan.get()).toEqual(planBefore);
+
+    window.location.hash = fragmentOf(weekPayload(2));
+    expect(await screen.findByTestId('receive-banner-update')).toHaveTextContent('Version 2');
+    expect((await storage.shareHistory.get()).rx).toEqual([{ sid: 'sweekrecv1', rev: 1 }]);
+    expect((await storage.plan.get()).items).toHaveLength(1);
+  });
+
+  it('counts skipped recipes and shows a non-blocking preference chip', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.update({ excludedPreferences: ['meat'] });
+    const skipped = encodeShareImport({
+      v: 1,
+      kind: 'week',
+      sid: 'sskipped01',
+      rev: 1,
+      start: '2026-12-01',
+      days: 3,
+      items: [
+        { i: 0, s: 'dinner', r: 'beef_broccoli', p: 2 },
+        { i: 1, s: 'lunch', r: 'not_a_real_recipe', p: 1 },
+      ],
+    });
+    if (!skipped.ok) {
+      throw new Error(skipped.error);
+    }
+    await openShare(skipped.value.fragment, storage);
+    expect(await screen.findByTestId('receive-skipped')).toHaveTextContent('1');
+    expect(screen.getByTestId('receive-pref-chip')).toHaveTextContent('Vorlieben');
+    expect(screen.getAllByTestId('receive-meal')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('not_a_real_recipe');
+    expect((await storage.shareHistory.get()).rx).toEqual([]);
+    expect(await storage.shopping.list()).toEqual([]);
+    expect((await storage.plan.get()).items).toEqual([]);
+  });
+
+  it('rejects hostile links without nodes, writes, or dialogs', async () => {
+    const alerts: number[] = [];
+    const originalAlert = window.alert;
+    window.alert = () => {
+      alerts.push(1);
+    };
+    const cases: Array<{ fragment: string; code: string }> = [
+      {
+        fragment: rawFragment(
+          JSON.stringify({
+            v: 1,
+            kind: 'recipe',
+            sid: SID,
+            rev: 1,
+            from: '<img src=x onerror=alert(1)>',
+            r: 'oven_salmon',
+            p: 2,
+          }),
+        ),
+        code: 'name',
+      },
+      {
+        fragment: rawFragment(
+          JSON.stringify({
+            v: 1,
+            kind: 'recipe',
+            sid: SID,
+            rev: 1,
+            r: `${'java'}${'script:'}alert(1)`,
+            p: 2,
+          }),
+        ),
+        code: 'id',
+      },
+      {
+        fragment: rawFragment(
+          JSON.stringify({
+            v: 1,
+            kind: 'recipe',
+            sid: SID,
+            rev: 1,
+            from: 'ab\u202E',
+            r: 'oven_salmon',
+            p: 2,
+          }),
+        ),
+        code: 'name',
+      },
+      {
+        fragment: rawFragment(
+          `{"v":1,"kind":"recipe","sid":"${SID}","rev":1,"r":"oven_salmon","p":2,"__proto__":{"polluted":true}}`,
+        ),
+        code: 'schema',
+      },
+      {
+        fragment: `${SHARE_IMPORT_ROUTE}${'A'.repeat(SHARE_MAX_BASE64_LENGTH + 1)}`,
+        code: 'size',
+      },
+      {
+        fragment: rawFragment(
+          JSON.stringify({
+            v: 1,
+            kind: 'recipe',
+            sid: SID,
+            rev: 1,
+            from: `${'java'}${'script:'}alert(1)`,
+            r: 'oven_salmon',
+            p: 2,
+          }),
+        ),
+        code: 'name',
+      },
+    ];
+
+    try {
+      for (const entry of cases) {
+        cleanup();
+        resetRememberedShareFragment();
+        const storage = createMemoryStorage();
+        window.location.hash = entry.fragment;
+        render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+        const banner = await screen.findByTestId('receive-rejected');
+        expect(banner).toHaveTextContent(entry.code);
+        expect(banner.textContent).not.toContain('onerror');
+        expect(banner.textContent).not.toContain(`${'java'}${'script:'}`);
+        expect(banner.textContent).not.toContain('\u202E');
+        expect(document.querySelectorAll('img')).toHaveLength(0);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(alerts).toEqual([]);
+        expect((await storage.shareHistory.get()).rx).toEqual([]);
+        expect(await storage.shopping.list()).toEqual([]);
+        expect(Object.hasOwn(Object.prototype, 'polluted')).toBe(false);
+        cleanup();
+      }
+    } finally {
+      window.alert = originalAlert;
+    }
+  });
+});
