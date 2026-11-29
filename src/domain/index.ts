@@ -177,6 +177,17 @@ export {
 export { mergeRecipeIntoShoppingList } from './shopping.ts';
 
 export {
+  aggregateSharedMealQuantities,
+  type CatalogIngredientQuantity,
+  type CatalogRecipeQuantities,
+  type SharedIngredientLine,
+  type SharedMealCatalog,
+  type SharedMealQuantityInput,
+  type SharedMealQuantityResult,
+  type SharedMealSkipCounts,
+} from './sharedMealQuantities.ts';
+
+export {
   EMPTY_PLAN,
   ISO_DATE_RE,
   PLAN_DATE_FUTURE_DAYS,
@@ -237,6 +248,8 @@ export {
   EXPECTED_GLOSSARY_LANGS,
   EXPECTED_RECIPE_TITLE_LANGS,
   EXPECTED_RECIPE_UI_LANGS,
+  blankCatalogStringKeys,
+  blankRecipeLocaleParts,
   computeRecipeNutrition,
   validateContentBundle,
   type ContentValidationReport,

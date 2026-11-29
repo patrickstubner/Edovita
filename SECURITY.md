@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review E16b (catalog translations, issue #72)
+
+Reviewed against base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`. No new dependencies, no network loading of translations, no change to CSP, storage, or `legalApproved`.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Catalog strings stay plain text. `UNSAFE_TEXT_RE` still rejects HTML and control characters. New checks reject whitespace-only titles, steps, notes and glossary values before they can pass `content:check`. No `innerHTML` or `dangerouslySetInnerHTML`. Validation errors name recipe and food ids only. | no finding | Keep the blank-string checks in CI. |
+| 2 | Secrets and personal data | Diff is catalog wording, unit labels and tests. No secrets, personal data, first names or local paths. | no finding | None. |
+| 3 | Access control | `legalApproved` remains `true` only for `de` and `en`. The four languages are still not selectable as the UI language. | no finding | Unlock stays in issue #73. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. | no finding | None. |
+| 5 | Error messages | New messages are fixed English phrases plus internal ids. They do not echo health data or raw user files. | no finding | None. |
+| 6 | Attack surface | Content stays bundled locally (`connect-src 'self'`). `pnpm run security:check` passed for `dist/` and `dist-pages/`. | no finding | None. |
+
+---
+
 ## Sicherheitsprüfung Paket E0 (`feat/e0-scaffold`, 22.11.2026)
 
 - **Geprüfter Code-Stand (Commit-SHA):** `9e45e9e9688d33e781d03d3b8e722b0af55f68d6` (Basis `main` `40aa5b5`, App-Version `0.1.0`)
@@ -475,8 +490,18 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 | 3 | Display name and snapshot hash | `from` is optional plaintext. This slice does not sign it (issue `#68` stays a decision). `shareContentHash` is FNV-1a for "content changed" and is not authentication. Name characters that are HTML-significant, quotes, ASCII controls, bidi, or zero-width are rejected by `parseShareImport`. `cleanShareName` only runs on the sender side. | medium (product, accepted for this slice) | Receive UI (later issue) must show the unverified hint. Do not treat the hash as a signature. |
 | 4 | Shopping-list import, layer purity, supply chain | `parseShopImport` / `#/einkauf#import=` are untouched and still parse. The new module imports only `src/domain`. No new dependencies. CSP unchanged. `pnpm audit` (0), `pnpm peers check` (0). The app shell does not import the codec yet, so the production bundle size is unchanged. | no finding | Keep the two fragment grammars separate. |
 
+## Security Review – Package E15b (`cursor/e15b-catalog-quantities-8f82`, Issue `#62`, 29.11.2026)
 
+- **Base:** `main` `c198bc017b50916b3f021706f2867e91be03bfc8` (includes E0–E11 `#48`, test fix `#54`, E11 follow-up `#52`, E12a `#49`, E12 `#50`, E8 v5.11 `#51`, E13 `#53`, E14 `#55`, docs `#56`, E7a `#57`, E7b `#58`, H1 test fix `#59`, and E17a `#83`; app version `0.1.0`). Prototype reference, read-only: `f540c5e96e9ad23a89ec0a37bcd25b4d243a0c42`.
+- **Scope:** Pure domain function `aggregateSharedMealQuantities` (`src/domain/sharedMealQuantities.ts`) plus unit tests and a regression that `src/` and `content/` do not import `prototype/data/share-data.js` or contain its demo-table markers. No UI, no share codec (`#61` not implemented), no signing (`#68` not implemented), no catalog edits, and **no new packages**.
+- **Checks:** `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2196 modules, 2585 dependencies`, 0 violations), `pnpm run test:arch` (4/4), `pnpm run content:check` (2 files, 15/15), `pnpm test` (Rstest `0.12.6`, 34 files, 203/203), Node 22 V8 coverage (**100.00% lines / 100.00% branches / 100.00% functions** on `src/domain/sharedMealQuantities.ts`), `pnpm run build` (`9582.8 kB`, `7946.9 kB` gzip) + `pnpm run security:check` (OK), `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`9584.8 kB`, `7947.1 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK), `pnpm audit --audit-level=moderate` (0 vulnerabilities), `pnpm peers check` (0 issues). No E2E (no UI). `gitleaks` and `actionlint` were not installed in this environment.
 
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and fail-closed scaling | Meal ids must match the catalog id pattern, be at most 40 characters, and pass `isSafeRecordKey` (`constructor`, `prototype`, `__proto__` rejected). Portions are integers 1–8. Servings must be integers 1–12. Food ids use the same id rules and must be members of the caller-supplied set. Units must be on the existing allow-list (`g`, `ml`, `pc`, `tbsp`, `tsp`, `pinch`). Amounts must be finite, greater than 0, and at most 1_000_000 (the existing shopping quantity ceiling); summed totals outside that range are omitted. Recipe and field lookup uses `Object.hasOwn`, so inherited prototype values are not read as catalog rows. Unknown recipes, unknown foods, and incomplete recipes are counted and omitted. Output is ids, units, and numbers only. | no finding | Enforced by unit tests with 100% branch coverage. |
+| 2 | Prototype demo quantities | `prototype/data/share-data.js` is not imported from `src/` or `content/`, and those trees do not contain the demo-table markers. Catalog files were not edited. A real catalog fixture (`oven_salmon`, `lentil_curry`) asserts catalog `amount`, `unit`, and `servings`. | no finding | Regression test `tests/unit/no-prototype-share-data.test.ts`. |
+| 3 | Isolation, sinks, and supply chain | No storage writes, no network, no DOM, no `innerHTML`, no new route, no CSP change, no new dependency. `pnpm audit` (0), `pnpm peers check` (0). The function does not echo raw input. | no finding | ADR-001 `domain-is-pure` and `security:check`. |
+| 4 | Not yet wired to a share link | This module does not encode or parse `#/geteilt`. Until E15a (`#61`) maps `{ r, p }` onto `{ recipeId, portions }`, a link cannot reach this function. Amounts stay off the payload by design. | low (scope, documented) | Wire in a follow-up after `#61`. Do not copy the codec here. |
 
 
 

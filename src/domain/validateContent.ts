@@ -159,6 +159,49 @@ function sameSortedStrings(a: readonly string[], b: readonly string[]): boolean 
 }
 
 /**
+ * Keys of a plain object whose values are empty or whitespace-only strings.
+ * Non-objects and non-string values are ignored.
+ */
+export function blankCatalogStringKeys(raw: unknown): string[] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return [];
+  }
+  const keys: string[] = [];
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string' && value.trim().length === 0) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Blank title, step or note fields in a recipe locale object.
+ * Labels are stable so content:check can name the empty field.
+ */
+export function blankRecipeLocaleParts(raw: unknown): string[] {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return [];
+  }
+  const loc = raw as Record<string, unknown>;
+  const parts: string[] = [];
+  if (typeof loc.title === 'string' && loc.title.trim().length === 0) {
+    parts.push('title');
+  }
+  if (Array.isArray(loc.steps)) {
+    loc.steps.forEach((step, index) => {
+      if (typeof step === 'string' && step.trim().length === 0) {
+        parts.push(`step ${index + 1}`);
+      }
+    });
+  }
+  for (const key of blankCatalogStringKeys(loc.notes)) {
+    parts.push(`note "${key}"`);
+  }
+  return parts;
+}
+
+/**
  * Portierung aller Prüfregeln aus `docs/architektur/inhalte/tools/validate.py`
  * und `docs/architektur/testplan.md` als reine Domänenfunktion (ohne Dateisystem-Importe).
  */
@@ -229,6 +272,9 @@ export function validateContentBundle(
         `Glossar ${lang}: reservierter Prototype-Schlüssel nicht zulässig`,
       );
       continue;
+    }
+    for (const foodId of blankCatalogStringKeys(rawGlossary)) {
+      errors.push(`Glossary ${lang}: ${foodId} is empty or whitespace`);
     }
     const parsedGlossary = glossarySchema.safeParse(rawGlossary);
     if (!parsedGlossary.success) {
@@ -401,6 +447,9 @@ export function validateContentBundle(
         errors.push(`${rid}/${lang}: Übersetzungsdatei fehlt`);
         continue;
       }
+      for (const part of blankRecipeLocaleParts(rawLocale)) {
+        errors.push(`${rid}/${lang}: ${part} is empty or whitespace`);
+      }
       if (hasForbiddenOwnKey(rawLocale)) {
         errors.push(
           `${rid}/${lang}: reservierter Prototype-Schlüssel nicht zulässig`,
@@ -433,6 +482,32 @@ export function validateContentBundle(
       }
     }
 
+    const englishLocale = validatedLocales.en;
+    if (englishLocale) {
+      for (const lang of recipeUiLangs) {
+        if (lang === 'en') {
+          continue;
+        }
+        const loc = validatedLocales[lang];
+        if (!loc) {
+          continue;
+        }
+        if (loc.steps.length !== englishLocale.steps.length) {
+          errors.push(
+            `${rid}/${lang}: step count ${loc.steps.length} differs from en (${englishLocale.steps.length})`,
+          );
+        }
+        if (
+          !sameSortedStrings(
+            Object.keys(loc.notes).sort(),
+            Object.keys(englishLocale.notes).sort(),
+          )
+        ) {
+          errors.push(`${rid}/${lang}: note keys differ from en`);
+        }
+      }
+    }
+
     validatedRecipes.push({ recipe, locales: validatedLocales });
   }
 
@@ -453,6 +528,11 @@ export function validateContentBundle(
           `Rezepttitel ${lang}: reservierter Prototype-Schlüssel nicht zulässig`,
         );
         continue;
+      }
+      for (const recipeId of blankCatalogStringKeys(rawTitles)) {
+        errors.push(
+          `Recipe titles ${lang}: ${recipeId} is empty or whitespace`,
+        );
       }
       const parsedTitles = recipeTitlesSchema.safeParse(rawTitles);
       if (!parsedTitles.success) {

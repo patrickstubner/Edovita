@@ -8,6 +8,8 @@ import {
   EXPECTED_RECIPE_UI_LANGS,
   PREFERENCE_TAGS,
   RECIPE_IMAGE_BUDGET_BYTES,
+  blankCatalogStringKeys,
+  blankRecipeLocaleParts,
   recipeSchema,
   validateContentBundle,
   validateRecipeImages,
@@ -82,6 +84,44 @@ function loadRawContentBundle(): RawContentBundle {
 function cloneBundle(bundle: RawContentBundle): RawContentBundle {
   return structuredClone(bundle);
 }
+
+describe('blank catalog strings (E16b)', () => {
+  it('ignores non-objects and reports only empty or whitespace strings', () => {
+    expect(blankCatalogStringKeys(null)).toEqual([]);
+    expect(blankCatalogStringKeys(1)).toEqual([]);
+    expect(blankCatalogStringKeys(['  '])).toEqual([]);
+    expect(
+      blankCatalogStringKeys({ ok: 'quinoa', n: 1, empty: '  ', tab: '\t' }),
+    ).toEqual(['empty', 'tab']);
+
+    expect(blankRecipeLocaleParts(null)).toEqual([]);
+    expect(blankRecipeLocaleParts(4)).toEqual([]);
+    expect(blankRecipeLocaleParts([])).toEqual([]);
+    expect(
+      blankRecipeLocaleParts({ title: 1, steps: 'nope', notes: null }),
+    ).toEqual([]);
+    expect(
+      blankRecipeLocaleParts({ title: 'Ok', steps: ['cook'], notes: [] }),
+    ).toEqual([]);
+    expect(
+      blankRecipeLocaleParts({ title: 'Ok', steps: ['cook'], notes: 'nope' }),
+    ).toEqual([]);
+    expect(
+      blankRecipeLocaleParts({
+        title: '  ',
+        steps: ['cook', '  ', 2],
+        notes: { a: ' ', b: 'keep', c: 3 },
+      }),
+    ).toEqual(['title', 'step 2', 'note "a"']);
+    expect(
+      blankRecipeLocaleParts({
+        title: 'Soup',
+        steps: ['Stir'],
+        notes: { a: 'salt' },
+      }),
+    ).toEqual([]);
+  });
+});
 
 describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 & E13)', () => {
   it('prüft alle 199 Lebensmittel, 7 Glossare, 200 Rezepte (Schritte & Hinweise in allen 7 UI-Sprachen + 7 Titel-Sprachen) fehlerfrei inklusive xlsx-SHA-256', () => {
@@ -356,6 +396,94 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
     expect(
       protoReport.errors.some((e) =>
         e.includes('reservierter Prototype-Schlüssel'),
+      ),
+    ).toBe(true);
+  });
+
+  it('E16b: a blank recipe step, title, note or glossary entry fails against the English catalog', () => {
+    const base = loadRawContentBundle();
+
+    const blankStep = cloneBundle(base);
+    const phoPt = blankStep.recipes.find((entry) => entry.folderName === 'pho')!;
+    (phoPt.locales.pt as { steps: string[] }).steps[0] = '   ';
+    const stepReport = validateContentBundle(blankStep);
+    expect(stepReport.ok).toBe(false);
+    expect(
+      stepReport.errors.some((error) =>
+        error.includes('pho/pt: step 1 is empty or whitespace'),
+      ),
+    ).toBe(true);
+
+    const blankTitle = cloneBundle(base);
+    const birch = blankTitle.recipes.find(
+      (entry) => entry.folderName === 'birchermuesli',
+    )!;
+    (birch.locales.es as { title: string }).title = ' \t';
+    (blankTitle.recipeTitles!.es as Record<string, string>).birchermuesli = '  ';
+    const titleReport = validateContentBundle(blankTitle);
+    expect(titleReport.ok).toBe(false);
+    expect(
+      titleReport.errors.some((error) =>
+        error.includes('birchermuesli/es: title is empty or whitespace'),
+      ),
+    ).toBe(true);
+    expect(
+      titleReport.errors.some((error) =>
+        error.includes('Recipe titles es: birchermuesli is empty or whitespace'),
+      ),
+    ).toBe(true);
+
+    const blankNote = cloneBundle(base);
+    const salmon = blankNote.recipes.find(
+      (entry) => entry.folderName === 'oven_salmon',
+    )!;
+    (salmon.locales.it as { notes: Record<string, string> }).notes[
+      'oven_salmon.ing.salmon'
+    ] = ' ';
+    const noteReport = validateContentBundle(blankNote);
+    expect(noteReport.ok).toBe(false);
+    expect(
+      noteReport.errors.some((error) =>
+        error.includes(
+          'oven_salmon/it: note "oven_salmon.ing.salmon" is empty or whitespace',
+        ),
+      ),
+    ).toBe(true);
+
+    const blankGlossary = cloneBundle(base);
+    (blankGlossary.glossaries.fr as Record<string, string>).quinoa = '  ';
+    const glossReport = validateContentBundle(blankGlossary);
+    expect(glossReport.ok).toBe(false);
+    expect(
+      glossReport.errors.some((error) =>
+        error.includes('Glossary fr: quinoa is empty or whitespace'),
+      ),
+    ).toBe(true);
+
+    const shortSteps = cloneBundle(base);
+    (
+      shortSteps.recipes.find((entry) => entry.folderName === 'pho')!
+        .locales.es as { steps: string[] }
+    ).steps.pop();
+    const countReport = validateContentBundle(shortSteps);
+    expect(countReport.ok).toBe(false);
+    expect(
+      countReport.errors.some(
+        (error) =>
+          error.includes('pho/es:') && error.includes('differs from en'),
+      ),
+    ).toBe(true);
+
+    const missingNote = cloneBundle(base);
+    delete (
+      missingNote.recipes.find((entry) => entry.folderName === 'oven_salmon')!
+        .locales.fr as { notes: Record<string, string> }
+    ).notes['oven_salmon.ing.salmon'];
+    const keyReport = validateContentBundle(missingNote);
+    expect(keyReport.ok).toBe(false);
+    expect(
+      keyReport.errors.some((error) =>
+        error.includes('oven_salmon/fr: note keys differ from en'),
       ),
     ).toBe(true);
   });
