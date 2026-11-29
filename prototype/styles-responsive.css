@@ -1,0 +1,335 @@
+/* Responsive shell for tablet (>=768px) and desktop (>=1024px).
+   Mobile defaults in styles.css stay unchanged below 768px. */
+
+@media (min-width: 768px) {
+  :root { --nav-w: 76px; }
+
+  body {
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  #app.wide-shell {
+    max-width: 100%;
+    width: 100%;
+    height: var(--app-h, 100dvh);
+    max-height: var(--app-h, 100dvh);
+    border-radius: 0;
+    flex-direction: row;
+    overflow: hidden;
+  }
+
+  #app.wide-shell #tabbar {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    width: var(--nav-w);
+    max-width: none;
+    height: auto;
+    align-self: stretch;
+    flex: 0 0 var(--nav-w);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    grid-template-columns: none;
+    padding: 16px 8px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-top: 0;
+    border-inline-end: 1px solid var(--b);
+    border-radius: 0;
+    z-index: 12;
+  }
+
+  #app.wide-shell #tabbar.hide { display: none; }
+
+  #app.wide-shell #tabbar .tab {
+    width: 100%;
+    min-height: 64px;
+    border-radius: 16px;
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+
+  #app.wide-shell #tabbar .tab.on,
+  #app.wide-shell #tabbar .tab[aria-current="page"] {
+    background: var(--ps);
+    color: var(--pd);
+  }
+
+  .app-stage {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #app.wide-shell .app-stage > .screen.active {
+    min-height: 0;
+    max-height: 100%;
+  }
+
+  #app.wide-shell.has-tab .screen.active:not(:has(> .actions:not([hidden]))) > .screen-body {
+    padding-bottom: 24px;
+  }
+  #app.wide-shell.has-tab .screen.active > .actions {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .toast {
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  #app:not(.has-tab) .toast {
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #recipeList.stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  #recipeList.stack > * + * { margin-top: 0; }
+  #recipeList.stack > .recipe.feat { grid-column: 1 / -1; }
+  #recipeList.stack > .recipe.feat .img {
+    width: 100%;
+    height: 240px;
+    max-height: 240px;
+    aspect-ratio: auto;
+  }
+  #recipeList.stack > .recipe.sm { min-width: 0; }
+
+  #planList {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  #planList > .plan-day { min-width: 0; }
+
+  #planDays {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #planDays button {
+    flex: 1 1 5.5rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    font-weight: 700;
+  }
+
+  #profil > .screen-body > .stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 24px;
+    align-items: start;
+  }
+  #profil > .screen-body > .stack > * + * { margin-top: 0; }
+  #profil > .screen-body > .stack > .row:first-of-type,
+  #profil > .screen-body > .stack > .foot-logo,
+  #profil > .screen-body > .stack > .demo {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root { --nav-w: 184px; }
+
+  #app.wide-shell #tabbar {
+    padding: 20px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  #app.wide-shell #tabbar .tab {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 14px;
+    font-size: 15px;
+    text-align: start;
+  }
+  #app.wide-shell #tabbar .tab .ic { width: 24px; height: 24px; }
+
+  #app:not([class*="split-"]) #planList {
+    display: grid;
+    grid-template-columns: repeat(var(--plan-days, 5), minmax(0, 1fr));
+    gap: 12px;
+  }
+  #planList .plan-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+    min-width: 0;
+  }
+  #planList .plan-thumb {
+    width: 100%;
+    height: 72px;
+    aspect-ratio: auto;
+    border-radius: 12px;
+  }
+  #planList .plan-item .grow {
+    min-width: 0;
+  }
+  #planList .plan-item .grow b {
+    font-size: 13px;
+    line-height: 1.25;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+  #planList .plan-item .cap {
+    font-size: 11px;
+    overflow-wrap: break-word;
+    hyphens: none;
+  }
+  #planList .plan-item .plan-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  #planList .plan-item .iconbtn {
+    width: 36px;
+    height: 36px;
+  }
+  #planList .plan-day {
+    overflow: hidden;
+  }
+  #planList .plan-day-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+  }
+  #planList .plan-day-head b,
+  #planList .plan-day-head .cap {
+    overflow-wrap: break-word; hyphens: auto;
+  }
+  #planList .plan-day-head .cap { font-size: 12px; }
+
+  #app[class*="split-"] #langSwitch {
+    inset-inline-end: calc(40% + 20px);
+  }
+  #app[class*="split-"] #secondSwitch {
+    inset-inline-end: calc(40% + 84px);
+  }
+  #app[class*="split-"] #plan,
+  #app[class*="split-"] #rezepte,
+  #app[class*="split-"] #rezept,
+  #app[class*="split-"] #einkauf {
+    overflow: hidden;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    align-self: stretch;
+  }
+  #app[class*="split-"] .actions,
+  #app[class*="split-"] .actions .btn {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Side panel: recipe or shopping list next to the list or plan */
+  #app.split-rezept .app-stage,
+  #app.split-plan-rezept .app-stage,
+  #app.split-plan-shop .app-stage,
+  #app.split-rezept-shop .app-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 40%);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #app.split-rezept #rezepte,
+  #app.split-plan-rezept #plan,
+  #app.split-plan-shop #plan,
+  #app.split-rezept-shop #rezepte {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  #app.split-rezept #rezept,
+  #app.split-plan-rezept #rezept,
+  #app.split-plan-shop #einkauf,
+  #app.split-rezept-shop #einkauf {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    border-inline-start: 1px solid var(--b);
+    background: var(--bg);
+  }
+
+  /* Bottom sheets become centered dialogs */
+  .sheet {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(520px, calc(100% - 48px));
+    max-height: min(80vh, 720px);
+    border-radius: 20px;
+    padding: 20px 24px 24px;
+  }
+  .shop-import-sheet { max-height: min(80vh, 720px); }
+
+  #recipeList.stack {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  #app[class*="split-"] #recipeList.stack {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1440px) {
+  body { padding: 16px 24px; }
+  #app.wide-shell {
+    max-width: 1440px;
+    margin: 0 auto;
+    border-radius: 20px;
+    height: calc(var(--app-h, 100dvh) - 32px);
+    max-height: calc(var(--app-h, 100dvh) - 32px);
+    box-shadow: 0 0 48px rgba(0, 0, 0, .1);
+  }
+  /* Enough room for a week grid even with a side panel */
+  #app[class*="split-"] #planList {
+    display: grid;
+    grid-template-columns: repeat(var(--plan-days, 5), minmax(0, 1fr));
+    gap: 10px;
+  }
+  #app[class*="split-"] .plan-day-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #tabbar .tab:hover { background: var(--ps); color: var(--pd); }
+  .btn.line:hover,
+  .set:hover,
+  .fchip:hover,
+  .iconbtn:hover,
+  .savebtn:hover,
+  .back:hover {
+    filter: brightness(0.97);
+  }
+  html[data-eff=dark] .btn.line:hover,
+  html[data-eff=dark] .set:hover,
+  html[data-eff=dark] .fchip:hover {
+    filter: brightness(1.15);
+  }
+  .card.recipe:hover,
+  .plan-item:hover {
+    box-shadow: var(--sh);
+  }
+  .shoprow:hover { background: var(--ps); }
+}

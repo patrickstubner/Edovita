@@ -1,3 +1,9 @@
+# Stand v5.12 (29. November 2026)
+
+Responsive Layout auf dem klickbaren Prototyp v5.11. Ausgangsstand ist der archivierte Branch `prototype/lang-switcher` (Tag `archive/prototype-lang-switcher`, `1bb64cf96cdbda13ddb05f6ff18ed43151a773c8`), nicht der Ordner `prototype/` auf `main` (dort v5.4.1 plus das Teilen aus PR #69; ohne Sprachumschalter, 3-Tab-Navigation, Plan v5.7+, zweisprachige/teilweise Einkaufsliste, ⓘ-Info und 200 Rezepte). Arbeit liegt auf Branch `prototype/responsive`. PR #69 (Rezept/Tag/Woche teilen) wird hier nicht nachgezogen.
+
+**Breiten:** unter 768 px unverändert (unterer Tab, eine Spalte). Ab 768 px: linke Nav-Leiste 76 px, Rezepte/Plan/Profil zweispaltig. Ab 1024 px: Nav-Leiste 184 px mit Beschriftung, Wochenraster wenn der Plan allein sichtbar ist, Seitenpanel für Rezeptdetail oder Einkaufsliste, Bottom-Sheets als Dialog. Ab 1440 px: `#app` mit `max-width: 1440px`, Wochenraster auch neben einem Panel. `ensureStage()` packt die Screens in `#stage` und setzt `wide-shell`; das Layout greift erst mit dieser Klasse. Split-Ansichten nur auf Desktop (`split-rezept`, `split-plan-rezept`, `split-plan-shop`, `split-rezept-shop`), Anker merkt sich, ob das Panel zum Plan oder zur Rezeptliste gehört. Keine neuen Abhängigkeiten, CSP unverändert. Worker packt neu `styles-responsive.css`. Siehe `SECURITY.md`. Darunter der Stand v5.11.
+
 # Stand v5.11 (24. November 2026)
 
 Nachtrag 25. November 2026 (Ausgangsstand `93630aaea8adcc31e08aacf227164af28f1277c3`): Der Worker prüft vor dem KV-Lesen der Rezeptbilder den Edge-Cache (`caches.default`, `Cache-Control: public, max-age=86400`, Speichern per `ctx.waitUntil`). CSP unverändert. Die versehentlich eingecheckte Datei `prototype/tools/i18n-src/__pycache__/content.cpython-313.pyc` ist entfernt, `__pycache__/` steht in `.gitignore`. Siehe `SECURITY.md`.

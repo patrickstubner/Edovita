@@ -1,3 +1,31 @@
+# Sicherheitsprüfung v5.12 (29. November 2026, Europe/Zurich)
+
+**Stand:** Responsives Layout (Tablet ab 768 px, Desktop ab 1024 px, max-width ab 1440 px) auf dem Klick-Prototyp v5.11. Ausgangsstand Tag `archive/prototype-lang-switcher` (`1bb64cf96cdbda13ddb05f6ff18ed43151a773c8`); Branch `prototype/responsive` (nicht auf `main` mergen). Keine neuen Laufzeitabhängigkeiten, keine neuen Cloudflare-Ressourcen, bestehende Worker-Demo und KV-Binding `IMG` unverändert genutzt. CSP unverändert (`script-src 'self'`, `style-src 'self'`, `connect-src 'none'`, `img-src 'self' data:`).
+
+**Quelle der Prüfung:** Code-Review der neuen und geänderten Dateien (`styles-responsive.css`, `app.js`, `index.html`, `build-worker.py`, Locales nur Versionsstring v5.12), grep auf `innerHTML` / `insertAdjacentHTML` / `eval` / `new Function` / `document.write` (kein Treffer als Senke; bestehender Kommentar in `app.js` zu SVG ohne innerHTML), Prüfung dass `ensureStage()` nur Kinder von `#app` verschiebt (Script-Tags liegen ausserhalb von `#app` und werden nicht erneut ausgeführt), `gitleaks detect` (keine Funde), `pnpm audit --audit-level=moderate` im Repo-Stamm (keine bekannten Schwachstellen, keine neuen Pakete), Headless Chrome/Playwright in 375 / 768 / 1024 / 1440 px (kein horizontales Überlaufen, 0 Konsolenfehler).
+
+**Ergebnis:** keine kritischen, hohen oder mittleren Befunde.
+
+| # | Prüfpunkt | Ergebnis | Schweregrad |
+|---|-----------|----------|-------------|
+| 1 | XSS / Injection | Neue DOM-Arbeit nur über `createElement`, `classList`, `setAttribute` und `textContent`-freie, fest kodierte IDs (`plan`, `rezepte`, …). CSS-Variable `--plan-days` erhält nur `String(dates.length)` (3–7). Split-Klassen sind eine feste Whitelist. `styles-responsive.css` enthält kein `url()` auf fremde Origins und kein `expression()`. Stylesheet wird same-origin geladen (`style-src 'self'`). | kein Befund |
+| 2 | Eingaben / URLs | Keine neuen Nutzer- oder Netz-Eingaben. Breakpoint nur aus `window.innerWidth`. Hash-Routing unverändert. | kein Befund |
+| 3 | Geheimnisse | `gitleaks`: keine Funde. Keine neuen Tokens, Schlüssel oder Konten. | kein Befund |
+| 4 | Abhängigkeiten | Keine neuen Pakete. `pnpm audit --audit-level=moderate`: keine bekannten Schwachstellen. | kein Befund |
+| 5 | CSP / Worker | `build-worker.py` liefert zusätzlich `/styles-responsive.css` als `text/css`. Header und CSP unverändert. | kein Befund |
+| 6 | Angriffsfläche | Layout-Änderung, keine neuen Endpunkte, Uploads oder Netzwerkaufrufe. Bestehendes Restrisiko B2 (KV-Kontingent bei kaltem Cache) aus v5.11 unverändert. | kein Befund |
+
+**SHA-256 (geänderte Kern-Dateien):**
+```
+8b01bbf432296ed2c3109d0379c00fe976d7f7c4cb00ec3e88d67684af390196  index.html
+69d36cd33de5e1c539e1286c0f8a4ef5b6c7245ad905f5d4a682ec886d225861  styles-responsive.css
+1b2afa8a0995d7f87c9fe4fc00261693610b5e7b4fec9ac475a747039d4e3e26  app.js
+397abbb958a9090c7b66cd0f73499be60c9857d69e915afe7eb1412d49c4a551  build-worker.py
+8568e48bac24b14b7c179da0bc694a23ba1ec1fc9102dbfc01584b3ff3a62c65  locales.js
+```
+
+---
+
 # Sicherheitsprüfung Nachtrag Bilder-Cache (25. November 2026, Europe/Zurich)
 
 **Stand:** Nachtrag zu v5.11, Ausgangsstand `93630aaea8adcc31e08aacf227164af28f1277c3`, Branch `prototype/lang-switcher` (nicht auf `main`). Der Worker nutzt vor dem KV-Lesen der Rezeptbilder `caches.default` (Cache-Key ohne Query-String, Methode fest GET). CSP und die übrigen Sicherheits-Header sind unverändert. Zusätzlich: `prototype/tools/i18n-src/__pycache__/content.cpython-313.pyc` entfernt, `__pycache__/` und `*.py[cod]` in `.gitignore`. Keine neuen Ressourcen oder Pakete, Free Plan unverändert.
