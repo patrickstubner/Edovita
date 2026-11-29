@@ -26,7 +26,6 @@ export {
 export {
   SHOP_GROUP_ORDER,
   addCatalogItem,
-  addReceivedOpenItems,
   addRecipe,
   applyShopImport,
   clearDone,
@@ -35,7 +34,6 @@ export {
   setState,
   type AddCatalogItemOptions,
   type GroupedShoppingList,
-  type ReceivedOpenLine,
   type ShoppingGroup,
 } from './merge.ts';
 export {

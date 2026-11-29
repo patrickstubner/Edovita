@@ -318,6 +318,7 @@ describe('Separate storage providers with repository injection (ADR-001 Rule 6, 
         action: 'noop',
         items: [],
         store: { from: '', labels: [], hist: [], rx: [] },
+        added: 0,
       }),
     };
     render(<App navigatorLanguages={['de-CH']} storage={failingBundle} />);

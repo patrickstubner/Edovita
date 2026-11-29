@@ -382,7 +382,95 @@ describe('E15e receive preview', () => {
     expect(await screen.findByTestId('receive-banner-newer')).toHaveTextContent('neuere');
     expect(screen.queryByTestId('receive-banner-known')).toBeNull();
     expect(screen.queryByTestId('receive-add')).toBeNull();
+    expect(screen.getByTestId('receive-already')).toHaveTextContent('ältere');
+    expect(screen.queryByText('Schon auf der Einkaufsliste.')).toBeNull();
     expect(await storage.shopping.list()).toHaveLength(1);
     expect((await storage.shopping.list())[0]?.amount).toBe(10);
+  });
+
+  it('labels at-home lines and does not call them shopping-list lines', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1)));
+    const first = await screen.findByTestId('receive-tick-0');
+    const food = first.getAttribute('data-food');
+    fireEvent.click(first);
+    fireEvent.click(screen.getByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    await screen.findByTestId('toast');
+
+    cleanup();
+    window.location.hash = fragmentOf(weekPayload(1));
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    const rows = await screen.findAllByTestId(/receive-added-/);
+    const homeRow = rows.find((row) => row.getAttribute('data-food') === food);
+    expect(homeRow).toHaveAttribute('data-note', 'sh.rx.added.home');
+    expect(homeRow?.textContent ?? '').not.toContain('Schon auf der Einkaufsliste');
+    expect(rows.some((row) => row.getAttribute('data-note') === 'sh.rx.added.lines')).toBe(true);
+  });
+
+  it('refreshes the list when another tab already confirmed the share', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1)));
+    await screen.findByTestId('receive-add');
+    await storage.confirmReceivedShare({
+      sid: 'sweekrecv1',
+      rev: 1,
+      lines: [{ food: 'salmon', unit: 'g', amount: 10 }],
+      mode: 'confirm',
+      nowIso: '2026-11-29T08:00:00.000Z',
+    });
+    fireEvent.click(screen.getByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    expect(await screen.findByTestId('receive-peer')).toHaveTextContent('neu geladen');
+    expect(screen.queryByTestId('toast')).toBeNull();
+    expect((await storage.shopping.list()).find((item) => item.food === 'salmon')?.amount).toBe(10);
+  });
+
+  it('adds only the missing line when a legacy update has no stored contribution', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    await screen.findByTestId('toast');
+    const before = await storage.shopping.list();
+    const history = await storage.shareHistory.get();
+    await storage.shareHistory.replace({
+      ...history,
+      rx: history.rx.map((entry) => ({ sid: entry.sid, rev: entry.rev })),
+    });
+    const salmon = before.find((item) => item.food === 'salmon');
+    expect(salmon).toBeTruthy();
+    await storage.shopping.replaceAll(before.filter((item) => item.food !== 'salmon'));
+
+    window.location.hash = fragmentOf(weekPayload(2));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    const toast = await screen.findByTestId('toast');
+    expect(toast.textContent).toContain('1');
+    expect(toast.textContent).toContain('hinzugefügt');
+    expect(toast.textContent).not.toMatch(/[2-9] Zutaten/);
+    const after = await storage.shopping.list();
+    expect(after.find((item) => item.food === 'salmon')?.amount).toBe(salmon?.amount);
+    const rice = before.find((item) => item.food !== 'salmon');
+    if (rice) {
+      expect(after.find((item) => item.food === rice.food)?.amount).toBe(rice.amount);
+    }
+  });
+
+  it('says the list was not changed when a legacy update adds nothing', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    await screen.findByTestId('toast');
+    const before = await storage.shopping.list();
+    const history = await storage.shareHistory.get();
+    await storage.shareHistory.replace({
+      ...history,
+      rx: history.rx.map((entry) => ({ sid: entry.sid, rev: entry.rev })),
+    });
+    window.location.hash = fragmentOf(weekPayload(2));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    const toast = await screen.findByTestId('toast');
+    expect(toast).toHaveTextContent('nicht geändert');
+    expect(toast.textContent).not.toContain('hinzugefügt');
+    expect(await storage.shopping.list()).toEqual(before);
   });
 });
