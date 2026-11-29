@@ -16,6 +16,7 @@ import {
   removePlanItem as removePlanItemDomain,
   setPlanDays as setPlanDaysDomain,
   shoppingItemsToTransferExport,
+  togglePlanItemEaten as togglePlanItemEatenDomain,
   transferBundleToShoppingItems,
   upsertPlanItem as upsertPlanItemDomain,
   type MealPlan,
@@ -45,6 +46,7 @@ export interface PlanContextValue {
   setDays: (days: number) => Promise<MealPlan>;
   upsertItem: (item: PlanItem) => Promise<MealPlan>;
   removeItem: (id: string) => Promise<MealPlan>;
+  toggleItemEaten: (id: string, eaten?: boolean) => Promise<MealPlan>;
   commitPlanAndShopping: (
     nextPlan: MealPlan,
     nextShopping: readonly ShoppingItem[],
@@ -193,6 +195,14 @@ export function PlanProvider({
     [persist],
   );
 
+  const toggleItemEaten = useCallback(
+    async (id: string, eaten?: boolean): Promise<MealPlan> => {
+      const next = togglePlanItemEatenDomain(planRef.current, id, eaten);
+      return persist(next);
+    },
+    [persist],
+  );
+
   const commitPlanAndShopping = useCallback(
     async (
       nextPlan: MealPlan,
@@ -327,6 +337,7 @@ export function PlanProvider({
       setDays,
       upsertItem,
       removeItem,
+      toggleItemEaten,
       commitPlanAndShopping,
       recordPlanShopUndo,
       undoPlanAndShopping,
@@ -343,6 +354,7 @@ export function PlanProvider({
       setDays,
       upsertItem,
       removeItem,
+      toggleItemEaten,
       commitPlanAndShopping,
       recordPlanShopUndo,
       undoPlanAndShopping,

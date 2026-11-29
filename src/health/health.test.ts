@@ -20,6 +20,7 @@ import {
   calcLoseSafePaceCap,
   calcMaintenanceKcal,
   calcSustainableRate,
+  calcTodayRingSummary,
   checkBirthDate,
   clampNumber,
   clampTargetWeight,
@@ -1041,5 +1042,114 @@ describe('Safety flags, doctor hints, and goal-dependent copy keys (E17a)', () =
       refDate,
     );
     expect(customMissingKcalSafety?.kcalBelowSafe).toBe(false);
+  });
+
+  it('E17d calcTodayRingSummary computes goal-dependent ring labels, progress, and protein bar across lose, keep, gain, and boundary values', () => {
+    // Lose: under target (default uneaten = 0, planned stays separate)
+    const loseZero = calcTodayRingSummary({
+      goal: 'lose',
+      goalKcal: 1900,
+      eatenKcal: 0,
+      plannedKcal: 1650,
+      proteinTargetG: 110,
+      eatenProteinG: 0,
+      plannedProteinG: 98,
+    });
+    expect(loseZero).toEqual({
+      goal: 'lose',
+      goalKcal: 1900,
+      eatenKcal: 0,
+      plannedKcal: 1650,
+      remainingKcal: 1900,
+      ringDisplayKcal: 1900,
+      kcalProgress: 0,
+      overOrReached: false,
+      ringLabelKey: 'ring.left',
+      plannedRemainingKcal: 250,
+      proteinTargetG: 110,
+      eatenProteinG: 0,
+      plannedProteinG: 98,
+      proteinRemainingG: 110,
+      proteinProgress: 0,
+      proteinMet: false,
+    });
+
+    // Lose: over target -> ring.over + clamped progress 1
+    const loseOver = calcTodayRingSummary({
+      goal: 'lose',
+      goalKcal: 1800,
+      eatenKcal: 2050,
+      plannedKcal: 1800,
+      proteinTargetG: 110,
+      eatenProteinG: 120,
+      plannedProteinG: 110,
+    });
+    expect(loseOver.ringLabelKey).toBe('ring.over');
+    expect(loseOver.ringDisplayKcal).toBe(250);
+    expect(loseOver.overOrReached).toBe(true);
+    expect(loseOver.kcalProgress).toBe(1);
+    expect(loseOver.proteinMet).toBe(true);
+    expect(loseOver.proteinRemainingG).toBe(0);
+    expect(loseOver.proteinProgress).toBe(1);
+
+    // Keep: exact target -> ring.left with 0 remaining
+    const keepExact = calcTodayRingSummary({
+      goal: 'keep',
+      goalKcal: 2100,
+      eatenKcal: 2100,
+      plannedKcal: 2100,
+      proteinTargetG: 100,
+      eatenProteinG: 50,
+      plannedProteinG: 100,
+    });
+    expect(keepExact.ringLabelKey).toBe('ring.left');
+    expect(keepExact.ringDisplayKcal).toBe(0);
+    expect(keepExact.overOrReached).toBe(false);
+    expect(keepExact.proteinProgress).toBe(0.5);
+
+    // Gain: under target -> ring.to_target (never lose/deficit wording)
+    const gainUnder = calcTodayRingSummary({
+      goal: 'gain',
+      goalKcal: 2500,
+      eatenKcal: 1100,
+      plannedKcal: 2450,
+      proteinTargetG: 120,
+      eatenProteinG: 60,
+      plannedProteinG: 125,
+    });
+    expect(gainUnder.ringLabelKey).toBe('ring.to_target');
+    expect(gainUnder.ringDisplayKcal).toBe(1400);
+    expect(gainUnder.overOrReached).toBe(false);
+
+    // Gain: target reached (eaten >= goalKcal) -> ring.target_reached
+    const gainReached = calcTodayRingSummary({
+      goal: 'gain',
+      goalKcal: 2500,
+      eatenKcal: 2550,
+      plannedKcal: 2550,
+      proteinTargetG: 120,
+      eatenProteinG: 120,
+      plannedProteinG: 120,
+    });
+    expect(gainReached.ringLabelKey).toBe('ring.target_reached');
+    expect(gainReached.ringDisplayKcal).toBe(2550);
+    expect(gainReached.overOrReached).toBe(true);
+    expect(gainReached.proteinMet).toBe(true);
+
+    // Zero / negative / non-finite defensive handling
+    const zeroSafe = calcTodayRingSummary({
+      goal: 'gain',
+      goalKcal: 0,
+      eatenKcal: -100,
+      plannedKcal: Number.NaN,
+      proteinTargetG: 0,
+      eatenProteinG: Number.POSITIVE_INFINITY,
+      plannedProteinG: -5,
+    });
+    expect(zeroSafe.kcalProgress).toBe(0);
+    expect(zeroSafe.proteinProgress).toBe(0);
+    expect(zeroSafe.proteinMet).toBe(false);
+    expect(zeroSafe.ringLabelKey).toBe('ring.to_target');
+    expect(zeroSafe.ringDisplayKcal).toBe(0);
   });
 });

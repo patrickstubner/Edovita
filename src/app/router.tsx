@@ -13,7 +13,7 @@ import { ProfilePage } from '../pages/ProfilePage.tsx';
 import { RecipeDetailPage } from '../pages/RecipeDetailPage.tsx';
 import { RecipesPage } from '../pages/RecipesPage.tsx';
 import { ShoppingListPage } from '../pages/ShoppingListPage.tsx';
-import { StatusPage } from '../pages/StatusPage.tsx';
+import { TodayPage } from '../pages/TodayPage.tsx';
 import { Shell } from './Shell.tsx';
 
 export const appRoutes = [
@@ -22,6 +22,7 @@ export const appRoutes = [
     element: <Shell />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'heute', element: <TodayPage /> },
       { path: 'onboarding', element: <OnboardingPage /> },
       { path: 'profil', element: <ProfilePage /> },
       { path: 'profil/daten', element: <BodyDataPage /> },
@@ -35,7 +36,6 @@ export const appRoutes = [
       { path: 'rezepte', element: <RecipesPage /> },
       { path: 'rezept/:id', element: <RecipeDetailPage /> },
       { path: 'einkauf', element: <ShoppingListPage /> },
-      { path: 'status', element: <StatusPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

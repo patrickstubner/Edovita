@@ -7,6 +7,10 @@ export {
   type BrandsSheetProps,
 } from './BrandsSheet.tsx';
 export {
+  CalorieRingCard,
+  type CalorieRingCardProps,
+} from './CalorieRingCard.tsx';
+export {
   CatalogAddPanel,
   type CatalogAddPanelProps,
   type CatalogFoodOption,
@@ -45,6 +49,10 @@ export {
   type PlanSheetProps,
   type PlanSlotOption,
 } from './PlanSheet.tsx';
+export {
+  ProteinBarCard,
+  type ProteinBarCardProps,
+} from './ProteinBarCard.tsx';
 export { QrCodeSvg, type QrCodeSvgProps } from './QrCodeSvg.tsx';
 export {
   QrImportDialog,

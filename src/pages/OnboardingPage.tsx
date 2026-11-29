@@ -265,7 +265,7 @@ function OnboardingWizard({
       }
       const saved = await onPersist(candidate);
       if (saved) {
-        void navigate('/profil');
+        void navigate('/heute');
       }
     } finally {
       setSaving(false);

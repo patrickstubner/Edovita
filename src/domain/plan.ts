@@ -79,6 +79,8 @@ export interface PlanItem {
   readonly slot: PlanSlot;
   readonly recipeId: RecipeId;
   readonly portions: number;
+  /** Local-only daily eaten status (default uneaten; never exported in plan-transfer bundles, ADR-004). */
+  readonly eaten?: boolean;
 }
 
 export interface MealPlan {
@@ -305,6 +307,7 @@ export function coercePlan(raw: unknown, options: CoercePlanOptions): MealPlan {
       slot: item.slot,
       recipeId: asRecipeId(item.recipeId),
       portions: coercePlanPortions(item.portions),
+      ...(item.eaten === true ? { eaten: true } : {}),
     });
   }
 
@@ -341,6 +344,7 @@ export function upsertPlanItem(
     slot: candidate.slot,
     recipeId: asRecipeId(candidate.recipeId),
     portions: coercePlanPortions(candidate.portions),
+    ...(candidate.eaten === true ? { eaten: true } : {}),
   };
 
   const filtered = clean.items.filter((existing) => {
@@ -371,6 +375,34 @@ export function removePlanItem(plan: MealPlan, id: string): MealPlan {
   return {
     days: coercePlanDays(plan.days),
     items: plan.items.filter((it) => it.id !== id),
+  };
+}
+
+/**
+ * Marks a single plan item as eaten or uneaten on the device (E17d).
+ * Omits `eaten` when false so uneaten items keep their minimal shape.
+ */
+export function togglePlanItemEaten(
+  plan: MealPlan,
+  id: string,
+  eaten?: boolean,
+): MealPlan {
+  return {
+    days: coercePlanDays(plan.days),
+    items: plan.items.map((item) => {
+      if (item.id !== id) {
+        return item;
+      }
+      const nextEaten = eaten !== undefined ? eaten : item.eaten !== true;
+      return {
+        id: item.id,
+        date: item.date,
+        slot: item.slot,
+        recipeId: item.recipeId,
+        portions: item.portions,
+        ...(nextEaten ? { eaten: true } : {}),
+      };
+    }),
   };
 }
 
@@ -408,16 +440,27 @@ export interface BuildPlanExportOptions extends CoercePlanOptions {
 /**
  * Erzeugt das Austausch-Bündel für `edovita-plan-einkauf.json` (Prototyp v5.10/v5.10.1, E10 + E11).
  * Enthält ausschliesslich Plan, Einkaufsliste und Listenstatus – niemals Körper-,
- * Gesundheits-, Profil- oder Einstellungsdaten (ADR-004).
+ * Gesundheits-, Profil-, Konsum- (`eaten`) oder Einstellungsdaten (ADR-004).
  */
 export function buildPlanExportBundle(
   plan: MealPlan,
   options: BuildPlanExportOptions,
 ): PlanExportBundle {
+  const cleanPlan = coercePlan(plan, options);
+  const transferPlan: MealPlan = {
+    days: cleanPlan.days,
+    items: cleanPlan.items.map(({ id, date, slot, recipeId, portions }) => ({
+      id,
+      date,
+      slot,
+      recipeId,
+      portions,
+    })),
+  };
   return {
     v: 1,
     kind: PLAN_EXPORT_KIND,
-    plan: coercePlan(plan, options),
+    plan: transferPlan,
     shopItems: options.shopItems ? [...options.shopItems] : [],
     shopStatus: options.shopStatus ? { ...options.shopStatus } : {},
   };
