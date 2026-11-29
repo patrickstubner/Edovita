@@ -54,12 +54,13 @@ const SHARE_ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Exact display-name values that must not be stored or parsed as `from`. */
 const RESERVED_SHARE_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
 
-// HTML-significant characters except apostrophe (U+0027), ASCII controls, bidi
-// controls, and zero-width / BOM. Apostrophes and letters with diacritics stay
-// so a name such as O'Brien round-trips (E15f). Shopping-list QR names still
-// use UNSAFE_QR_NAME_RE, which rejects the apostrophe.
+// HTML-significant characters except apostrophe (U+0027), ASCII controls,
+// C1 controls (U+0080–U+009F), Arabic letter mark (U+061C), line and paragraph
+// separators (U+2028, U+2029), bidi controls, and zero-width / BOM.
+// Apostrophes and letters with diacritics stay so a name such as O'Brien
+// round-trips (E15f). Shopping-list QR names still use UNSAFE_QR_NAME_RE.
 // eslint-disable-next-line no-control-regex
-const UNSAFE_SHARE_NAME_RE = /[<>&"\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/;
+const UNSAFE_SHARE_NAME_RE = /[<>&"\u0000-\u001F\u007F-\u009F\u061C\u200B-\u200F\u2028-\u202E\u2060\u2066-\u2069\uFEFF]/;
 
 const SLOT_INDEX: Record<Meal, number> = {
   breakfast: 0,

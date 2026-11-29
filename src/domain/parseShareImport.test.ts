@@ -417,7 +417,19 @@ describe('encodeShareImport and parseShareImport', () => {
       }
       expect(JSON.stringify(encoded).includes('label')).toBe(false);
     }
-    const changed = ['a  b', '<img src=x onerror=1>', 'a"b', 'a\u202Eb', 'a\u200Bb', 'a\uFEFFb', 'a\u2060b'];
+    const changed = [
+      'a  b',
+      '<img src=x onerror=1>',
+      'a"b',
+      'a\u202Eb',
+      'a\u200Bb',
+      'a\uFEFFb',
+      'a\u2060b',
+      'a\u061Cb',
+      'a\u0085b',
+      'a\u2028b',
+      'a\u2029b',
+    ];
     for (const name of changed) {
       expect(cleanShareName(name)).not.toBe(name);
       const parsed = parseShareImport(fragmentOf(recipe({ from: name })));
