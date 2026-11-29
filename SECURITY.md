@@ -23,7 +23,7 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ## Security review E17f (weight log and trend chart, issue #82)
 
-Reviewed against base `main` `cfc77f0bb2d14477006aba41c9204c4c81b8a17e`. No new dependencies. No network calls. CSP unchanged. The chart is hand-drawn SVG. Weight and the remembered goal stay in IndexedDB on the device (ADR-004).
+Reviewed against base `main` `c2e3f75f14e07285d00fd0056a7ad5375e4c9028`. No new dependencies. No network calls. CSP unchanged. The chart is hand-drawn SVG. Weight and the remembered goal stay in IndexedDB on the device (ADR-004).
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
@@ -33,6 +33,21 @@ Reviewed against base `main` `cfc77f0bb2d14477006aba41c9204c4c81b8a17e`. No new 
 | 4 | Dependencies | `package.json` and the lockfile are unchanged. No chart library. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. `actionlint 1.7.12`: 0 findings. | no finding | None. |
 | 5 | Error messages | A failed save or wipe shows the existing generic storage code. Weights, names, and stacks are not logged. | no finding | None. |
 | 6 | Attack surface | No new endpoint, redirect, or cache rule. The chart does not build HTML from the weight value. `goalBeforeLoseBlock` cannot name any goal other than `lose`. Dexie stays schema v6. `pnpm run security:check` passed for `dist/` and `dist-pages/`. Playwright J16: 0 CSP violations. `gitleaks 8.30.1` (`dir` and `git`): 0 leaks. | no finding | None. |
+
+## Security review E15g follow-ups (issue #67)
+
+Reviewed against base `main` `cfc77f0bb2d14477006aba41c9204c4c81b8a17e` (E15g merged). No new dependencies. No schema change. Prototype `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Legacy updates still run only on a parsed share. A missing contribution baseline adds a `(food, unit)` line only when that pair is absent. Existing amounts are not topped up or reduced. New banner and line labels are React text from locale strings. No `innerHTML`. | no finding | Keep the toast count equal to lines whose amount increased. |
+| 2 | Secrets and personal data | No new stored fields. The receive log and shopping list stay on the device. A second tab's confirm reloads the list in memory and does not write a duplicate. | no finding | None. |
+| 3 | Access control | A confirm that finds the revision already recorded writes nothing, shows a short message, and reloads the shopping list. An older link is not labelled as if those lines were the current shopping list. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. | no finding | None. |
+| 5 | Error messages | The unchanged-list toast and the other-tab message are fixed copy. They do not echo the payload, the name, or a stack. | no finding | None. |
+| 6 | Attack surface | No new route, cache rule, or CSP change. `security:check` passed for `dist/` and `dist-pages/`. `addReceivedOpenItems` is removed; it had no caller. | no finding | None. |
+
+---
 
 ## Security review E15g (same-snapshot dedup, issue #67)
 
