@@ -6,6 +6,7 @@ import {
   asRecipeId,
   coerceQtyHave,
   coerceShoppingItem,
+  emptyShareHistory,
   parsePlanExportBundle,
   parseShopImport,
   todayLocalIso,
@@ -816,7 +817,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     eatingDisorderRiskSelfReport: false,
   };
 
-  it('migrates Dexie v4 -> v5 cleanly: preserves all v4 tables and initializes empty profile & weightLog', async () => {
+  it('migrates Dexie v4 through the current schema: preserves v4 tables and starts profile, weightLog, and shareHistory empty', async () => {
     const dbName = nextDbName('mig_v4_v5');
     const today = todayLocalIso(fixedNow);
 
@@ -871,11 +872,11 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     });
     v4Db.close();
 
-    // 2. Open with production v5 migrations
+    // 2. Open with the current schema (v5 health tables, then v6 share history).
     const upgraded = createDexieStorage(dbName);
     createdDbs.push(upgraded.db);
 
-    expect(upgraded.db.verno).toBe(5);
+    expect(upgraded.db.verno).toBe(CURRENT_DB_VERSION);
     expect(await upgraded.settings.get()).toEqual({
       uiLang: 'de',
       secondLang: 'ja',
@@ -892,6 +893,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     expect(await upgraded.profile.getStored(fixedNow)).toBeNull();
     expect(await upgraded.profile.get(fixedNow)).toEqual(DEFAULT_PROFILE);
     expect(await upgraded.journal.listWeights(fixedNow)).toEqual([]);
+    expect(await upgraded.shareHistory.get()).toEqual(emptyShareHistory());
 
     // Writing G-data onto the migrated DB persists cleanly across reload
     await upgraded.profile.set(sampleProfile, fixedNow);
@@ -1166,6 +1168,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
       shopping: memBase.shopping,
       ratings: memBase.ratings,
       plan: memBase.plan,
+      shareHistory: memBase.shareHistory,
     };
     const fallbackOk = await importAll(
       fallbackBundle,
@@ -1576,7 +1579,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     }
   });
 
-  it('L2: wipeAll clears all 7 tables atomically and rolls back completely on failure without clearing localStorage', async () => {
+  it('L2: wipeAll clears all 8 tables atomically and rolls back completely on failure without clearing localStorage', async () => {
     const dbName = nextDbName('e17b_l2_atomic_wipe');
     const storage = createDexieStorage(dbName);
     createdDbs.push(storage.db);
@@ -1623,6 +1626,15 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     await storage.ratings.setRating('birchermuesli', 5);
     await storage.ratings.setSaved('birchermuesli', true);
     await storage.plan.set(seedPlan, fixedNow);
+    const seededShare = await storage.shareHistory.recordShare({
+      kind: 'recipe',
+      tk: 'birchermuesli',
+      label: 'Person A',
+      from: 'Person X',
+      h: 'ab',
+      now: fixedNow.getTime(),
+    });
+    const seededSid = seededShare.entry?.sid ?? '';
     window.localStorage.setItem('edovita.lang', 'de');
     window.localStorage.setItem('unrelated.keep', 'yes');
 
@@ -1646,7 +1658,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
       storage.db.plan.clear = origPlanClear;
     }
 
-    // All 7 tables AND localStorage remain untouched after rollback
+    // All 8 tables AND localStorage remain untouched after rollback
     expect(await storage.settings.get()).toEqual(seedSettings);
     expect(await storage.profile.getStored(fixedNow)).toEqual(sampleProfile);
     expect(await storage.journal.listWeights(fixedNow)).toEqual([
@@ -1656,9 +1668,10 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     expect(await storage.ratings.listRatings()).toEqual({ birchermuesli: 5 });
     expect(await storage.ratings.listSaved()).toEqual(['birchermuesli']);
     expect(await storage.plan.get(fixedNow)).toEqual(seedPlan);
+    expect((await storage.shareHistory.get()).hist[0]?.sid).toBe(seededSid);
     expect(window.localStorage.getItem('edovita.lang')).toBe('de');
 
-    // Without error, wipeAll(storage) clears all 7 tables and edovita.* localStorage
+    // Without error, wipeAll(storage) clears all 8 tables and edovita.* localStorage
     await wipeAll(storage);
     expect(await storage.settings.get()).toEqual({
       uiLang: 'en',
@@ -1673,6 +1686,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     expect(await storage.ratings.listRatings()).toEqual({});
     expect(await storage.ratings.listSaved()).toEqual([]);
     expect(await storage.plan.get(fixedNow)).toEqual({ days: 5, items: [] });
+    expect(await storage.shareHistory.get()).toEqual(emptyShareHistory());
     expect(window.localStorage.getItem('edovita.lang')).toBeNull();
     expect(window.localStorage.getItem('unrelated.keep')).toBe('yes');
 
@@ -1685,6 +1699,15 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     await mem.ratings.setRating('birchermuesli', 5);
     await mem.ratings.setSaved('birchermuesli', true);
     await mem.plan.set(seedPlan, fixedNow);
+    const memShare = await mem.shareHistory.recordShare({
+      kind: 'recipe',
+      tk: 'birchermuesli',
+      label: 'Person A',
+      from: 'Person X',
+      h: 'ab',
+      now: fixedNow.getTime(),
+    });
+    const memSid = memShare.entry?.sid ?? '';
     window.localStorage.setItem('edovita.theme', 'dark');
 
     const origMemPlanClear = mem.plan.clear.bind(mem.plan);
@@ -1709,6 +1732,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     expect(await mem.ratings.listRatings()).toEqual({ birchermuesli: 5 });
     expect(await mem.ratings.listSaved()).toEqual(['birchermuesli']);
     expect(await mem.plan.get(fixedNow)).toEqual(seedPlan);
+    expect((await mem.shareHistory.get()).hist[0]?.sid).toBe(memSid);
     expect(window.localStorage.getItem('edovita.theme')).toBe('dark');
 
     // Memory rollback when settings and profile were previously null
@@ -1724,6 +1748,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     // Clean memory wipeAll succeeds
     await wipeAll(mem);
     expect(await mem.shopping.list()).toEqual([]);
+    expect(await mem.shareHistory.get()).toEqual(emptyShareHistory());
     expect(window.localStorage.getItem('edovita.theme')).toBeNull();
 
     // 4. Fallback custom bundle without wipeAll / db
@@ -1736,6 +1761,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
       shopping: memFallback.shopping,
       ratings: memFallback.ratings,
       plan: memFallback.plan,
+      shareHistory: memFallback.shareHistory,
     };
     await wipeAll(plainBundle);
     expect(await plainBundle.profile.getStored(fixedNow)).toBeNull();
@@ -1779,5 +1805,132 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     expect(String(storageErr)).not.toContain('SECRET_LEAK_TOKEN');
     expect(String(storageErr)).not.toContain('sexForCalc');
     expect(String(storageErr)).not.toContain('1991-06-18');
+  });
+});
+
+describe('E15c: device-only share history', () => {
+  const fixedNow = new Date(2026, 10, 29, 12, 0, 0);
+  const sampleProfile: Profile = {
+    id: 'primary',
+    name: 'Test Profile',
+    birthDate: '1991-06-18',
+    sexForCalc: 'f',
+    heightCm: 168,
+    currentWeightKg: 71.5,
+    targetWeightKg: 64,
+    goal: 'lose',
+    pace: 'custom_kcal',
+    customKcal: 1150,
+    customKcalConfirmedAt: '2026-11-28T08:30:00.000Z',
+    customKcalConfirmedAtKcal: 1150,
+    proteinTargetG: 120,
+    onboardingComplete: true,
+    pregnancySelfReport: true,
+    eatingDisorderRiskSelfReport: false,
+  };
+
+  it('migrates v5 to v6 without touching health data, reloads history, and keeps it out of exports', async () => {
+    const dbName = nextDbName('mig_v5_v6');
+    const v5Db = new EdovitaDb(
+      dbName,
+      EDOVITA_MIGRATIONS.filter((migration) => migration.version <= 5),
+    );
+    await v5Db.profile.put({ key: 'current', value: sampleProfile });
+    await v5Db.weightLog.put({ date: '2026-11-27', kg: 71.5 });
+    await v5Db.settings.put({
+      key: 'current',
+      value: {
+        uiLang: 'de',
+        secondLang: 'ja',
+        theme: 'dark',
+        sound: false,
+        hymn: 'H5',
+      },
+    });
+    v5Db.close();
+
+    const upgraded = createDexieStorage(dbName);
+    createdDbs.push(upgraded.db);
+    expect(upgraded.db.verno).toBe(CURRENT_DB_VERSION);
+    expect(upgraded.db.verno).toBe(6);
+    expect(await upgraded.profile.getStored(fixedNow)).toEqual(sampleProfile);
+    expect(await upgraded.journal.listWeights(fixedNow)).toEqual([
+      { date: '2026-11-27', kg: 71.5 },
+    ]);
+    expect(await upgraded.settings.get()).toMatchObject({ uiLang: 'de' });
+    expect(await upgraded.shareHistory.get()).toEqual(emptyShareHistory());
+
+    const recorded = await upgraded.shareHistory.recordShare({
+      kind: 'week',
+      tk: '2026-11-30+5',
+      label: 'Person A',
+      from: 'Person X',
+      h: 'ab12cd34',
+      now: fixedNow.getTime(),
+    });
+    const sid = recorded.entry?.sid ?? '';
+    expect(sid).toMatch(/^s[a-z0-9]{8,16}$/);
+    expect(window.localStorage.getItem('edovita.share.v1')).toBeNull();
+    expect(window.localStorage.getItem(sid)).toBeNull();
+
+    upgraded.db.close();
+    const reopened = createDexieStorage(dbName);
+    createdDbs.push(reopened.db);
+    const loaded = await reopened.shareHistory.get();
+    expect(loaded.from).toBe('Person X');
+    expect(loaded.labels).toEqual(['Person A']);
+    expect(loaded.hist[0]?.sid).toBe(sid);
+    expect(loaded.hist[0]?.rev).toBe(1);
+
+    const exported = await exportAll(reopened, { now: () => fixedNow });
+    const exportedJson = JSON.stringify(exported);
+    expect(Object.keys(exported.data)).not.toContain('shareHistory');
+    expect(exportedJson).not.toContain('Person A');
+    expect(exportedJson).not.toContain('Person X');
+    expect(exportedJson).not.toContain(sid);
+    expect(exportedJson).not.toContain('shareHistory');
+
+    const planTransfer = await exportPlanTransferBundle(reopened, {
+      now: fixedNow,
+    });
+    const planJson = JSON.stringify(planTransfer);
+    expect(planJson).not.toContain('Person A');
+    expect(planJson).not.toContain('Person X');
+    expect(planJson).not.toContain(sid);
+    expect(planJson).not.toContain('shareHistory');
+
+    const restored = await importAll(reopened, exported, undefined, {
+      now: fixedNow,
+    });
+    expect(restored.ok).toBe(true);
+    expect((await reopened.shareHistory.get()).hist[0]?.sid).toBe(sid);
+    expect(await reopened.profile.getStored(fixedNow)).toEqual(sampleProfile);
+
+    await reopened.db.shareHistory.put({
+      key: 'current',
+      value: {
+        from: '<script>alert(1)</script>',
+        labels: ['<b>Person A</b>'],
+        hist: [{ sid: 'bad', rev: 1 }],
+        rx: [{ sid: 'sabcdefghij', rev: 2 }],
+      } as never,
+    });
+    const sanitized = await reopened.shareHistory.get();
+    expect(sanitized.from.includes('<')).toBe(false);
+    expect(sanitized.from.includes('>')).toBe(false);
+    expect(sanitized.labels).toEqual(['b Person A /b']);
+    expect(sanitized.hist).toEqual([]);
+    expect(sanitized.rx).toEqual([{ sid: 'sabcdefghij', rev: 2 }]);
+    expect(JSON.stringify(sanitized).includes('<')).toBe(false);
+
+    await reopened.db.shareHistory.put({
+      key: 'current',
+      value: { from: 5, labels: 'nope', hist: { bad: true }, rx: null } as never,
+    });
+    await expect(reopened.shareHistory.get()).resolves.toEqual(emptyShareHistory());
+
+    await wipeAll(reopened, { db: reopened.db });
+    expect(await reopened.shareHistory.get()).toEqual(emptyShareHistory());
+    expect(await reopened.profile.getStored(fixedNow)).toBeNull();
   });
 });

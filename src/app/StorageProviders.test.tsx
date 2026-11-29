@@ -304,6 +304,15 @@ describe('Separate storage providers with repository injection (ADR-001 Rule 6, 
       shopping: failingShopping,
       ratings: failingRatings,
       plan: failingPlan,
+      shareHistory: {
+        get: async () => ({ from: '', labels: [], hist: [], rx: [] }),
+        recordShare: async () => ({
+          store: { from: '', labels: [], hist: [], rx: [] },
+          entry: null,
+        }),
+        rxRecord: async () => ({ from: '', labels: [], hist: [], rx: [] }),
+        clear: async () => {},
+      },
     };
     render(<App navigatorLanguages={['de-CH']} storage={failingBundle} />);
 

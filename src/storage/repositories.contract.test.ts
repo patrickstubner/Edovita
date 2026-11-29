@@ -467,6 +467,74 @@ function runRepositoryContractSuite(
       await journal.clear();
       expect(await journal.listWeights(fixedNow)).toEqual([]);
     });
+
+    it('ShareHistoryRepository: versions one sid per recipient, reloads names, and replaces the receive log by sid', async () => {
+      const { shareHistory } = setup();
+      expect(await shareHistory.get()).toEqual({
+        from: '',
+        labels: [],
+        hist: [],
+        rx: [],
+      });
+
+      const info = {
+        kind: 'recipe' as const,
+        tk: 'oats',
+        label: ' Person A ',
+        from: '<Person X>',
+        h: 'ab',
+        now: 10,
+      };
+      const first = await shareHistory.recordShare(info);
+      expect(info.label).toBe(' Person A ');
+      expect(first.entry).toMatchObject({
+        rev: 1,
+        label: 'Person A',
+        from: 'Person X',
+        tk: 'oats',
+      });
+
+      const second = await shareHistory.recordShare({
+        kind: 'recipe',
+        tk: 'oats',
+        label: 'Person A',
+        from: 'Person X',
+        h: 'cd',
+        now: 20,
+      });
+      expect(second.entry?.sid).toBe(first.entry?.sid);
+      expect(second.entry?.rev).toBe(2);
+
+      const other = await shareHistory.recordShare({
+        kind: 'recipe',
+        tk: 'oats',
+        label: 'Person B',
+        from: 'Person X',
+        h: 'cd',
+        now: 30,
+      });
+      expect(other.entry?.sid).not.toBe(first.entry?.sid);
+
+      const loaded = await shareHistory.get();
+      expect(loaded.from).toBe('Person X');
+      expect(loaded.labels).toEqual(['Person B', 'Person A']);
+      expect(loaded.hist).toHaveLength(2);
+      expect(window.localStorage.getItem('edovita.share.v1')).toBeNull();
+
+      const sid = first.entry?.sid ?? '';
+      await shareHistory.rxRecord(sid, 2);
+      const replaced = await shareHistory.rxRecord(sid, 3);
+      expect(replaced.rx).toEqual([{ sid, rev: 3 }]);
+      expect((await shareHistory.get()).rx).toEqual([{ sid, rev: 3 }]);
+
+      await shareHistory.clear();
+      expect(await shareHistory.get()).toEqual({
+        from: '',
+        labels: [],
+        hist: [],
+        rx: [],
+      });
+    });
   });
 }
 
@@ -481,6 +549,7 @@ runRepositoryContractSuite('Memory*Repository', () => {
       await bundle.shopping.clear();
       await bundle.ratings.clear();
       await bundle.plan.clear();
+      await bundle.shareHistory.clear();
     },
   };
 });
