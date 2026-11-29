@@ -1,7 +1,11 @@
 import { useNavigate } from 'react-router';
 import { Icon, Screen } from '../components/index.ts';
-import { checkBirthDate, type Goal } from '../domain/index.ts';
-import { useI18n, useProfile } from '../hooks/index.ts';
+import {
+  checkBirthDate,
+  type Goal,
+  type ThemePreference,
+} from '../domain/index.ts';
+import { useI18n, useProfile, useTheme } from '../hooks/index.ts';
 import type { UiKey } from '../i18n/index.ts';
 
 const GOAL_LABEL_KEYS: Readonly<Record<Goal, UiKey>> = {
@@ -10,14 +14,24 @@ const GOAL_LABEL_KEYS: Readonly<Record<Goal, UiKey>> = {
   keep: 'goal.keep',
 };
 
+const THEME_OPTIONS: ReadonlyArray<{
+  readonly value: ThemePreference;
+  readonly labelKey: UiKey;
+}> = [
+  { value: 'system', labelKey: 'theme.option.system' },
+  { value: 'light', labelKey: 'theme.option.light' },
+  { value: 'dark', labelKey: 'theme.option.dark' },
+];
+
 /**
- * Profile hub (`#/profil`, issue #34 & issue #79):
- * Entries for body data, goal & pace, preferences, language, privacy/backup,
- * health disclaimer, and help & support. No demo section and no Heute tab (E17d).
+ * Profile hub (`#/profil`, issues #34, #79 & #80):
+ * Entries for body data, goal & pace, preferences, appearance (theme), language,
+ * privacy/backup, health disclaimer, and help & support.
  */
 export function ProfilePage() {
   const { lang, meta, t, fmtNumber } = useI18n();
   const { profile, targets } = useProfile();
+  const { preference, setPreference } = useTheme();
   const navigate = useNavigate();
 
   const dobCheck = profile.birthDate ? checkBirthDate(profile.birthDate) : null;
@@ -137,6 +151,30 @@ export function ProfilePage() {
 
         <div className="edo-stack-sm">
           <p className="edo-grph">{t('profil.sec.app')}</p>
+          <section
+            className="edo-card edo-stack-sm"
+            aria-labelledby="profil-theme-heading"
+            data-testid="profil-theme-card"
+          >
+            <h2 id="profil-theme-heading">{t('theme.heading')}</h2>
+            <div
+              className="edo-segmented"
+              role="group"
+              aria-label={t('theme.choose')}
+            >
+              {THEME_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className="edo-seg-btn"
+                  aria-pressed={preference === opt.value}
+                  onClick={() => setPreference(opt.value)}
+                >
+                  {t(opt.labelKey)}
+                </button>
+              ))}
+            </div>
+          </section>
           <section className="edo-card" aria-label={t('profil.sec.app')}>
             <button
               type="button"

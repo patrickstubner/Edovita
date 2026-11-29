@@ -125,14 +125,14 @@ describe('App Grundgerüst & Kompakter Sprachumschalter (E0 + E2 + v5.5)', () =>
     // Bestehende Einstellung (Dunkelmodus) bleibt unverändert erhalten
     expect(document.documentElement.getAttribute('data-eff')).toBe('dark');
 
-    // Navigation zur Statusseite zeigt sofort englische Texte
+    // Navigation to Today shows English copy immediately
     fireEvent.click(screen.getByRole('button', { name: /Continue/i }));
     expect(
-      await screen.findByRole('heading', { name: 'Overview' }),
+      await screen.findByRole('heading', { name: 'Today' }),
     ).toBeInTheDocument();
   });
 
-  it('navigiert per Hash-Router zur Statusseite und wieder zurück', async () => {
+  it('navigates via hash router to Today and redirects removed /status route safely to start', async () => {
     render(
       <App navigatorLanguages={['de-CH']} storage={createMemoryStorage()} />,
     );
@@ -140,11 +140,14 @@ describe('App Grundgerüst & Kompakter Sprachumschalter (E0 + E2 + v5.5)', () =>
     fireEvent.click(screen.getByRole('button', { name: /Weiter/i }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Übersicht' }),
+      await screen.findByRole('heading', { name: 'Heute' }),
     ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/heute');
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /Zurück zur Startseite/i }),
+    cleanup();
+    window.location.hash = '#/status';
+    render(
+      <App navigatorLanguages={['de-CH']} storage={createMemoryStorage()} />,
     );
 
     expect(

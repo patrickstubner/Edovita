@@ -179,13 +179,13 @@ describe('Sprachen-Vollständigkeit (languages.complete.test.ts, ADR-003)', () =
   it('meldet ungenutzte UI-Schlüssel als Warnung', () => {
     const bundle = cloneBundle(loadRawLocalesBundle());
     const reduced = new Set(bundle.usedUiKeys);
-    reduced.delete('status.planned.offline');
+    reduced.delete('heute.disclaimer_link');
     bundle.usedUiKeys = reduced;
 
     const report = validateLocalesBundle(bundle);
     expect(report.ok).toBe(true);
     expect(
-      report.warnings.some((w) => w.includes('status.planned.offline')),
+      report.warnings.some((w) => w.includes('heute.disclaimer_link')),
     ).toBe(true);
   });
 });

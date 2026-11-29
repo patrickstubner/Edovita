@@ -25,18 +25,24 @@ test.describe('E9 Navigation: Tab-Leiste, Profil -> Sprache, BottomActions & RTL
       page.getByRole('heading', { name: 'Willkommen bei Edovita' }),
     ).toBeVisible();
 
-    // Tab-Leiste sichtbar: Rezepte, Plan & Profil (E9 + E10)
+    // Tab bar visible: Today (Heute), Recipes, Plan & Profile (E9 + E10 + E17d)
     const nav = page.getByRole('navigation', { name: 'Hauptnavigation' });
     await expect(nav).toBeVisible();
     const tabIds = await nav
       .locator('[data-tabid]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-tabid')));
-    expect(tabIds).toEqual(['rezepte', 'plan', 'profil']);
+    expect(tabIds).toEqual(['heute', 'rezepte', 'plan', 'profil']);
 
     // Touch-Ziele >= 44x44 px und kein Überlappen mit BottomActions auf Startseite
+    const tabHeute = page.getByTestId('tab-heute');
     const tabRezepte = page.getByTestId('tab-rezepte');
     const tabProfil = page.getByTestId('tab-profil');
     const homeActions = page.getByTestId('bottom-actions');
+    await expect(tabHeute).toBeVisible();
+    const heuteBox = await tabHeute.boundingBox();
+    expect(heuteBox).not.toBeNull();
+    expect(heuteBox!.width).toBeGreaterThanOrEqual(44);
+    expect(heuteBox!.height).toBeGreaterThanOrEqual(44);
     await expect(tabRezepte).toBeVisible();
     await expect(tabProfil).toBeVisible();
     await expect(homeActions).toBeVisible();

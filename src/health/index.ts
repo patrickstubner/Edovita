@@ -123,3 +123,10 @@ export {
   type ProfileTargetsErrorCode,
   type ProfileTargetsResult,
 } from './profileTargets.ts';
+
+export {
+  calcTodayRingSummary,
+  type TodayRingLabelKey,
+  type TodayRingSummary,
+  type TodayRingSummaryInput,
+} from './today.ts';

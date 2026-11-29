@@ -20,6 +20,7 @@ import {
   removePlanItem,
   setPlanDays,
   todayIso,
+  togglePlanItemEaten,
   upsertPlanItem,
   type MealPlan,
 } from './index.ts';
@@ -719,5 +720,89 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
         parseOpts,
       ),
     ).toEqual({ ok: false, error: 'plan-id' });
+  });
+
+  it('E17d: togglePlanItemEaten toggles local eaten flag without mutating, and buildPlanExportBundle strips eaten (ADR-004)', () => {
+    const base: MealPlan = {
+      days: 5,
+      items: [
+        {
+          id: 'peat001',
+          date: TODAY,
+          slot: 'lunch',
+          recipeId: asRecipeId('oven_salmon'),
+          portions: 2,
+        },
+        {
+          id: 'peat002',
+          date: TODAY,
+          slot: 'dinner',
+          recipeId: asRecipeId('lentil_curry'),
+          portions: 1,
+        },
+      ],
+    };
+
+    const eatenOnce = togglePlanItemEaten(base, 'peat001');
+    expect(eatenOnce.items[0]?.eaten).toBe(true);
+    expect(eatenOnce.items[1]?.eaten).toBeUndefined();
+    expect(base.items[0]?.eaten).toBeUndefined();
+
+    // coercePlan preserves local eaten: true and omits false/non-boolean
+    const coerced = coercePlan(
+      {
+        days: 5,
+        items: [
+          { ...eatenOnce.items[0] },
+          { ...eatenOnce.items[1], eaten: 'yes' },
+        ],
+      },
+      { knownRecipeIds: KNOWN_RECIPES, now: FIXED_NOW },
+    );
+    expect(coerced.items[0]?.eaten).toBe(true);
+    expect('eaten' in (coerced.items[1] ?? {})).toBe(false);
+
+    // Explicit false or second toggle clears eaten cleanly
+    const toggledBack = togglePlanItemEaten(eatenOnce, 'peat001');
+    expect('eaten' in (toggledBack.items[0] ?? {})).toBe(false);
+
+    const explicitTrue = togglePlanItemEaten(base, 'peat002', true);
+    expect(explicitTrue.items[1]?.eaten).toBe(true);
+
+    // ADR-004: plan-transfer bundle strips eaten and rejects any imported eaten field
+    const exported = buildPlanExportBundle(eatenOnce, {
+      knownRecipeIds: KNOWN_RECIPES,
+      now: FIXED_NOW,
+    });
+    expect(JSON.stringify(exported)).not.toContain('eaten');
+    expect(exported.plan?.items[0]).toEqual({
+      id: 'peat001',
+      date: TODAY,
+      slot: 'lunch',
+      recipeId: asRecipeId('oven_salmon'),
+      portions: 2,
+    });
+
+    const rejectedEatenImport = parsePlanExportBundle(
+      JSON.stringify({
+        v: 1,
+        kind: PLAN_EXPORT_KIND,
+        plan: {
+          days: 5,
+          items: [
+            {
+              id: 'peat001',
+              date: TODAY,
+              slot: 'lunch',
+              recipeId: 'oven_salmon',
+              portions: 2,
+              eaten: true,
+            },
+          ],
+        },
+      }),
+      { knownRecipeIds: KNOWN_RECIPES, knownFoodIds: KNOWN_FOODS, now: FIXED_NOW },
+    );
+    expect(rejectedEatenImport).toEqual({ ok: false, error: 'schema' });
   });
 });

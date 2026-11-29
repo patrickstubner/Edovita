@@ -67,8 +67,10 @@ test('Startseite rendert im Handy-Viewport (390x844) mit strikter CSP und fixen 
   await expect(page.locator('html')).toHaveAttribute('data-eff', 'light');
 
   await page.getByRole('button', { name: /Weiter/i }).click();
-  await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
-  expect(page.url()).toContain('#/status');
+  await expect(
+    page.getByRole('heading', { name: 'Heute', exact: true }),
+  ).toBeVisible();
+  expect(page.url()).toContain('#/heute');
 
   const runtimeViolations = await page.evaluate(() => {
     const target = window as unknown as { __cspViolations?: string[] };

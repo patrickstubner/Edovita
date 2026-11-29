@@ -106,12 +106,23 @@ describe('E17c Onboarding 1-4, safety notices, profile editors & ADR-004 privacy
     fireEvent.click(screen.getByTestId('onboarding-pref-cilantro'));
     fireEvent.click(screen.getByTestId('onboarding-finish-btn'));
 
-    // Lands on Profile with TabBar visible again
-    expect(
-      await screen.findByRole('heading', { name: 'Profil' }),
-    ).toBeInTheDocument();
+    // Lands on Today (#/heute) with TabBar visible again and sanitized greeting
+    expect(await screen.findByTestId('today-page')).toBeInTheDocument();
+    expect(screen.getByTestId('today-heading')).toHaveTextContent(
+      'Heute, AlexTest',
+    );
     expect(
       screen.getByRole('navigation', { name: 'Hauptnavigation' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('tab-heute')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    // Navigating to Profile shows sanitized name banner and hides setup CTA
+    fireEvent.click(screen.getByTestId('tab-profil'));
+    expect(
+      await screen.findByRole('heading', { name: 'Profil' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('profil-name-banner')).toHaveTextContent(
       'AlexTest',
