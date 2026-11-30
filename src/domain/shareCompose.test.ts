@@ -104,6 +104,12 @@ describe('shareCompose', () => {
     expect(sharePageUrl('https://example.invalid/Edovita/#/plan', '#/geteilt#import=abc')).toBe(
       'https://example.invalid/Edovita/#/geteilt#import=abc',
     );
+    expect(sharePageUrl('https://example.invalid/Edovita/', '/geteilt#import=abc')).toBe(
+      'https://example.invalid/Edovita/#/geteilt#import=abc',
+    );
+    expect(sharePageUrl('https://example.invalid/Edovita/#/plan', 'geteilt#import=abc')).toBe(
+      'https://example.invalid/Edovita/#geteilt#import=abc',
+    );
   });
 
   it('chooses Share, Share again, and Share update from history', () => {

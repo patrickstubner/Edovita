@@ -65,6 +65,8 @@ Share-receive cleanup (merged in `#105` on current `main` `6e5af55ccae557ae17baf
 
 Plan-adaptation follow-ups (merged in `#116` on current `main` `6e5af55ccae557ae17baf6d55d7e9ab8d7e09f6e`): the confirm dialog traps Tab and Shift+Tab and marks `#root` inert while open. German, French, and Italian confirm copy allow equality with the calorie floor. `adaptPerMealKcal` treats a non-finite `remainingMeals` as 0. A confirm that cannot apply a row shows the generic write error and writes nothing. The Dexie `applyImport` path is one transaction; the fallback is two writes in sequence.
 
+Share follow-ups (against base `main` `6e5af55ccae557ae17baf6d55d7e9ab8d7e09f6e`): `sharePageUrl` prefixes a fragment that has no leading `#`. An amount increase on a line already in the contribution is `raise` and is counted separately from a new line. A locked at-home row that is also in the new snapshot shows the list amount that stays. Tab from the plan-adaptation dialog title moves to the first control, and Shift+Tab moves to the last. Unmounting that open dialog removes `inert` from `#root`.
+
 ## E15b shared-meal quantities (issue #62, base `main` `c198bc017b50916b3f021706f2867e91be03bfc8`)
 
 `aggregateSharedMealQuantities` in `src/domain/sharedMealQuantities.ts` is a pure domain function (ADR-001 Rule 1). It scales catalog ingredient rows by `portions / servings`, sums equal `(food, unit)` pairs, and returns counted skips for unknown or unusable rows. It does not import the prototype demo quantity module, does not write storage, and does not encode a share link. E15e maps `resolveShareImport` meals from `{ r, p }` to `{ recipeId, portions }` and passes the on-device catalog. The function still does not encode a link or write storage.

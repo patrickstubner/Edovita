@@ -278,10 +278,27 @@ describe('share receive helpers', () => {
       [line('salmon', 200), line('rice', 40)],
       [receiveLineKey('salmon', 'g')],
     );
-    expect(plan.rows.find((row) => row.food === 'salmon')).toMatchObject({ kind: 'home' });
+    expect(plan.rows.find((row) => row.food === 'salmon')).toMatchObject({
+      kind: 'home',
+      amount: 80,
+    });
     expect(plan.rows.find((row) => row.food === 'rice')).toMatchObject({ kind: 'lower' });
     expect(plan.rows.find((row) => row.food === 'onion')).toMatchObject({ kind: 'remove' });
-    expect(plan).toMatchObject({ add: 0, lower: 1, remove: 1, home: 1 });
+    expect(plan).toMatchObject({ add: 0, raise: 0, lower: 1, remove: 1, home: 1 });
+  });
+
+  it('counts an amount increase separately from a new line', () => {
+    const plan = planReceiveUpdate(
+      [line('rice', 100)],
+      [line('rice', 140), line('onion', 10)],
+      [],
+    );
+    expect(plan.rows.find((row) => row.food === 'rice')).toMatchObject({
+      kind: 'raise',
+      amount: 140,
+    });
+    expect(plan.rows.find((row) => row.food === 'onion')).toMatchObject({ kind: 'add', amount: 10 });
+    expect(plan).toMatchObject({ add: 1, raise: 1, lower: 0, remove: 0, home: 0 });
   });
 
   it('rejects a script scheme in a display name and keeps a normal name', () => {

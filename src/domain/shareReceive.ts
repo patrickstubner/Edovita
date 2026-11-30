@@ -13,6 +13,8 @@
  * amount grew. `lowered` counts lines that stayed with a smaller amount.
  * `removed` counts lines that left the list. A `holdHome` line on a version
  * update is left as it is, including its recorded contribution amount.
+ * A preview increase on a line already in the contribution is `raise`, not `add`.
+ * A locked at-home row keeps the previous contribution amount.
  */
 
 import {
@@ -120,7 +122,14 @@ export function receiveToastKind(counts: {
   return 'unchanged';
 }
 
-export type ReceiveChangeKind = 'add' | 'lower' | 'remove' | 'home' | 'same' | 'skip';
+export type ReceiveChangeKind =
+  | 'add'
+  | 'raise'
+  | 'lower'
+  | 'remove'
+  | 'home'
+  | 'same'
+  | 'skip';
 
 export interface ReceiveChangeRow {
   readonly food: string;
@@ -132,6 +141,8 @@ export interface ReceiveChangeRow {
 export interface ReceiveUpdatePlan {
   readonly rows: readonly ReceiveChangeRow[];
   readonly add: number;
+  /** Lines already in the contribution whose amount will grow. */
+  readonly raise: number;
   readonly lower: number;
   readonly remove: number;
   readonly home: number;
@@ -141,6 +152,9 @@ export interface ReceiveUpdatePlan {
  * What an update will do before confirm. `homeKeys` stay at home.
  * `omitKeys` are lines the user marked at home on this screen: a new line
  * is skipped, a line already in the contribution is removed.
+ * A larger amount on a line already in the contribution is `raise`.
+ * A line that is not in the contribution yet is `add`.
+ * A locked at-home row reports the previous contribution amount when one exists.
  */
 export function planReceiveUpdate(
   previous: readonly ShareReceiveLine[] | undefined,
@@ -168,7 +182,7 @@ export function planReceiveUpdate(
         food: line.food,
         unit: line.unit,
         kind: 'home',
-        amount: after > 0 ? after : before,
+        amount: before > 0 ? before : after,
       });
       return;
     }
@@ -187,7 +201,7 @@ export function planReceiveUpdate(
     } else if (after <= 0 && before > 0) {
       kind = 'remove';
     } else if (after > before) {
-      kind = 'add';
+      kind = 'raise';
     } else if (after < before) {
       kind = 'lower';
     } else {
@@ -213,6 +227,7 @@ export function planReceiveUpdate(
   return {
     rows,
     add: count('add'),
+    raise: count('raise'),
     lower: count('lower'),
     remove: count('remove'),
     home: count('home'),

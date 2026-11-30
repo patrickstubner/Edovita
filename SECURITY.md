@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: share follow-ups
+
+Reviewed against base `main` `6e5af55ccae557ae17baf6d55d7e9ab8d7e09f6e`. No new dependencies. No new route. No network calls. CSP unchanged. Share input is still validated before any write. Viewing a link still writes nothing. New copy is plain text with no HTML.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `sharePageUrl` prefixes `#` when the fragment has none. The production caller still passes the fragment from `encodeShareImport`, which already rejects HTML, controls, and reserved keys. `planReceiveUpdate` classifies an increase on an existing line as `raise` and keeps the previous contribution amount on a locked at-home row. The preview shows the shopping-list amount for that row through `fmtAmount` and React text. The seven new sentences have no `<`, `>`, `&`, or `"`. The dialog focus trap uses a fixed selector and moves focus only to controls inside the dialog. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the missing-`#` unit test and the hostile receive cases. |
+| 2 | Secrets and personal data | The diff is share URL assembly, receive preview copy, the confirm-dialog focus trap, tests, and docs. No secrets, personal data, first names, or local paths. The receive log stays on the device. | no finding | None. |
+| 3 | Access control | A locked at-home line is still not removed or added again. Confirm still writes the shopping list and the receive log only after the existing confirm path. Viewing a link still writes nothing. Unmounting the open plan-adaptation dialog removes `inert` from `#root` and returns focus when the trigger is still mounted. | no finding | Keep the at-home amount component test and the unmount test. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. | no finding | None. |
+| 5 | Error messages | No new error text. Storage failures stay on the existing generic code. Toasts stay fixed sentences and do not echo a payload, a name, or a stack. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. CSP is unchanged. The share fragment is still validated before confirm. The focus trap does not read the hash as HTML. | no finding | None. |
+
 ## Security review: plan-adaptation follow-ups
 
 Reviewed against base `main` `5c9bf43a0698d38d44e796725bbe38823b7e25b0`. No new dependencies. No new route. No network calls. CSP unchanged.

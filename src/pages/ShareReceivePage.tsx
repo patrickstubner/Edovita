@@ -129,12 +129,27 @@ interface ConfirmRow {
 
 const RECEIVE_CHANGE_KEY = {
   add: 'sh.rx.change.add',
+  raise: 'sh.rx.change.raise',
   lower: 'sh.rx.change.lower',
   remove: 'sh.rx.change.remove',
   home: 'sh.rx.stayhome',
   same: 'sh.rx.change.same',
   skip: 'sh.rx.change.skip',
 } as const satisfies Record<ReceiveChangeKind, string>;
+
+/** Amount already on this device. A locked at-home row keeps this, not the new share amount. */
+function keptListAmount(
+  items: readonly { readonly food: string; readonly unit?: string; readonly amount?: number }[],
+  food: string,
+  unit: string,
+): number | null {
+  const hit = items.find((item) => item.food === food && (item.unit ?? '') === unit);
+  const amount = hit?.amount;
+  if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
+    return amount;
+  }
+  return null;
+}
 
 function receiveChangeLabelKey(
   kind: ReceiveChangeKind,
@@ -592,7 +607,12 @@ export function ShareReceivePage() {
         .map((row) => ({
           key: receiveLineKey(row.food, row.unit),
           name: foodName(row.food, lang) ?? '',
-          amount: fmtAmount(row.amount, row.unit as Unit),
+          amount: fmtAmount(
+            row.kind === 'home'
+              ? (keptListAmount(items, row.food, row.unit) ?? row.amount)
+              : row.amount,
+            row.unit as Unit,
+          ),
           note: t(receiveChangeLabelKey(row.kind)),
         }))
     : missing.map((line) => ({
@@ -748,6 +768,7 @@ export function ShareReceivePage() {
             <p className="edo-cap" role="status" data-testid="receive-change-summary">
               {t('sh.rx.change.summary', {
                 add: updatePlan.add,
+                raise: updatePlan.raise,
                 lower: updatePlan.lower,
                 remove: updatePlan.remove,
                 home: updatePlan.home,
@@ -803,6 +824,9 @@ export function ShareReceivePage() {
                   (row) => row.food === line.food && row.unit === line.unit,
                 );
                 if (planned?.kind === 'home') {
+                  const kept = keptListAmount(items, line.food, line.unit);
+                  const shownLabel =
+                    kept === null ? amountLabel : fmtAmount(kept, line.unit);
                   return (
                     <div
                       key={key}
@@ -818,7 +842,7 @@ export function ShareReceivePage() {
                       <span className="edo-receive-name edo-grow">
                         <bdi>{name}</bdi>
                       </span>
-                      <span className="edo-cap">{amountLabel}</span>
+                      <span className="edo-cap">{shownLabel}</span>
                       <span className="edo-cap">{t('sh.rx.stayhome')}</span>
                     </div>
                   );
@@ -871,6 +895,10 @@ export function ShareReceivePage() {
                   )
                   .map((row) => {
                     const name = foodName(row.food, lang) ?? '';
+                    const shown =
+                      row.kind === 'home'
+                        ? (keptListAmount(items, row.food, row.unit) ?? row.amount)
+                        : row.amount;
                     return (
                       <div
                         key={receiveLineKey(row.food, row.unit)}
@@ -886,7 +914,7 @@ export function ShareReceivePage() {
                         <span className="edo-receive-name edo-grow">
                           <bdi>{name}</bdi>
                         </span>
-                        <span className="edo-cap">{fmtAmount(row.amount, row.unit as Unit)}</span>
+                        <span className="edo-cap">{fmtAmount(shown, row.unit as Unit)}</span>
                         <span className="edo-cap">{t(receiveChangeLabelKey(row.kind))}</span>
                       </div>
                     );
