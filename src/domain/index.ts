@@ -305,11 +305,17 @@ export {
 
 export {
   applyReceivedShare,
+  planReceiveUpdate,
   receiveLineKey,
   receiveRevisionNotice,
+  receiveToastKind,
   shareDisplayNameRejected,
+  type ReceiveChangeKind,
+  type ReceiveChangeRow,
   type ReceiveConfirmMode,
   type ReceiveRevisionNotice,
+  type ReceiveToastKind,
+  type ReceiveUpdatePlan,
   type ReceivedShareConfirm,
   type ReceivedShareConfirmResult,
 } from './shareReceive.ts';

@@ -61,6 +61,32 @@ async function openShare(fragment: string, storage: StorageBundle = createMemory
   return storage;
 }
 
+/** HashRouter only reads a later hash change when the event is dispatched. */
+function setShareHash(fragment: string): void {
+  const previous = window.location.href;
+  window.location.hash = fragment;
+  window.dispatchEvent(
+    new HashChangeEvent('hashchange', { oldURL: previous, newURL: window.location.href }),
+  );
+}
+
+/**
+ * Wait until confirm has landed on the shopping list, then open the next
+ * share. Re-dispatch only while the receive screen is still absent, so a
+ * missed hashchange cannot leave the test on the previous route.
+ */
+async function showUpdatedShare(fragment: string, testId: string): Promise<void> {
+  await waitFor(() => {
+    expect(window.location.hash.startsWith('#/einkauf')).toBe(true);
+  });
+  await waitFor(() => {
+    if (screen.queryByTestId('receive-screen') === null) {
+      setShareHash(fragment);
+    }
+    expect(screen.getByTestId(testId)).toBeInTheDocument();
+  });
+}
+
 afterEach(() => {
   cleanup();
   resetRememberedShareFragment();
@@ -169,7 +195,7 @@ describe('E15e receive preview', () => {
 
     fireEvent.click(screen.getByTestId('receive-add'));
     fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
-    expect(await screen.findByTestId('toast')).toHaveTextContent('hinzugefügt');
+    expect(await screen.findByTestId('toast')).toHaveTextContent('aktualisiert');
     await waitFor(() => {
       expect(window.location.hash.startsWith('#/einkauf')).toBe(true);
     });
@@ -188,8 +214,8 @@ describe('E15e receive preview', () => {
     expect(history.rx[0]?.lines?.length).toBeGreaterThan(0);
     expect(await storage.plan.get()).toEqual(planBefore);
 
-    window.location.hash = fragmentOf(weekPayload(2));
-    expect(await screen.findByTestId('receive-banner-update')).toHaveTextContent('Version 2');
+    await showUpdatedShare(fragmentOf(weekPayload(2)), 'receive-banner-update');
+    expect(screen.getByTestId('receive-banner-update')).toHaveTextContent('Version 2');
     expect(screen.getByTestId('receive-banner-older')).toHaveTextContent('ältere');
     expect((await storage.shareHistory.get()).rx[0]).toMatchObject({ sid: 'sweekrecv1', rev: 1 });
     expect((await storage.plan.get()).items).toHaveLength(1);
@@ -326,7 +352,7 @@ describe('E15e receive preview', () => {
     const storage = await openShare(fragmentOf(weekPayload(1)));
     fireEvent.click(await screen.findByTestId('receive-add'));
     fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
-    expect(await screen.findByTestId('toast')).toHaveTextContent('hinzugefügt');
+    expect(await screen.findByTestId('toast')).toHaveTextContent('aktualisiert');
     const after = await storage.shopping.list();
     expect(after.length).toBeGreaterThan(0);
 
@@ -358,8 +384,8 @@ describe('E15e receive preview', () => {
     fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
     expect(await screen.findByTestId('shop-row-salmon__g')).toHaveTextContent('300');
 
-    window.location.hash = fragmentOf(weekPayload(2, 4));
-    expect(await screen.findByTestId('receive-banner-update')).toHaveTextContent('Version 2');
+    await showUpdatedShare(fragmentOf(weekPayload(2, 4)), 'receive-banner-update');
+    expect(screen.getByTestId('receive-banner-update')).toHaveTextContent('Version 2');
     expect(screen.getByTestId('receive-banner-older')).toHaveTextContent('ältere');
     fireEvent.click(screen.getByTestId('receive-add'));
     fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
@@ -439,13 +465,12 @@ describe('E15e receive preview', () => {
     expect(salmon).toBeTruthy();
     await storage.shopping.replaceAll(before.filter((item) => item.food !== 'salmon'));
 
-    window.location.hash = fragmentOf(weekPayload(2));
-    fireEvent.click(await screen.findByTestId('receive-add'));
+    await showUpdatedShare(fragmentOf(weekPayload(2)), 'receive-add');
+    fireEvent.click(screen.getByTestId('receive-add'));
     fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
     const toast = await screen.findByTestId('toast');
-    expect(toast.textContent).toContain('1');
-    expect(toast.textContent).toContain('hinzugefügt');
-    expect(toast.textContent).not.toMatch(/[2-9] Zutaten/);
+    expect(toast).toHaveTextContent('aktualisiert');
+    expect(toast.textContent).not.toContain('hinzugefügt');
     const after = await storage.shopping.list();
     expect(after.find((item) => item.food === 'salmon')?.amount).toBe(salmon?.amount);
     const rice = before.find((item) => item.food !== 'salmon');
@@ -465,12 +490,142 @@ describe('E15e receive preview', () => {
       ...history,
       rx: history.rx.map((entry) => ({ sid: entry.sid, rev: entry.rev })),
     });
-    window.location.hash = fragmentOf(weekPayload(2));
-    fireEvent.click(await screen.findByTestId('receive-add'));
+    await showUpdatedShare(fragmentOf(weekPayload(2)), 'receive-add');
+    fireEvent.click(screen.getByTestId('receive-add'));
     fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
     const toast = await screen.findByTestId('toast');
     expect(toast).toHaveTextContent('nicht geändert');
     expect(toast.textContent).not.toContain('hinzugefügt');
     expect(await storage.shopping.list()).toEqual(before);
+  });
+
+  it('keeps a line marked at home when a newer revision is confirmed', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1, 2)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    await screen.findByTestId('shop-row-salmon__g');
+    fireEvent.click(screen.getByTestId('shop-have-salmon__g'));
+    fireEvent.click(await screen.findByTestId('shop-have-apply'));
+    await waitFor(() => {
+      expect(screen.getByTestId('shop-row-salmon__g')).toHaveAttribute('data-state', 'home');
+    });
+
+    await showUpdatedShare(fragmentOf(weekPayload(2, 4)), 'receive-change-summary');
+    const stay = screen
+      .getAllByTestId('receive-stay')
+      .find((row) => row.getAttribute('data-food') === 'salmon');
+    expect(stay).toHaveAttribute('data-change', 'home');
+    expect(stay?.textContent ?? '').toContain('zu Hause');
+    expect(
+      screen
+        .queryAllByTestId(/receive-tick-/)
+        .some((row) => row.getAttribute('data-food') === 'salmon'),
+    ).toBe(false);
+    expect(screen.getByTestId('receive-change-summary').textContent).toContain('bleiben zu Hause');
+
+    fireEvent.click(screen.getByTestId('receive-add'));
+    const dialog = await screen.findByTestId('receive-confirm');
+    expect(dialog.textContent).toContain('Bleibt zu Hause');
+    expect(dialog.textContent).toContain('Wird hinzugefügt');
+    fireEvent.click(screen.getByTestId('receive-confirm-ok'));
+    const salmon = await screen.findByTestId('shop-row-salmon__g');
+    expect(salmon).toHaveAttribute('data-state', 'home');
+    expect(salmon.textContent).toContain('300');
+    expect(await screen.findByTestId('toast')).toHaveTextContent('aktualisiert');
+    const saved = (await storage.shopping.list()).find((item) => item.food === 'salmon');
+    expect(saved?.state).toBe('home');
+    expect(saved?.amount).toBe(300);
+  });
+
+  it('says amounts were reduced when a confirm only lowers them', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1, 4)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    expect(await screen.findByTestId('shop-row-salmon__g')).toHaveTextContent('600');
+
+    await showUpdatedShare(fragmentOf(weekPayload(2, 2)), 'receive-change-summary');
+    expect(screen.getByTestId('receive-change-summary').textContent).toContain('reduzieren');
+    fireEvent.click(screen.getByTestId('receive-add'));
+    expect((await screen.findByTestId('receive-confirm')).textContent).toContain('Menge wird reduziert');
+    fireEvent.click(screen.getByTestId('receive-confirm-ok'));
+    const toast = await screen.findByTestId('toast');
+    expect(toast).toHaveTextContent('Mengen auf der Einkaufsliste reduziert');
+    expect(toast.textContent).not.toContain('aktualisiert');
+    expect((await screen.findByTestId('shop-row-salmon__g')).textContent).toContain('300');
+    expect((await storage.shareHistory.get()).rx[0]?.rev).toBe(2);
+  });
+
+  it('says items were removed when a confirm only drops a line', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    await screen.findByTestId('toast');
+    const before = await storage.shopping.list();
+    const history = await storage.shareHistory.get();
+    const sample = before[0];
+    if (!sample) {
+      throw new Error('expected a shopping line');
+    }
+    await storage.shopping.replaceAll([
+      ...before,
+      {
+        ...sample,
+        id: 'rice__g',
+        food: asFoodId('rice'),
+        amount: 50,
+        unit: 'g',
+        qtyExtra: 50,
+        qtyHave: 0,
+        qtyPlan: 0,
+        state: 'open',
+      },
+    ]);
+    await storage.shareHistory.replace({
+      ...history,
+      rx: history.rx.map((entry) => ({
+        ...entry,
+        lines: [...(entry.lines ?? []), { food: 'rice', unit: 'g', amount: 50 }],
+      })),
+    });
+    cleanup();
+    resetRememberedShareFragment();
+    window.location.hash = fragmentOf(weekPayload(2));
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    const dropped = await screen.findByTestId('receive-drop');
+    expect(dropped).toHaveAttribute('data-food', 'rice');
+    expect(dropped).toHaveAttribute('data-change', 'remove');
+    expect(dropped.textContent).toContain('entfernt');
+    fireEvent.click(screen.getByTestId('receive-add'));
+    expect((await screen.findByTestId('receive-confirm')).textContent).toContain(
+      'Wird von der Einkaufsliste entfernt',
+    );
+    fireEvent.click(screen.getByTestId('receive-confirm-ok'));
+    const toast = await screen.findByTestId('toast');
+    expect(toast).toHaveTextContent('Artikel von der Einkaufsliste entfernt');
+    expect(toast.textContent).not.toContain('aktualisiert');
+    const after = await storage.shopping.list();
+    expect(after.find((item) => item.food === 'rice')).toBeUndefined();
+    expect(after.find((item) => item.food === 'salmon')?.amount).toBe(
+      before.find((item) => item.food === 'salmon')?.amount,
+    );
+  });
+
+  it('says the list was not changed when the newer revision matches', async () => {
+    const storage = await openShare(fragmentOf(weekPayload(1, 2)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    await screen.findByTestId('toast');
+    const before = await storage.shopping.list();
+
+    await showUpdatedShare(fragmentOf(weekPayload(2, 2)), 'receive-change-summary');
+    fireEvent.click(screen.getByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    const toast = await screen.findByTestId('toast');
+    expect(toast).toHaveTextContent('nicht geändert');
+    expect(toast.textContent).not.toContain('aktualisiert');
+    const after = await storage.shopping.list();
+    expect(after.map((item) => [item.food, item.amount, item.state])).toEqual(
+      before.map((item) => [item.food, item.amount, item.state]),
+    );
   });
 });

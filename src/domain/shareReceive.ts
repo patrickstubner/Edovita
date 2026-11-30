@@ -9,8 +9,10 @@
  * A log entry from before contribution lines existed does not sum the new
  * snapshot onto the list. Confirmed lines that are not already on the list
  * are added. Lines already present stay as they are. The new lines are
- * recorded so the next update can diff. `added` counts only lines whose
- * amount actually increased.
+ * recorded so the next update can diff. `added` counts lines whose shopping
+ * amount grew. `lowered` counts lines that stayed with a smaller amount.
+ * `removed` counts lines that left the list. A `holdHome` line on a version
+ * update is left as it is, including its recorded contribution amount.
  */
 
 import {
@@ -76,14 +78,145 @@ export interface ReceivedShareConfirm {
   readonly lines: readonly ShareReceiveLine[];
   readonly mode: ReceiveConfirmMode;
   readonly nowIso?: string;
+  /**
+   * `(food, unit)` pairs already at home. A version update does not add,
+   * reduce, or remove them. Keys outside the previous or next lines are ignored.
+   */
+  readonly holdHome?: readonly { readonly food: string; readonly unit: string }[];
 }
 
 export interface ReceivedShareConfirmResult {
   readonly action: 'noop' | 'wrote';
   readonly items: ShoppingItem[];
   readonly store: ShareHistoryStore;
-  /** Confirmed lines whose shopping amount increased. Never a promised count. */
+  /** Shopping lines whose amount grew. Never a promised count. */
   readonly added: number;
+  /** Shopping lines that remained with a smaller amount. */
+  readonly lowered: number;
+  /** Shopping lines that were removed. */
+  readonly removed: number;
+}
+
+export type ReceiveToastKind = 'updated' | 'lowered' | 'removed' | 'adjusted' | 'unchanged';
+
+/** Toast after a confirm. "Updated" only when a shopping amount grew. */
+export function receiveToastKind(counts: {
+  readonly added: number;
+  readonly lowered: number;
+  readonly removed: number;
+}): ReceiveToastKind {
+  if (counts.added > 0) {
+    return 'updated';
+  }
+  if (counts.removed > 0 && counts.lowered > 0) {
+    return 'adjusted';
+  }
+  if (counts.removed > 0) {
+    return 'removed';
+  }
+  if (counts.lowered > 0) {
+    return 'lowered';
+  }
+  return 'unchanged';
+}
+
+export type ReceiveChangeKind = 'add' | 'lower' | 'remove' | 'home' | 'same' | 'skip';
+
+export interface ReceiveChangeRow {
+  readonly food: string;
+  readonly unit: string;
+  readonly kind: ReceiveChangeKind;
+  readonly amount: number;
+}
+
+export interface ReceiveUpdatePlan {
+  readonly rows: readonly ReceiveChangeRow[];
+  readonly add: number;
+  readonly lower: number;
+  readonly remove: number;
+  readonly home: number;
+}
+
+/**
+ * What an update will do before confirm. `homeKeys` stay at home.
+ * `omitKeys` are lines the user marked at home on this screen: a new line
+ * is skipped, a line already in the contribution is removed.
+ */
+export function planReceiveUpdate(
+  previous: readonly ShareReceiveLine[] | undefined,
+  next: readonly ShareReceiveLine[],
+  homeKeys: readonly string[],
+  omitKeys: readonly string[] = [],
+): ReceiveUpdatePlan {
+  const prev = toLineMap(previous ?? []);
+  const upcoming = toLineMap(next);
+  const home = new Set(homeKeys);
+  const omit = new Set(omitKeys);
+  const rows: ReceiveChangeRow[] = [];
+  const seen = new Set<string>();
+
+  const push = (line: ShareReceiveLine, fromNext: boolean): void => {
+    const key = lineKey(line.food, line.unit);
+    if (seen.has(key)) {
+      return;
+    }
+    seen.add(key);
+    const before = prev.get(key)?.amount ?? 0;
+    const after = fromNext ? (upcoming.get(key)?.amount ?? 0) : 0;
+    if (home.has(key)) {
+      rows.push({
+        food: line.food,
+        unit: line.unit,
+        kind: 'home',
+        amount: after > 0 ? after : before,
+      });
+      return;
+    }
+    if (omit.has(key)) {
+      rows.push({
+        food: line.food,
+        unit: line.unit,
+        kind: before > 0 ? 'remove' : 'skip',
+        amount: before > 0 ? before : after,
+      });
+      return;
+    }
+    let kind: ReceiveChangeKind;
+    if (before <= 0 && after > 0) {
+      kind = 'add';
+    } else if (after <= 0 && before > 0) {
+      kind = 'remove';
+    } else if (after > before) {
+      kind = 'add';
+    } else if (after < before) {
+      kind = 'lower';
+    } else {
+      kind = 'same';
+    }
+    rows.push({
+      food: line.food,
+      unit: line.unit,
+      kind,
+      amount: after > 0 ? after : before,
+    });
+  };
+
+  for (const line of next) {
+    push(line, true);
+  }
+  for (const line of previous ?? []) {
+    push(line, false);
+  }
+
+  const count = (kind: ReceiveChangeKind): number =>
+    rows.filter((row) => row.kind === kind).length;
+  return {
+    rows,
+    add: count('add'),
+    lower: count('lower'),
+    remove: count('remove'),
+    home: count('home'),
+  };
 }
 
 function roundTenth(value: number): number {
@@ -209,19 +342,92 @@ function amountOf(list: readonly ShoppingItem[], food: string, unit: string): nu
   return typeof hit?.amount === 'number' && Number.isFinite(hit.amount) ? hit.amount : 0;
 }
 
-/** Lines whose shopping amount grew. A reduction or an unchanged line does not count. */
-function countAdded(
+function countListChanges(
   before: readonly ShoppingItem[],
   after: readonly ShoppingItem[],
-  lines: readonly ShareReceiveLine[],
-): number {
+): { added: number; lowered: number; removed: number } {
+  const keys = new Set<string>();
+  for (const item of before) {
+    keys.add(lineKey(item.food, item.unit ?? ''));
+  }
+  for (const item of after) {
+    keys.add(lineKey(item.food, item.unit ?? ''));
+  }
   let added = 0;
-  for (const line of lines) {
-    if (amountOf(after, line.food, line.unit) > amountOf(before, line.food, line.unit)) {
+  let lowered = 0;
+  let removed = 0;
+  for (const key of keys) {
+    const splitAt = key.indexOf('\0');
+    const food = key.slice(0, splitAt);
+    const unit = key.slice(splitAt + 1);
+    const was = amountOf(before, food, unit);
+    const now = amountOf(after, food, unit);
+    if (now > was) {
       added += 1;
+    } else if (was > 0 && now === 0) {
+      removed += 1;
+    } else if (now < was) {
+      lowered += 1;
     }
   }
-  return added;
+  return { added, lowered, removed };
+}
+
+const EMPTY_COUNTS = { added: 0, lowered: 0, removed: 0 };
+
+function holdKeys(
+  raw: readonly { readonly food: string; readonly unit: string }[] | undefined,
+  previous: readonly ShareReceiveLine[],
+  next: readonly ShareReceiveLine[],
+): Set<string> {
+  const allowed = new Set<string>();
+  for (const line of previous) {
+    allowed.add(lineKey(line.food, line.unit));
+  }
+  for (const line of next) {
+    allowed.add(lineKey(line.food, line.unit));
+  }
+  const held = new Set<string>();
+  if (!Array.isArray(raw)) {
+    return held;
+  }
+  for (const item of raw) {
+    if (item === null || typeof item !== 'object') {
+      continue;
+    }
+    if (!Object.hasOwn(item, 'food') || !Object.hasOwn(item, 'unit')) {
+      continue;
+    }
+    const food = item.food;
+    const unit = item.unit;
+    if (typeof food !== 'string' || typeof unit !== 'string') {
+      continue;
+    }
+    const key = lineKey(food, unit);
+    if (allowed.has(key)) {
+      held.add(key);
+    }
+  }
+  return held;
+}
+
+/** Keeps the previous contribution amount for lines that stay at home. */
+function recordHeld(
+  previous: readonly ShareReceiveLine[],
+  next: readonly ShareReceiveLine[],
+  held: ReadonlySet<string>,
+): ShareReceiveLine[] {
+  const prev = toLineMap(previous);
+  const out = toLineMap(next);
+  for (const key of held) {
+    const before = prev.get(key);
+    if (before) {
+      out.set(key, before);
+    } else {
+      out.delete(key);
+    }
+  }
+  return normalizeReceiveLines([...out.values()]);
 }
 
 /**
@@ -271,14 +477,14 @@ export function applyReceivedShare(
   const safe = sanitizeStore(store);
   const items = list.map(cloneItem);
   if (!isShareSid(input.sid) || !isShareRev(input.rev)) {
-    return { action: 'noop', items, store: safe, added: 0 };
+    return { action: 'noop', items, store: safe, ...EMPTY_COUNTS };
   }
   const known = safe.rx.find((entry) => entry.sid === input.sid);
   const knownRev = known?.rev ?? 0;
   const nextLines = normalizeReceiveLines(input.lines);
   const repeat = knownRev > 0 && input.rev <= knownRev;
   if (input.mode !== 'again' && repeat) {
-    return { action: 'noop', items, store: safe, added: 0 };
+    return { action: 'noop', items, store: safe, ...EMPTY_COUNTS };
   }
 
   const nowIso =
@@ -308,8 +514,11 @@ export function applyReceivedShare(
     recorded = nextLines;
     revToStore = input.rev;
   } else {
-    deltas = diffLines(previous, nextLines);
-    recorded = nextLines;
+    const held = holdKeys(input.holdHome, previous, nextLines);
+    deltas = diffLines(previous, nextLines).filter(
+      (delta) => !held.has(lineKey(delta.food, delta.unit)),
+    );
+    recorded = held.size > 0 ? recordHeld(previous, nextLines, held) : nextLines;
     revToStore = input.rev;
   }
 
@@ -319,6 +528,6 @@ export function applyReceivedShare(
     action: 'wrote',
     items: nextItems,
     store: nextStore,
-    added: countAdded(items, nextItems, nextLines),
+    ...countListChanges(items, nextItems),
   };
 }
