@@ -12,6 +12,7 @@ import {
   asRecipeId,
   todayIso,
   type MealPlan,
+  type PlanItem,
   type Profile,
 } from '../domain/index.ts';
 import { computeProfileTargets } from '../health/index.ts';
@@ -19,6 +20,7 @@ import { nutrientsForServings } from '../nutrition/index.ts';
 import {
   createMemoryStorage,
   exportPlanTransferBundle,
+  type StorageBundle,
 } from '../storage/index.ts';
 import { refreshPlanQuantities } from '../shopping/index.ts';
 
@@ -46,6 +48,34 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     proteinTargetG: 110,
     onboardingComplete: true,
     ...overrides,
+  };
+}
+
+function stablePlan(storage: StorageBundle): {
+  bundle: StorageBundle;
+  live: () => MealPlan | null;
+} {
+  let held: MealPlan | null = null;
+  const plan = {
+    async get(now?: Date): Promise<MealPlan> {
+      if (!held) {
+        held = await storage.plan.get(now);
+      }
+      return held;
+    },
+    async set(next: MealPlan, now?: Date): Promise<MealPlan> {
+      const saved = await storage.plan.set(next, now);
+      held = saved;
+      return saved;
+    },
+    async clear(): Promise<void> {
+      held = null;
+      await storage.plan.clear();
+    },
+  };
+  return {
+    bundle: { ...storage, plan },
+    live: () => held,
   };
 }
 
@@ -140,7 +170,7 @@ describe('E17e plan adaptation: confirm, cancel, floor, gain copy, shopping refr
     const dialog = await screen.findByTestId('adapt-confirm-dialog');
     expect(dialog).toHaveAttribute('role', 'dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => {
       expect(screen.queryByTestId('adapt-confirm-dialog')).not.toBeInTheDocument();
     });
@@ -247,6 +277,41 @@ describe('E17e plan adaptation: confirm, cancel, floor, gain copy, shopping refr
     } else {
       expect(before.items[0]?.portions).toBe(1);
     }
+  });
+
+  it('shows the generic write error when a confirmed row is no longer on the plan', async () => {
+    const base = createMemoryStorage();
+    const today = todayIso();
+    await base.profile.set(makeProfile());
+    await base.plan.set(overTargetPlan(today));
+    const held = stablePlan(base);
+
+    window.location.hash = '#/heute';
+    render(<App navigatorLanguages={['de-CH']} storage={held.bundle} />);
+
+    expect(await screen.findByTestId('adapt-review')).toBeInTheDocument();
+    const live = held.live();
+    expect(live).not.toBeNull();
+    if (!live) {
+      return;
+    }
+    const rows = live.items as PlanItem[];
+    const index = rows.findIndex((item) => item.id === 'pshrimp01');
+    expect(index).toBeGreaterThanOrEqual(0);
+    rows.splice(index, 1);
+
+    fireEvent.click(screen.getByTestId('adapt-review'));
+    fireEvent.click(await screen.findByTestId('adapt-confirm-apply'));
+
+    expect(await screen.findByTestId('storage-error-banner')).toHaveTextContent(
+      'Änderungen konnten lokal nicht gespeichert werden.',
+    );
+    expect(screen.getByTestId('adapt-confirm-dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('adapt-confirm-apply')).toBeEnabled();
+    const persisted = await base.plan.get();
+    expect(persisted.items.find((item) => item.id === 'pshrimp01')?.portions).toBe(4);
+    expect(persisted.items.find((item) => item.id === 'psalmon01')?.portions).toBe(4);
+    expect(screen.getByTestId('adapt-confirm-dialog')).toHaveAttribute('role', 'dialog');
   });
 
   it('shows no adaptation banner when the profile has no calculable target', async () => {

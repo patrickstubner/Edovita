@@ -508,7 +508,7 @@
   "adapt.apply": "Vedi il suggerimento",
   "adapt.dismiss": "Chiudi",
   "adapt.confirm.title": "Adattare le porzioni?",
-  "adapt.confirm.text": "Questo riduce i pasti successivi di circa {per} kcal. Le porzioni restano tra 1 e 8. La giornata resta sopra il minimo calorico.",
+  "adapt.confirm.text": "Questo riduce i pasti successivi di circa {per} kcal. Le porzioni restano tra 1 e 8. La giornata resta al minimo calorico o sopra.",
   "adapt.confirm.gain_title": "Porzione più grande?",
   "adapt.confirm.gain_text": "Questo aumenta una porzione successiva. La giornata resta entro {cap} kcal.",
   "adapt.confirm.apply": "Applica",

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon.tsx';
 
 export interface AdaptConfirmDialogProps {
@@ -14,9 +15,13 @@ export interface AdaptConfirmDialogProps {
   readonly onClose: () => void;
 }
 
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), textarea:not([disabled])';
+
 /**
  * Confirmation before a plan portion rewrite (E17e).
- * Escape, backdrop, and cancel leave the plan unchanged and return focus.
+ * Tab stays inside the dialog. Escape, backdrop, and cancel leave the plan
+ * unchanged and return focus. `#root` is inert while the dialog is open.
  */
 export function AdaptConfirmDialog({
   open,
@@ -31,53 +36,83 @@ export function AdaptConfirmDialog({
   onClose,
 }: AdaptConfirmDialogProps) {
   const titleRef = useRef<HTMLHeadingElement | null>(null);
-  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(busy);
 
-  const handleClose = useCallback(() => {
-    if (!busy) {
-      onClose();
-    }
-  }, [busy, onClose]);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    busyRef.current = busy;
+  }, [onClose, busy]);
 
   useEffect(() => {
     if (!open) {
       return;
     }
-    prevFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    const previous =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     titleRef.current?.focus({ preventScroll: true });
+    const root = document.getElementById('root');
+    root?.setAttribute('inert', '');
 
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        handleClose();
+        event.stopPropagation();
+        if (!busyRef.current) {
+          onCloseRef.current();
+        }
+        return;
+      }
+      if (event.key !== 'Tab') {
+        return;
+      }
+      const card = cardRef.current;
+      if (!card) {
+        return;
+      }
+      const items = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => !el.hidden && el.tabIndex !== -1,
+      );
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) {
+        return;
+      }
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !card.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKey, true);
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      prevFocusRef.current?.focus();
+      document.removeEventListener('keydown', onKey, true);
+      root?.removeAttribute('inert');
+      previous?.focus();
     };
-  }, [open, handleClose]);
+  }, [open]);
 
   if (!open) {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       className="edo-sheet-backdrop"
       role="presentation"
       data-testid="adapt-confirm-backdrop"
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          handleClose();
+        if (event.target === event.currentTarget && !busy) {
+          onClose();
         }
       }}
     >
       <div
+        ref={cardRef}
         className="edo-sheet"
         role="dialog"
         aria-modal="true"
@@ -95,7 +130,11 @@ export function AdaptConfirmDialog({
             aria-label={closeLabel}
             data-testid="adapt-confirm-close"
             disabled={busy}
-            onClick={handleClose}
+            onClick={() => {
+              if (!busy) {
+                onClose();
+              }
+            }}
           >
             <Icon name="x" />
           </button>
@@ -125,12 +164,17 @@ export function AdaptConfirmDialog({
             className="edo-btn edo-btn-secondary"
             data-testid="adapt-confirm-cancel"
             disabled={busy}
-            onClick={handleClose}
+            onClick={() => {
+              if (!busy) {
+                onClose();
+              }
+            }}
           >
             {cancelLabel}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

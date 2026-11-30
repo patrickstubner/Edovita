@@ -508,7 +508,7 @@
   "adapt.apply": "Vorschlag ansehen",
   "adapt.dismiss": "Schliessen",
   "adapt.confirm.title": "Portionen anpassen?",
-  "adapt.confirm.text": "Das senkt spätere Mahlzeiten um etwa {per} kcal. Portionen bleiben zwischen 1 und 8. Der Tag bleibt über dem Kalorienminimum.",
+  "adapt.confirm.text": "Das senkt spätere Mahlzeiten um etwa {per} kcal. Portionen bleiben zwischen 1 und 8. Der Tag bleibt auf oder über dem Kalorienminimum.",
   "adapt.confirm.gain_title": "Portion vergrössern?",
   "adapt.confirm.gain_text": "Das erhöht eine spätere Portion. Der Tag bleibt bei höchstens {cap} kcal.",
   "adapt.confirm.apply": "Übernehmen",

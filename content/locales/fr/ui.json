@@ -508,7 +508,7 @@
   "adapt.apply": "Voir la suggestion",
   "adapt.dismiss": "Fermer",
   "adapt.confirm.title": "Ajuster les portions ?",
-  "adapt.confirm.text": "Cela réduit les repas suivants d'environ {per} kcal chacun. Les portions restent entre 1 et 8. La journée reste au-dessus du minimum.",
+  "adapt.confirm.text": "Cela réduit les repas suivants d'environ {per} kcal chacun. Les portions restent entre 1 et 8. La journée reste au minimum calorique ou au-dessus.",
   "adapt.confirm.gain_title": "Portion plus grande ?",
   "adapt.confirm.gain_text": "Cela augmente une portion plus tard. La journée reste à {cap} kcal ou en dessous.",
   "adapt.confirm.apply": "Appliquer",

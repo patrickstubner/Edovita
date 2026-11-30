@@ -59,6 +59,18 @@ describe('suggestPlanAdaptation (E17e, prototype renderAdapt)', () => {
     ).toBe(0);
   });
 
+  it('treats a non-finite remainingMeals as 0', () => {
+    const base = {
+      overKcal: 500,
+      goalKcal: 2000,
+      kcalFloor: 1500,
+      dayKcal: 2500,
+    };
+    expect(adaptPerMealKcal({ ...base, remainingMeals: Number.NaN })).toBe(0);
+    expect(adaptPerMealKcal({ ...base, remainingMeals: Number.POSITIVE_INFINITY })).toBe(0);
+    expect(adaptPerMealKcal({ ...base, remainingMeals: Number.NEGATIVE_INFINITY })).toBe(0);
+  });
+
   it('clamps the per-meal cut by goal minus kcalFloor and by the whole day', () => {
     expect(
       adaptPerMealKcal({

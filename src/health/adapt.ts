@@ -150,7 +150,7 @@ export function adaptPerMealKcal(input: {
   readonly dayKcal: number;
 }): number {
   const over = finiteNonNeg(input.overKcal);
-  const remaining = Math.max(0, Math.floor(input.remainingMeals));
+  const remaining = Math.max(0, Math.floor(finiteNonNeg(input.remainingMeals)));
   const goal = finiteNonNeg(input.goalKcal);
   const floor = finiteNonNeg(input.kcalFloor);
   const day = finiteNonNeg(input.dayKcal);

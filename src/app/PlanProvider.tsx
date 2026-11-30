@@ -43,6 +43,8 @@ export interface PlanContextValue {
   loading: boolean;
   error: StorageErrorCode | null;
   clearError: () => void;
+  /** Shows the generic G1 write error without echoing a payload or a stack. */
+  reportWriteError: () => void;
   setDays: (days: number) => Promise<MealPlan>;
   upsertItem: (item: PlanItem) => Promise<MealPlan>;
   removeItem: (id: string) => Promise<MealPlan>;
@@ -113,6 +115,10 @@ export function PlanProvider({
 
   const clearError = useCallback(() => {
     setError(null);
+  }, []);
+
+  const reportWriteError = useCallback(() => {
+    setError('storage.error.write');
   }, []);
 
   const reload = useCallback(async (): Promise<MealPlan> => {
@@ -334,6 +340,7 @@ export function PlanProvider({
       loading,
       error,
       clearError,
+      reportWriteError,
       setDays,
       upsertItem,
       removeItem,
@@ -351,6 +358,7 @@ export function PlanProvider({
       loading,
       error,
       clearError,
+      reportWriteError,
       setDays,
       upsertItem,
       removeItem,
