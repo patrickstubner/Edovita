@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: plan-adaptation follow-ups
+
+Reviewed against base `main` `5c9bf43a0698d38d44e796725bbe38823b7e25b0`. No new dependencies. No new route. No network calls. CSP unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `adaptPerMealKcal` treats a non-finite `remainingMeals` (`NaN`, `Infinity`) as 0 before `Math.floor`, so the helper cannot return `NaN`. Confirm copy is locale text rendered as React text. The dialog focus trap uses a fixed selector and moves focus only to controls inside the dialog. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the `NaN` and `Infinity` unit test. |
+| 2 | Secrets and personal data | The diff is the confirm dialog, adaptation math, locale sentences, and docs. No secrets, personal data, first names, or local paths. | no finding | None. |
+| 3 | Access control | A confirm that loses its plan row, or whose portion write is rejected, does not call `commitPlanAndShopping`. The stored plan stays as it was. The dialog stays open and the existing generic write error is shown. Health data stays on the device. | no finding | Keep the missing-row component test. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. | no finding | None. |
+| 5 | Error messages | The new failure path uses the existing `storage.error.write` code. It does not echo the plan, a recipe id, a stack, or the thrown value. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. The dialog is portaled and `#root` is marked `inert` while it is open. Escape and focus return stay in place. The Dexie `applyImport` path is still one transaction; the fallback is still two writes in sequence. That fallback was not changed. | low (known) | Do not describe the fallback as one transaction. A later change can put the fallback in one transaction if that is wanted. |
+
 ## Security review: received-share toast and at-home lines
 
 Reviewed against base `main` `e4aa8b285f931035d9f6f876ac82374325b2742f`. No new dependencies. No new route. Share text is still parsed before any write. Opening a link still writes nothing.
@@ -120,7 +133,7 @@ Reviewed against base `main` `93bf29578079a2f935db4a1603e04151e002b9d0` (include
 
 ## Security review E17e (plan adaptation, issue #81)
 
-Reviewed against base `main` `9193e7088d5d03399d202bd25b9fb05377616085`. No new dependencies, no network calls, no CSP change. Portion writes stay on the existing plan repository. Portion writes go through the existing plan repository and, when a shopping list already exists, `refreshPlanQuantities`.
+Reviewed against base `main` `9193e7088d5d03399d202bd25b9fb05377616085`. No new dependencies, no network calls, no CSP change. Portion writes go through the existing plan repository and, when a shopping list already exists, `refreshPlanQuantities`.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|

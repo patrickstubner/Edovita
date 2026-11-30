@@ -31,7 +31,7 @@ function suggestionKey(suggestion: AdaptSuggestion): string {
 export function PlanAdaptSection() {
   const { t, fmtNumber } = useI18n();
   const { suggestion } = useTodayEnergy();
-  const { plan, commitPlanAndShopping } = usePlan();
+  const { plan, commitPlanAndShopping, reportWriteError } = usePlan();
   const { items } = useShopping();
   const navigate = useNavigate();
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
@@ -50,6 +50,7 @@ export function PlanAdaptSection() {
         const item = nextPlan.items.find((row) => row.id === change.id);
         if (!item || item.recipeId !== change.recipeId) {
           setBusy(false);
+          reportWriteError();
           return;
         }
         const updated: PlanItem = {
@@ -66,6 +67,7 @@ export function PlanAdaptSection() {
           saved.portions !== change.toPortions
         ) {
           setBusy(false);
+          reportWriteError();
           return;
         }
         nextPlan = candidate;
@@ -78,7 +80,7 @@ export function PlanAdaptSection() {
         setDialogOpen(false);
       }
     },
-    [busy, commitPlanAndShopping, items, plan],
+    [busy, commitPlanAndShopping, items, plan, reportWriteError],
   );
 
   if (!suggestion || suggestion.kind === 'none') {
