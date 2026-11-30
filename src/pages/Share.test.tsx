@@ -153,4 +153,30 @@ describe('E15d / E15f sender share sheet', () => {
     expect((second.items as unknown[]).length).toBe(2);
     expect(screen.getByTestId('share-result-to').textContent).toContain('Version 2');
   });
+
+  it('shares one plan day and builds a day link', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    window.location.hash = '#/plan';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+
+    expect(await screen.findByRole('heading', { name: 'Plan' })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId(`plan-add-${today}-dinner`));
+    fireEvent.click(await screen.findByTestId('plan-pick-oven_salmon'));
+    fireEvent.click(screen.getByTestId('plan-sheet-confirm'));
+
+    const opener = await screen.findByTestId(`share-day-${today}`);
+    fireEvent.click(opener);
+    const sheet = await screen.findByTestId('share-sheet');
+    expect(sheet).toHaveAttribute('aria-modal', 'true');
+    fireEvent.change(screen.getByTestId('share-label'), { target: { value: 'Kitchen' } });
+    fireEvent.change(screen.getByTestId('share-from'), { target: { value: 'Kitchen' } });
+    fireEvent.click(screen.getByTestId('share-submit'));
+    await screen.findByTestId('share-from-line');
+    const payload = readSharePayload(sheet.getAttribute('data-share-url') ?? '');
+    expect(payload.kind).toBe('day');
+    expect(payload.date).toBe(today);
+    fireEvent.click(screen.getByTestId('share-done'));
+    expect(await screen.findByTestId(`share-day-caption-${today}`)).toHaveTextContent('Kitchen');
+  });
 });

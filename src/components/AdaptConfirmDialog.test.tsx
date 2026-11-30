@@ -64,4 +64,67 @@ describe('AdaptConfirmDialog focus trap', () => {
     expect(root.hasAttribute('inert')).toBe(false);
     expect(trigger).toHaveFocus();
   });
+
+  it('wraps Tab from the title to the first control and Shift+Tab to the last', async () => {
+    const root = document.createElement('div');
+    root.id = 'root';
+    document.body.appendChild(root);
+    render(<Harness />, { container: root });
+
+    fireEvent.click(screen.getByTestId('adapt-trigger'));
+    await screen.findByTestId('adapt-confirm-dialog');
+    const title = document.getElementById('adapt-confirm-title');
+    expect(title).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(screen.getByTestId('adapt-confirm-cancel')).toHaveFocus();
+
+    title?.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(screen.getByTestId('adapt-confirm-close')).toHaveFocus();
+  });
+});
+
+function DialogHost({ show }: { readonly show: boolean }) {
+  return (
+    <>
+      <button type="button" data-testid="adapt-trigger">
+        Review
+      </button>
+      {show ? (
+        <AdaptConfirmDialog
+          open
+          title="Adjust portions"
+          text="The day stays at or above your calorie floor."
+          lines={[{ id: 'lunch', label: 'Lunch · 2 to 1' }]}
+          confirmLabel="Apply"
+          cancelLabel="Cancel"
+          closeLabel="Close"
+          onConfirm={() => undefined}
+          onClose={() => undefined}
+        />
+      ) : null}
+    </>
+  );
+}
+
+describe('AdaptConfirmDialog unmount', () => {
+  it('removes inert from #root and restores focus when the open dialog unmounts', async () => {
+    const root = document.createElement('div');
+    root.id = 'root';
+    document.body.appendChild(root);
+    const view = render(<DialogHost show={false} />, { container: root });
+    const trigger = screen.getByTestId('adapt-trigger');
+    trigger.focus();
+
+    view.rerender(<DialogHost show />);
+    await screen.findByTestId('adapt-confirm-dialog');
+    expect(root).toHaveAttribute('inert');
+    expect(trigger).not.toHaveFocus();
+
+    view.rerender(<DialogHost show={false} />);
+    expect(screen.queryByTestId('adapt-confirm-dialog')).not.toBeInTheDocument();
+    expect(root.hasAttribute('inert')).toBe(false);
+    expect(trigger).toHaveFocus();
+  });
 });

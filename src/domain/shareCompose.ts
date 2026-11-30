@@ -20,7 +20,6 @@ import {
   type PlanSlot,
 } from './plan.ts';
 import {
-  SHARE_IMPORT_ROUTE,
   cleanShareName,
   shareContentHash,
   shareTargetKey,
@@ -294,7 +293,7 @@ export function payloadForShare(
 
 export function sharePageUrl(pageHref: string, fragment: string): string {
   const base = pageHref.split('#')[0] ?? '';
-  const hash = fragment.startsWith('#') ? fragment : `${SHARE_IMPORT_ROUTE}`;
+  const hash = fragment.startsWith('#') ? fragment : `#${fragment}`;
   return `${base}${hash}`;
 }
 

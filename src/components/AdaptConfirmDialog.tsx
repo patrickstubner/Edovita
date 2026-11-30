@@ -80,7 +80,13 @@ export function AdaptConfirmDialog({
         return;
       }
       const active = document.activeElement;
-      if (event.shiftKey && (active === first || !card.contains(active))) {
+      const listed = active instanceof HTMLElement && items.includes(active);
+      if (!listed) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && active === last) {

@@ -516,6 +516,9 @@ describe('E15e receive preview', () => {
       .find((row) => row.getAttribute('data-food') === 'salmon');
     expect(stay).toHaveAttribute('data-change', 'home');
     expect(stay?.textContent ?? '').toContain('zu Hause');
+    const stayAmount = stay?.querySelector('.edo-cap')?.textContent ?? '';
+    expect(stayAmount).toContain('300');
+    expect(stayAmount).not.toContain('600');
     expect(
       screen
         .queryAllByTestId(/receive-tick-/)
@@ -526,7 +529,9 @@ describe('E15e receive preview', () => {
     fireEvent.click(screen.getByTestId('receive-add'));
     const dialog = await screen.findByTestId('receive-confirm');
     expect(dialog.textContent).toContain('Bleibt zu Hause');
-    expect(dialog.textContent).toContain('Wird hinzugefügt');
+    expect(dialog.textContent).toContain('300');
+    expect(dialog.textContent).toContain('Menge wird erhöht');
+    expect(dialog.textContent).not.toContain('Wird hinzugefügt');
     fireEvent.click(screen.getByTestId('receive-confirm-ok'));
     const salmon = await screen.findByTestId('shop-row-salmon__g');
     expect(salmon).toHaveAttribute('data-state', 'home');
@@ -627,5 +632,30 @@ describe('E15e receive preview', () => {
     expect(after.map((item) => [item.food, item.amount, item.state])).toEqual(
       before.map((item) => [item.food, item.amount, item.state]),
     );
+  });
+
+  it('labels an amount increase separately and still toasts that the list was updated', async () => {
+    await openShare(fragmentOf(weekPayload(1, 2)));
+    fireEvent.click(await screen.findByTestId('receive-add'));
+    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
+    await screen.findByTestId('toast');
+
+    await showUpdatedShare(fragmentOf(weekPayload(2, 4)), 'receive-change-summary');
+    const summary = screen.getByTestId('receive-change-summary').textContent ?? '';
+    expect(summary).toMatch(/0 hinzufügen/);
+    expect(summary).toMatch(/[1-9]\d* erhöhen/);
+    const raised = screen
+      .getAllByTestId(/receive-tick-/)
+      .find((row) => row.getAttribute('data-change') === 'raise');
+    expect(raised).toBeTruthy();
+    expect(raised?.textContent ?? '').toContain('Menge wird erhöht');
+    expect(raised?.textContent ?? '').not.toContain('Wird hinzugefügt');
+
+    fireEvent.click(screen.getByTestId('receive-add'));
+    const dialog = await screen.findByTestId('receive-confirm');
+    expect(dialog.textContent).toContain('Menge wird erhöht');
+    fireEvent.click(screen.getByTestId('receive-confirm-ok'));
+    const toast = await screen.findByTestId('toast');
+    expect(toast).toHaveTextContent('aktualisiert');
   });
 });
