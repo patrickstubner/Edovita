@@ -61,27 +61,39 @@ describe('App Grundgerüst & Kompakter Sprachumschalter (E0 + E2 + v5.5)', () =>
     expect(logo.getAttribute('src')).toBe('/assets/edovita_logo.svg');
   });
 
-  it('startet bei Gerätesprache pt-BR im Fallback Englisch; Dropdown zeigt nur freigegebene Sprachen und #/profil/sprache zeigt FR/IT/ES/JA/PT ausgegraut', async () => {
+  it('starts in Portuguese for pt-BR, lists approved languages, and greys out Japanese only', async () => {
     render(
       <App navigatorLanguages={['pt-BR']} storage={createMemoryStorage()} />,
     );
 
     expect(
-      screen.getByRole('heading', { name: 'Welcome to Edovita' }),
+      screen.getByRole('heading', { name: 'Boas-vindas ao Edovita' }),
     ).toBeInTheDocument();
-    expect(document.documentElement.getAttribute('lang')).toBe('en-GB');
-    expect(screen.getByTestId('lang-switch-code')).toHaveTextContent('EN');
+    expect(document.documentElement.getAttribute('lang')).toBe('pt-BR');
+    expect(screen.getByTestId('lang-switch-code')).toHaveTextContent('PT');
 
-    // Dropdown zeigt nur aktive & freigegebene Sprachen (de, en)
     fireEvent.click(screen.getByTestId('lang-switch-btn'));
-    const menu = screen.getByRole('listbox', { name: 'Language' });
+    const menu = screen.getByRole('listbox', { name: 'Idioma' });
     const options = within(menu).getAllByRole('option');
     expect(options.map((el) => el.getAttribute('data-lang'))).toEqual([
       'de',
       'en',
+      'fr',
+      'it',
+      'es',
+      'pt',
+    ]);
+    expect(
+      options.map((el) => el.querySelector('.edo-lang-name')?.textContent),
+    ).toEqual([
+      'Deutsch',
+      'English',
+      'Français',
+      'Italiano',
+      'Español',
+      'Português',
     ]);
 
-    // Ausführliche Sprachliste bleibt unter #/profil/sprache mit ausgegrauten Sprachen
     cleanup();
     window.location.hash = '#/profil/sprache';
     render(
@@ -91,12 +103,50 @@ describe('App Grundgerüst & Kompakter Sprachumschalter (E0 + E2 + v5.5)', () =>
     expect(await screen.findByTestId('lang-detect-banner')).toHaveTextContent(
       'pt-BR',
     );
-    for (const pending of ['fr', 'it', 'es', 'ja', 'pt']) {
-      const row = document.querySelector(`[data-lang-pending="${pending}"]`);
-      expect(row).not.toBeNull();
-      expect(row?.getAttribute('aria-disabled')).toBe('true');
-      expect(row?.tagName).toBe('DIV');
+    for (const code of ['de', 'en', 'fr', 'it', 'es', 'pt']) {
+      expect(
+        document.querySelector(`[data-lang-pending="${code}"]`),
+      ).toBeNull();
+      const row = document.querySelector(`[data-lang="${code}"]`);
+      expect(row?.tagName).toBe('BUTTON');
+      expect(row?.getAttribute('aria-disabled')).toBeNull();
     }
+    const pending = document.querySelector('[data-lang-pending="ja"]');
+    expect(pending).not.toBeNull();
+    expect(pending?.getAttribute('aria-disabled')).toBe('true');
+    expect(pending?.tagName).toBe('DIV');
+    expect(pending?.textContent).toContain('日本語');
+  });
+
+  it('ignores a stored unapproved language and keeps a stored approved language', () => {
+    window.localStorage.setItem(LANG_STORAGE_KEY, 'ja');
+    render(
+      <App navigatorLanguages={['ja-JP']} storage={createMemoryStorage()} />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Welcome to Edovita' }),
+    ).toBeInTheDocument();
+    expect(document.documentElement.getAttribute('lang')).toBe('en-GB');
+
+    cleanup();
+    window.localStorage.setItem(LANG_STORAGE_KEY, 'constructor');
+    render(
+      <App navigatorLanguages={['en-US']} storage={createMemoryStorage()} />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Welcome to Edovita' }),
+    ).toBeInTheDocument();
+
+    cleanup();
+    window.localStorage.setItem(LANG_STORAGE_KEY, 'pt');
+    render(
+      <App navigatorLanguages={['ja-JP']} storage={createMemoryStorage()} />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Boas-vindas ao Edovita' }),
+    ).toBeInTheDocument();
+    expect(document.documentElement.getAttribute('lang')).toBe('pt-BR');
+    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('pt');
   });
 
   it('wechselt Sprache DE -> EN über den kompakten Umschalter ohne Neustart, behält Zustand (J6) und synct Settings.uiLang (H1)', async () => {

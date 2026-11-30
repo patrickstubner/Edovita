@@ -1,7 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import {
+  LANG_STORAGE_KEY,
   SECONDARY_LANGS,
   SUPPORTED_UI_LANGS,
+  applyLangToDocument,
   approved,
   createI18nInstance,
   detectUiLang,
@@ -12,31 +14,43 @@ import {
   getLangMeta,
   getSecondaryLanguages,
   getUiLanguages,
+  readStoredUiLang,
   resolveApprovedUiLang,
   resolveSecondLang,
+  writeStoredUiLang,
 } from './index.ts';
 
 describe('i18n/registry & Rechts-Gate (ADR-003)', () => {
-  it('kennt alle 7 v1-Sprachen und gibt nur DE/EN per Rechts-Gate frei', () => {
+  it('kennt alle 7 v1-Sprachen und gibt DE, EN, FR, IT, ES und PT frei', () => {
     expect(getUiLanguages()).toEqual(['de', 'en', 'fr', 'it', 'es', 'ja', 'pt']);
-    expect(getApprovedUiLanguages()).toEqual(['de', 'en']);
+    expect(getApprovedUiLanguages()).toEqual([
+      'de',
+      'en',
+      'fr',
+      'it',
+      'es',
+      'pt',
+    ]);
 
-    expect(approved('de')).toBe(true);
-    expect(approved('en')).toBe(true);
-    for (const pending of ['fr', 'it', 'es', 'ja', 'pt']) {
-      expect(approved(pending)).toBe(false);
+    for (const code of ['de', 'en', 'fr', 'it', 'es', 'pt']) {
+      expect(approved(code)).toBe(true);
     }
-    // N2: Prototype-Schlüssel und unbekannte Codes abgelehnt
+    expect(approved('ja')).toBe(false);
     for (const bad of ['constructor', '__proto__', 'toString', 'xx', '']) {
       expect(approved(bad)).toBe(false);
       expect(getLangMeta(bad)).toBeUndefined();
     }
   });
 
-  it('erkennt Gerätesprache mit Basis-Abgleich: de-CH -> de, pt-BR -> Fallback en', () => {
+  it('maps approved device tags and keeps ja and unknown tags on en', () => {
     expect(detectUiLang(['de-CH'])).toEqual({
       code: 'de',
       device: 'de-CH',
+      matched: true,
+    });
+    expect(detectUiLang(['en-GB'])).toEqual({
+      code: 'en',
+      device: 'en-GB',
       matched: true,
     });
     expect(detectUiLang(['en-US'])).toEqual({
@@ -44,19 +58,56 @@ describe('i18n/registry & Rechts-Gate (ADR-003)', () => {
       device: 'en-US',
       matched: true,
     });
-    // PT noch nicht legalApproved -> Fallback EN
     expect(detectUiLang(['pt-BR'])).toEqual({
-      code: 'en',
+      code: 'pt',
       device: 'pt-BR',
-      matched: false,
+      matched: true,
     });
-    // Erstes freigegebenes Match in der Liste gewinnt
-    expect(detectUiLang(['fr-CH', 'de-AT'])).toEqual({
+    expect(detectUiLang(['pt-PT'])).toEqual({
+      code: 'pt',
+      device: 'pt-PT',
+      matched: true,
+    });
+    expect(detectUiLang(['es-ES'])).toEqual({
+      code: 'es',
+      device: 'es-ES',
+      matched: true,
+    });
+    expect(detectUiLang(['es-MX'])).toEqual({
+      code: 'es',
+      device: 'es-MX',
+      matched: true,
+    });
+    expect(detectUiLang(['it-CH'])).toEqual({
+      code: 'it',
+      device: 'it-CH',
+      matched: true,
+    });
+    expect(detectUiLang(['it-IT'])).toEqual({
+      code: 'it',
+      device: 'it-IT',
+      matched: true,
+    });
+    expect(detectUiLang(['fr-CH'])).toEqual({
+      code: 'fr',
+      device: 'fr-CH',
+      matched: true,
+    });
+    expect(detectUiLang(['fr-FR'])).toEqual({
+      code: 'fr',
+      device: 'fr-FR',
+      matched: true,
+    });
+    expect(detectUiLang(['ja-JP', 'de-AT'])).toEqual({
       code: 'de',
       device: 'de-AT',
       matched: true,
     });
-    // Ungültige / Prototype-Eingaben fallen auf EN zurück
+    expect(detectUiLang(['ja-JP'])).toEqual({
+      code: 'en',
+      device: 'ja-JP',
+      matched: false,
+    });
     expect(detectUiLang(['constructor', '__proto__'])).toEqual({
       code: 'en',
       device: 'constructor',
@@ -71,11 +122,52 @@ describe('i18n/registry & Rechts-Gate (ADR-003)', () => {
     expect(resolveApprovedUiLang('de')).toBe('de');
     expect(resolveApprovedUiLang('de-CH')).toBe('de');
     expect(resolveApprovedUiLang('en')).toBe('en');
-    expect(resolveApprovedUiLang('pt')).toBe('en');
-    expect(resolveApprovedUiLang('fr')).toBe('en');
+    expect(resolveApprovedUiLang('pt')).toBe('pt');
+    expect(resolveApprovedUiLang('fr')).toBe('fr');
+    expect(resolveApprovedUiLang('es')).toBe('es');
+    expect(resolveApprovedUiLang('it')).toBe('it');
+    expect(resolveApprovedUiLang('ja')).toBe('en');
     expect(resolveApprovedUiLang('constructor')).toBe('en');
     expect(resolveApprovedUiLang('__proto__')).toBe('en');
     expect(resolveApprovedUiLang(null)).toBe('en');
+  });
+
+  it('persists an approved uiLang and ignores ja and constructor', () => {
+    window.localStorage.clear();
+    expect(writeStoredUiLang('fr')).toBe(true);
+    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('fr');
+    expect(readStoredUiLang()).toBe('fr');
+    expect(writeStoredUiLang('pt')).toBe(true);
+    expect(readStoredUiLang()).toBe('pt');
+    expect(writeStoredUiLang('es')).toBe(true);
+    expect(readStoredUiLang()).toBe('es');
+    expect(writeStoredUiLang('it')).toBe(true);
+    expect(readStoredUiLang()).toBe('it');
+
+    expect(writeStoredUiLang('ja')).toBe(false);
+    window.localStorage.setItem(LANG_STORAGE_KEY, 'ja');
+    expect(readStoredUiLang()).toBeNull();
+    window.localStorage.setItem(LANG_STORAGE_KEY, 'constructor');
+    expect(readStoredUiLang()).toBeNull();
+    window.localStorage.clear();
+  });
+
+  it('sets document lang from meta.locale for the unlocked languages', () => {
+    const cases = [
+      ['pt', 'pt-BR'],
+      ['es', 'es-ES'],
+      ['it', 'it-CH'],
+      ['fr', 'fr-CH'],
+    ] as const;
+    for (const [code, locale] of cases) {
+      expect(getLangMeta(code)?.locale).toBe(locale);
+      applyLangToDocument(code);
+      expect(document.documentElement.getAttribute('lang')).toBe(locale);
+      expect(fmtNumber(1500, locale)).toMatch(/\d/);
+      expect(fmtDate(new Date('2026-11-23T12:00:00Z'), locale)).toContain(
+        '2026',
+      );
+    }
   });
 
   it('prüft secondLang gegen registry.secondary mit Fallback null (F3a, E12 inkl. fr/it/es)', () => {

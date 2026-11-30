@@ -3,7 +3,7 @@
 Dieser Ordner enthält alle geprüften, lokal gebündelten Inhalte der App (ADR-001, ADR-003, ADR-005):
 - `foods/` – Lebensmittel-Katalog (`foods.json`: **199 Lebensmittel** – 55 bestehende aus CH-NWD V7.1 plus 144 übernommene aus E12a `#46` mit CH-NWD V7.1 / USDA SR Legacy 2018-04) und vollständige Glossare in **7 Sprachen** (`glossary/{de,en,fr,it,es,pt,ja}.json`)
 - `recipes/` – **200 Rezepte** (`<id>/recipe.json` inkl. `preferenceTags`-Whitelist `cilantro`/`mushrooms`/`onion`/`meat` sowie **alle 7 Sprachdateien** `{de,en,fr,it,es,pt,ja}.json` mit Titeln, Schritten und Hinweisen gemäss E13 `#40`)
-- `locales/` – Sprach-Registry (`languages.json`, `secondary` umfasst alle 7 Sprachen ohne Rechts-Gate; `legalApproved` unverändert DE/EN), UI-Texte (`<lang>/ui.json` inkl. aller 23 `cuisine.*`-Schlüssel) und Rezepttitel in allen 7 Sprachen (`<lang>/recipes.json`, je 200 Einträge)
+- `locales/` – Sprach-Registry (`languages.json`, `secondary` umfasst alle 7 Sprachen ohne Rechts-Gate; `legalApproved` für de, en, fr, it, es und pt; ja bleibt gesperrt), UI-Texte (`<lang>/ui.json` inkl. aller 23 `cuisine.*`-Schlüssel) und Rezepttitel in allen 7 Sprachen (`<lang>/recipes.json`, je 200 Einträge)
 - `images/recipes/` – Lokal gebündelte Rezeptbilder (`*.webp`, **alle 200 Pexels-Fotopaare = 400 WebP-Dateien**, **0 Platzhalter** gemäss E8 `#33` & E14 `#41`) samt internem Herkunfts-Manifest (`manifest.json`)
 - `generated/` – Automatisch erzeugte typisierte Indizes (`pnpm run content:build`, nicht von Hand bearbeiten; inkl. `RECIPE_TITLES`, `RECIPE_LOCALES` in allen 7 Sprachen und `RECIPE_IMAGES`)
 
