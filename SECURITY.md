@@ -36,7 +36,7 @@ Reviewed against base `main` `b016861ccc4475da03723d01059505da3dd18495`. The pro
 
 ## Security review E16a (UI locale review, issue #71)
 
-Reviewed against base `main` `df8964bb406009d503f9f0150557ebaeab38b626`. UI chrome strings only (`content/locales/{fr,it,es,pt}/ui.json`) plus the locale completeness tests. No new dependencies. No runtime code. `legalApproved` is unchanged. Japanese, German, and English copy were not rewritten. Recipe titles, steps, ingredients, and units were not edited.
+Reviewed against base `main` `df8964bb406009d503f9f0150557ebaeab38b626`. UI chrome strings (`content/locales/{fr,it,es,pt}/ui.json`) plus the locale completeness tests. No new dependencies. The only code change is a small validation in `src/i18n/validateLocales.ts`: an empty or whitespace-only UI string is rejected. `legalApproved` is unchanged. Japanese, German, and English copy were not rewritten. Recipe titles, steps, ingredients, and units were not edited.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
