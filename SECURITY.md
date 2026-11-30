@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review E16a (UI locale review, issue #71)
+
+Reviewed against base `main` `df8964bb406009d503f9f0150557ebaeab38b626`. UI chrome strings only (`content/locales/{fr,it,es,pt}/ui.json`) plus the locale completeness tests. No new dependencies. No runtime code. `legalApproved` is unchanged. Japanese, German, and English copy were not rewritten. Recipe titles, steps, ingredients, and units were not edited.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Every reviewed string is plain text. None contain `<`, `>`, `&`, or `"`. The locale check rejects HTML-like text and whitespace-only values. Strings are rendered as React text. This change does not add `innerHTML` or `dangerouslySetInnerHTML`. ICU placeholder names stay aligned with English. | no finding | Keep the negative tests for a missing key, a wrong placeholder, HTML, and a blank value in `fr`, `it`, `es`, and `pt`. |
+| 2 | Secrets and personal data | The diff is translation copy, tests, and docs. No secrets, personal data, first names, or local paths. | no finding | None. |
+| 3 | Access control | No storage, share, export, or service-worker change. Health data stays on the device. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. `pnpm peers check`: 0 issues. | no finding | None. |
+| 5 | Error messages | Storage and rejection copy stays on the existing fixed strings. The review fills in missing sentences. It does not echo payloads or stacks. | no finding | None. |
+| 6 | Attack surface | No new route, endpoint, redirect, or cache rule. CSP is unchanged. `pnpm run security:check` passed for `dist/` and `dist-pages/`. `gitleaks 8.30.1` (`dir` and `git`): 0 leaks. | no finding | None. |
+
 ## Security review E17f (weight log and trend chart, issue #82)
 
 Reviewed against base `main` `c2e3f75f14e07285d00fd0056a7ad5375e4c9028`. No new dependencies. No network calls. CSP unchanged. The chart is hand-drawn SVG. Weight and the remembered goal stay in IndexedDB on the device (ADR-004).
