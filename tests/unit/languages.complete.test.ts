@@ -116,6 +116,57 @@ describe('Sprachen-Vollständigkeit (languages.complete.test.ts, ADR-003)', () =
     ).toBe(true);
   });
 
+  it('fails when fr, it, es, or pt misses a key, mismatches placeholders, contains HTML, or is blank', () => {
+    for (const lang of ['fr', 'it', 'es', 'pt'] as const) {
+      const missing = cloneBundle(loadRawLocalesBundle());
+      delete (missing.uiLocales[lang] as Record<string, string>)[
+        'start.willkommen_bei_edovita'
+      ];
+      const missingReport = validateLocalesBundle(missing);
+      expect(missingReport.ok).toBe(false);
+      expect(
+        missingReport.errors.some(
+          (error) =>
+            error.includes(`UI-Locale ${lang}`) &&
+            error.includes('start.willkommen_bei_edovita'),
+        ),
+      ).toBe(true);
+
+      const placeholders = cloneBundle(loadRawLocalesBundle());
+      (placeholders.uiLocales[lang] as Record<string, string>)['lang.detected'] =
+        'X {wrongVar}';
+      const placeholderReport = validateLocalesBundle(placeholders);
+      expect(placeholderReport.ok).toBe(false);
+      expect(
+        placeholderReport.errors.some((error) =>
+          error.includes(`UI-Locale ${lang}:lang.detected`) &&
+          error.includes('Platzhalter'),
+        ),
+      ).toBe(true);
+
+      const html = cloneBundle(loadRawLocalesBundle());
+      (html.uiLocales[lang] as Record<string, string>)['start.weiter'] =
+        '<b>x</b>';
+      const htmlReport = validateLocalesBundle(html);
+      expect(htmlReport.ok).toBe(false);
+      expect(
+        htmlReport.errors.some((error) => error.includes(`UI-Locale ${lang}`)),
+      ).toBe(true);
+
+      const blank = cloneBundle(loadRawLocalesBundle());
+      (blank.uiLocales[lang] as Record<string, string>)['start.weiter'] =
+        '   ';
+      const blankReport = validateLocalesBundle(blank);
+      expect(blankReport.ok).toBe(false);
+      expect(
+        blankReport.errors.some(
+          (error) =>
+            error.includes(`UI-Locale ${lang}: key "start.weiter" is empty or whitespace`),
+        ),
+      ).toBe(true);
+    }
+  });
+
   it('Negativtest: abweichende ICU-Platzhalter oder unausgeglichene Klammern brechen Prüfung', () => {
     const brokenVars = cloneBundle(loadRawLocalesBundle());
     (brokenVars.uiLocales.fr as Record<string, string>)['lang.detected'] =

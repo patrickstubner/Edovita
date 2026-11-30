@@ -109,6 +109,9 @@ export function validateLocalesBundle(
       continue;
     }
     const rawLocale = bundle.uiLocales[code];
+    for (const key of blankCatalogStringKeys(rawLocale)) {
+      errors.push(`UI-Locale ${code}: key "${key}" is empty or whitespace`);
+    }
     const parsedLocale = uiLocaleSchema.safeParse(rawLocale);
     if (!parsedLocale.success) {
       for (const issue of parsedLocale.error.issues) {

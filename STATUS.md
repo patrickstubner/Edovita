@@ -6,6 +6,17 @@
 
 
 
+## Addendum 30.11.2026: Package E16a – UI strings for fr, it, es, and pt (Issue #71, Parent #70)
+
+Against base `main` `df8964bb406009d503f9f0150557ebaeab38b626`. **UI chrome only.** Recipe titles, steps, ingredients, and units stay as reviewed in E16b. `legalApproved` is unchanged. Japanese, German, and English were not rewritten. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Key set:** Each `ui.json` has 646 leaf keys (the issue text still says 310). `fr`, `it`, `es`, and `pt` match the English key set and ICU placeholder names. Values are non-empty after trim. No HTML.
+- **Locales:** `fr` is fr-CH (breakfast `Déjeuner`, lunch `Dîner`, dinner `Souper`, snack `Collation`, informal `tu`). `it` is it-CH. `es` is es-ES (`comida` for lunch, `cesta` for the cart, `tentempié`). `pt` is Brazilian Portuguese (`você`, `registro`, `salvar`, `recepção`).
+- **Fixes:** Missing French elisions, truncated QR and store-brand notes, the English leftovers `partnership` / `fragment` / `Snacks`, European Portuguese `registo` / `teu` / `receção` in the weight log, and the Italian page title `Privacy`.
+- **Tests:** `languages.complete.test.ts` fails if any of `fr`, `it`, `es`, or `pt` misses a key, mismatches placeholders, contains HTML, or is whitespace-only. `ui-locales.test.ts` checks one non-English welcome line per language.
+- **Checks (against base `main` `df8964bb406009d503f9f0150557ebaeab38b626`):** `pnpm install --frozen-lockfile --ignore-scripts`; `pnpm run content:build` (idempotent); `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2262 modules, 2913 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 19/19, 0 missing / 0 unused UI keys); `pnpm test` (Rstest `0.12.6`: 49 files, 338/338); `pnpm run build` (`9914.0 kB`, `8045.1 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`9916.1 kB`, `8045.3 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (0 vulnerabilities); `pnpm peers check` (0 issues); `gitleaks 8.30.1` (`dir` and `git`, 0 leaks). No end-to-end run: the change is locale copy and the locale completeness check, and `legalApproved` stays `de`/`en`.
+- **Local tools:** `rg` and a node key comparison. No cloud-agent subagents and no on-demand compute.
+
 ## Addendum 29.11.2026: Package E17f – Weight log and trend chart (Issue #82, Parent #74)
 
 Merged in #95. The weight log is on current `main` `df8964bb406009d503f9f0150557ebaeab38b626`, together with Dependabot #98–#102. Originally written against `main` `c2e3f75f14e07285d00fd0056a7ad5375e4c9028`. **Weight log and chart only: Heute stays the calorie-target tab, no photos, no reminders, no partner or clinician export, no Lottie, no activity levels (PAL stays 1.4), no language unlock, no new packages, and `prototype/` unchanged.**
