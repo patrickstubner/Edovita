@@ -48,7 +48,7 @@ export async function confirmReceivedShareDexie(
       const store = storedRow ? sanitizeStore(storedRow.value) : emptyShareHistory();
       const applied = applyReceivedShare(current, store, input);
       if (applied.action === 'noop') {
-        return { action: 'noop', items: current, store, added: 0 };
+        return { action: 'noop', items: current, store, added: 0, lowered: 0, removed: 0 };
       }
       const valid = coerceList(applied.items);
       await db.shopping.clear();
@@ -62,6 +62,8 @@ export async function confirmReceivedShareDexie(
         items: valid.map((item) => structuredClone(item)),
         store: sanitizeStore(nextStore),
         added: applied.added,
+        lowered: applied.lowered,
+        removed: applied.removed,
       };
     });
   } catch (err) {
@@ -93,5 +95,7 @@ export async function confirmReceivedShareMemory(
     items: await shopping.list(),
     store: await shareHistory.get(),
     added: applied.added,
+    lowered: applied.lowered,
+    removed: applied.removed,
   };
 }

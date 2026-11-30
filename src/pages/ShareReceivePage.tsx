@@ -8,14 +8,18 @@ import {
   aggregateSharedMealQuantities,
   parseIsoDateLocal,
   parseShareImport,
+  planReceiveUpdate,
   receiveLineKey,
   receiveRevisionNotice,
+  receiveToastKind,
   resolveShareImport,
   rxKnown,
   shareDisplayNameRejected,
   type CatalogRecipeQuantities,
   type PreferenceTag,
+  type ReceiveChangeKind,
   type ShareImportError,
+  type Unit,
   type SharePayload,
   type SharedMealCatalog,
 } from '../domain/index.ts';
@@ -120,7 +124,31 @@ interface ConfirmRow {
   readonly key: string;
   readonly name: string;
   readonly amount: string;
+  readonly note?: string;
 }
+
+const RECEIVE_CHANGE_KEY = {
+  add: 'sh.rx.change.add',
+  lower: 'sh.rx.change.lower',
+  remove: 'sh.rx.change.remove',
+  home: 'sh.rx.stayhome',
+  same: 'sh.rx.change.same',
+  skip: 'sh.rx.change.skip',
+} as const satisfies Record<ReceiveChangeKind, string>;
+
+function receiveChangeLabelKey(
+  kind: ReceiveChangeKind,
+): (typeof RECEIVE_CHANGE_KEY)[ReceiveChangeKind] {
+  return RECEIVE_CHANGE_KEY[kind];
+}
+
+const RECEIVE_TOAST_KEY = {
+  updated: 'sh.rx.updated',
+  lowered: 'sh.rx.lowered',
+  removed: 'sh.rx.removed',
+  adjusted: 'sh.rx.adjusted',
+  unchanged: 'sh.rx.unchanged',
+} as const;
 
 interface ConfirmDialogProps {
   readonly title: string;
@@ -237,6 +265,7 @@ function ConfirmDialog({
               <li key={row.key} className="edo-receive-row">
                 <span>
                   <bdi>{row.name}</bdi>
+                  {row.note ? <span className="edo-cap">{row.note}</span> : null}
                 </span>
                 <span className="edo-cap">{row.amount}</span>
               </li>
@@ -377,17 +406,25 @@ export function ShareReceivePage() {
       : '';
   const storageReady = !shopLoading && !historyLoading && !profileLoading;
 
+  const recordedLines =
+    model === null
+      ? undefined
+      : store.rx.find((entry) => entry.sid === model.payload.sid)?.lines;
+  const isUpdate = model?.notice === 'update' && !againArmed;
+
   if (storageReady && seedKey && tickSeed !== seedKey) {
     const keys = new Set<string>();
-    for (const line of lines) {
-      const atHome = items.some(
-        (item) =>
-          item.food === line.food &&
-          (item.unit ?? '') === line.unit &&
-          effectiveShopState(item) === 'home',
-      );
-      if (atHome) {
-        keys.add(receiveLineKey(line.food, line.unit));
+    if (!isUpdate) {
+      for (const line of lines) {
+        const atHome = items.some(
+          (item) =>
+            item.food === line.food &&
+            (item.unit ?? '') === line.unit &&
+            effectiveShopState(item) === 'home',
+        );
+        if (atHome) {
+          keys.add(receiveLineKey(line.food, line.unit));
+        }
       }
     }
     setTickSeed(seedKey);
@@ -397,6 +434,30 @@ export function ShareReceivePage() {
   const ticksReady = !seedKey || tickSeed === seedKey;
 
   const missing = lines.filter((line) => !ticked.has(receiveLineKey(line.food, line.unit)));
+  const homeKeyList: string[] = [];
+  if (isUpdate) {
+    const seenHome = new Set<string>();
+    for (const line of [...lines, ...(recordedLines ?? [])]) {
+      const key = receiveLineKey(line.food, line.unit);
+      if (seenHome.has(key)) {
+        continue;
+      }
+      seenHome.add(key);
+      const atHome = items.some(
+        (item) =>
+          item.food === line.food &&
+          (item.unit ?? '') === line.unit &&
+          effectiveShopState(item) === 'home',
+      );
+      if (atHome) {
+        homeKeyList.push(key);
+      }
+    }
+  }
+  const homeKeySet = new Set(homeKeyList);
+  const updatePlan = isUpdate
+    ? planReceiveUpdate(recordedLines, lines, homeKeyList, [...ticked])
+    : null;
   const subKey =
     model?.payload.kind === 'day'
       ? 'sh.rx.sub.day'
@@ -429,11 +490,20 @@ export function ShareReceivePage() {
   };
 
   const confirm = () => {
-    if (!model || missing.length === 0 || busy || blocked) {
+    if (!model || busy || blocked) {
+      return;
+    }
+    if (!isUpdate && missing.length === 0) {
       return;
     }
     const payload = model.payload;
-    const linesToAdd = missing.map((line) => ({
+    const chosen = isUpdate
+      ? lines.filter((line) => {
+          const key = receiveLineKey(line.food, line.unit);
+          return !homeKeySet.has(key) && !ticked.has(key);
+        })
+      : missing;
+    const linesToAdd = chosen.map((line) => ({
       food: line.food,
       unit: line.unit,
       amount: line.amount,
@@ -446,6 +516,14 @@ export function ShareReceivePage() {
       rev: payload.rev,
       lines: linesToAdd,
       mode,
+      ...(isUpdate
+        ? {
+            holdHome: homeKeyList.map((key) => {
+              const splitAt = key.indexOf('\u0000');
+              return { food: key.slice(0, splitAt), unit: key.slice(splitAt + 1) };
+            }),
+          }
+        : {}),
     })
       .then(async (result) => {
         if (!result) {
@@ -466,10 +544,7 @@ export function ShareReceivePage() {
         void navigate('/einkauf', {
           state: {
             shopToast: {
-              message:
-                result.added > 0
-                  ? t('sh.cf.added', { n: result.added })
-                  : t('sh.rx.unchanged'),
+              message: t(RECEIVE_TOAST_KEY[receiveToastKind(result)]),
               canUndo: false,
             },
           },
@@ -511,11 +586,20 @@ export function ShareReceivePage() {
     );
   }
 
-  const confirmRows: ConfirmRow[] = missing.map((line) => ({
-    key: receiveLineKey(line.food, line.unit),
-    name: foodName(line.food, lang) ?? '',
-    amount: fmtAmount(line.amount, line.unit),
-  }));
+  const confirmRows: ConfirmRow[] = updatePlan
+    ? updatePlan.rows
+        .filter((row) => row.kind !== 'same')
+        .map((row) => ({
+          key: receiveLineKey(row.food, row.unit),
+          name: foodName(row.food, lang) ?? '',
+          amount: fmtAmount(row.amount, row.unit as Unit),
+          note: t(receiveChangeLabelKey(row.kind)),
+        }))
+    : missing.map((line) => ({
+        key: receiveLineKey(line.food, line.unit),
+        name: foodName(line.food, lang) ?? '',
+        amount: fmtAmount(line.amount, line.unit),
+      }));
 
   return (
     <Screen
@@ -537,15 +621,21 @@ export function ShareReceivePage() {
             type="button"
             className="edo-btn"
             data-testid="receive-add"
-            disabled={missing.length === 0 || busy}
+            disabled={busy || (!isUpdate && missing.length === 0)}
             onClick={() => {
-              if (missing.length === 0) {
+              if (!isUpdate && missing.length === 0) {
                 return;
               }
               setDialogOpen(true);
             }}
           >
-            <span>{missing.length === 0 ? t('sh.rx.allhome') : t('sh.rx.add')}</span>
+            <span>
+              {isUpdate
+                ? t('sh.rx.update.ok')
+                : missing.length === 0
+                  ? t('sh.rx.allhome')
+                  : t('sh.rx.add')}
+            </span>
           </button>
         )
       }
@@ -654,6 +744,15 @@ export function ShareReceivePage() {
             <p className="edo-cap" role="status" data-testid="receive-already">
               {t(model.notice === 'stale' ? 'sh.rx.added.olderlink' : 'sh.rx.added.review')}
             </p>
+          ) : updatePlan ? (
+            <p className="edo-cap" role="status" data-testid="receive-change-summary">
+              {t('sh.rx.change.summary', {
+                add: updatePlan.add,
+                lower: updatePlan.lower,
+                remove: updatePlan.remove,
+                home: updatePlan.home,
+              })}
+            </p>
           ) : (
             <p className="edo-cap" role="status" data-testid="receive-missing">
               {t('sh.rx.missing', { n: missing.length, m: lines.length })}
@@ -699,7 +798,36 @@ export function ShareReceivePage() {
                   </div>
                 );
               }
+              if (updatePlan) {
+                const planned = updatePlan.rows.find(
+                  (row) => row.food === line.food && row.unit === line.unit,
+                );
+                if (planned?.kind === 'home') {
+                  return (
+                    <div
+                      key={key}
+                      className="edo-receive-tick"
+                      data-testid="receive-stay"
+                      data-food={line.food}
+                      data-unit={line.unit}
+                      data-change="home"
+                    >
+                      <span className="edo-receive-box" aria-hidden="true">
+                        ✓
+                      </span>
+                      <span className="edo-receive-name edo-grow">
+                        <bdi>{name}</bdi>
+                      </span>
+                      <span className="edo-cap">{amountLabel}</span>
+                      <span className="edo-cap">{t('sh.rx.stayhome')}</span>
+                    </div>
+                  );
+                }
+              }
               const on = ticked.has(key);
+              const plannedKind = updatePlan?.rows.find(
+                (row) => row.food === line.food && row.unit === line.unit,
+              )?.kind;
               return (
                 <button
                   key={key}
@@ -708,6 +836,7 @@ export function ShareReceivePage() {
                   data-testid={`receive-tick-${index}`}
                   data-food={line.food}
                   data-unit={line.unit}
+                  data-change={plannedKind}
                   aria-pressed={on}
                   aria-label={t('sh.rx.tick.aria', { name, amount: amountLabel })}
                   onClick={() => {
@@ -729,9 +858,40 @@ export function ShareReceivePage() {
                     <bdi>{name}</bdi>
                   </span>
                   <span className="edo-cap">{amountLabel}</span>
+                  {plannedKind ? (
+                    <span className="edo-cap">{t(receiveChangeLabelKey(plannedKind))}</span>
+                  ) : null}
                 </button>
               );
             })}
+            {updatePlan
+              ? updatePlan.rows
+                  .filter(
+                    (row) => !lines.some((line) => line.food === row.food && line.unit === row.unit),
+                  )
+                  .map((row) => {
+                    const name = foodName(row.food, lang) ?? '';
+                    return (
+                      <div
+                        key={receiveLineKey(row.food, row.unit)}
+                        className="edo-receive-tick"
+                        data-testid={row.kind === 'home' ? 'receive-stay' : 'receive-drop'}
+                        data-food={row.food}
+                        data-unit={row.unit}
+                        data-change={row.kind}
+                      >
+                        <span className="edo-receive-box" aria-hidden="true">
+                          {row.kind === 'home' ? '✓' : ''}
+                        </span>
+                        <span className="edo-receive-name edo-grow">
+                          <bdi>{name}</bdi>
+                        </span>
+                        <span className="edo-cap">{fmtAmount(row.amount, row.unit as Unit)}</span>
+                        <span className="edo-cap">{t(receiveChangeLabelKey(row.kind))}</span>
+                      </div>
+                    );
+                  })
+              : null}
           </div>
         </section>
 
@@ -742,10 +902,12 @@ export function ShareReceivePage() {
 
       {dialogOpen ? (
         <ConfirmDialog
-          title={t('sh.cf.title', { n: missing.length })}
-          sub={t('sh.cf.sub')}
+          title={
+            updatePlan ? t('sh.rx.update.title') : t('sh.cf.title', { n: missing.length })
+          }
+          sub={updatePlan ? t('sh.rx.update.sub') : t('sh.cf.sub')}
           rows={confirmRows}
-          okLabel={t('sh.cf.ok')}
+          okLabel={updatePlan ? t('sh.rx.update.ok') : t('sh.cf.ok')}
           cancelLabel={t('sh.btn.cancel')}
           closeLabel={t('sh.close')}
           busy={busy}

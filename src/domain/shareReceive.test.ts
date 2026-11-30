@@ -2,8 +2,10 @@ import { describe, expect, it } from '@rstest/core';
 import { asFoodId, emptyShareHistory, rxRecord, type ShoppingItem } from './index.ts';
 import {
   applyReceivedShare,
+  planReceiveUpdate,
   receiveLineKey,
   receiveRevisionNotice,
+  receiveToastKind,
   shareDisplayNameRejected,
   type ReceivedShareConfirm,
 } from './shareReceive.ts';
@@ -166,6 +168,120 @@ describe('share receive helpers', () => {
     expect(amountOf(again.items, 'rice')).toBe(200);
     expect(again.store.rx[0]?.rev).toBe(2);
     expect(again.store.rx[0]?.lines?.[0]?.amount).toBe(200);
+  });
+
+  it('names the toast for an add, a lower-only change, a removal, and no change', () => {
+    const first = applyReceivedShare(
+      [],
+      emptyShareHistory(),
+      confirm(1, [line('rice', 100), line('salmon', 80), line('onion', 20)]),
+    );
+    expect(receiveToastKind(first)).toBe('updated');
+    expect(first.added).toBe(3);
+    expect(first.lowered).toBe(0);
+    expect(first.removed).toBe(0);
+
+    const lower = applyReceivedShare(
+      first.items,
+      first.store,
+      confirm(2, [line('rice', 100), line('salmon', 40), line('onion', 20)]),
+    );
+    expect(lower.added).toBe(0);
+    expect(lower.lowered).toBe(1);
+    expect(lower.removed).toBe(0);
+    expect(amountOf(lower.items, 'salmon')).toBe(40);
+    expect(receiveToastKind(lower)).toBe('lowered');
+
+    const removed = applyReceivedShare(
+      lower.items,
+      lower.store,
+      confirm(3, [line('rice', 100), line('salmon', 40)]),
+    );
+    expect(removed.added).toBe(0);
+    expect(removed.lowered).toBe(0);
+    expect(removed.removed).toBe(1);
+    expect(amountOf(removed.items, 'onion')).toBeUndefined();
+    expect(receiveToastKind(removed)).toBe('removed');
+
+    const same = applyReceivedShare(
+      removed.items,
+      removed.store,
+      confirm(4, [line('rice', 100), line('salmon', 40)]),
+    );
+    expect(same.action).toBe('wrote');
+    expect(same.added).toBe(0);
+    expect(same.lowered).toBe(0);
+    expect(same.removed).toBe(0);
+    expect(receiveToastKind(same)).toBe('unchanged');
+
+    const both = applyReceivedShare(
+      removed.items,
+      removed.store,
+      confirm(4, [line('rice', 50)]),
+    );
+    expect(both.added).toBe(0);
+    expect(both.lowered).toBe(1);
+    expect(both.removed).toBe(1);
+    expect(receiveToastKind(both)).toBe('adjusted');
+  });
+
+  it('keeps an at-home line on a version update and does not add it again', () => {
+    const first = applyReceivedShare(
+      [],
+      emptyShareHistory(),
+      confirm(1, [line('salmon', 80), line('rice', 100)]),
+    );
+    const marked = first.items.map((entry) =>
+      entry.food === 'salmon'
+        ? { ...entry, state: 'home' as const, qtyHave: entry.amount ?? 0 }
+        : entry,
+    );
+    const salmonBefore = marked.find((entry) => entry.food === 'salmon');
+    expect(salmonBefore).toMatchObject({ amount: 80, state: 'home', qtyHave: 80 });
+    const raised = applyReceivedShare(marked, first.store, {
+      ...confirm(2, [line('salmon', 200), line('rice', 140), line('onion', 10)]),
+      holdHome: [{ food: 'salmon', unit: 'g' }],
+    });
+    const salmon = raised.items.find((entry) => entry.food === 'salmon');
+    expect(salmon).toMatchObject({
+      amount: salmonBefore?.amount,
+      state: 'home',
+      qtyHave: salmonBefore?.amount,
+    });
+    expect(amountOf(raised.items, 'rice')).toBe(140);
+    expect(amountOf(raised.items, 'onion')).toBe(10);
+    expect(raised.added).toBe(2);
+    expect(raised.store.rx[0]?.lines?.find((entry) => entry.food === 'salmon')?.amount).toBe(80);
+
+    const dropped = applyReceivedShare(raised.items, raised.store, {
+      ...confirm(3, [line('rice', 140)]),
+      holdHome: [{ food: 'salmon', unit: 'g' }],
+    });
+    expect(dropped.items.find((entry) => entry.food === 'salmon')).toMatchObject({
+      amount: salmonBefore?.amount,
+      state: 'home',
+    });
+    expect(dropped.removed).toBe(1);
+    expect(dropped.items.find((entry) => entry.food === 'onion')).toBeUndefined();
+
+    const hostile = applyReceivedShare(dropped.items, dropped.store, {
+      ...confirm(4, [line('rice', 140)]),
+      holdHome: [{ food: '__proto__', unit: 'g' }],
+    });
+    expect(hostile.added).toBe(0);
+    expect(Object.hasOwn(Object.prototype, 'polluted')).toBe(false);
+  });
+
+  it('plans a version update so at-home lines stay visible', () => {
+    const plan = planReceiveUpdate(
+      [line('salmon', 80), line('rice', 100), line('onion', 20)],
+      [line('salmon', 200), line('rice', 40)],
+      [receiveLineKey('salmon', 'g')],
+    );
+    expect(plan.rows.find((row) => row.food === 'salmon')).toMatchObject({ kind: 'home' });
+    expect(plan.rows.find((row) => row.food === 'rice')).toMatchObject({ kind: 'lower' });
+    expect(plan.rows.find((row) => row.food === 'onion')).toMatchObject({ kind: 'remove' });
+    expect(plan).toMatchObject({ add: 0, lower: 1, remove: 1, home: 1 });
   });
 
   it('rejects a script scheme in a display name and keeps a normal name', () => {

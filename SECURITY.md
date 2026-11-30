@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: received-share toast and at-home lines
+
+Reviewed against base `main` `e4aa8b285f931035d9f6f876ac82374325b2742f`. No new dependencies. No new route. Share text is still parsed before any write. Opening a link still writes nothing.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `holdHome` is honored only for a `(food, unit)` pair that is already in the previous contribution or the new lines. A `__proto__` key is ignored. New copy is locale text rendered as React text. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the hostile `holdHome` case. |
+| 2 | Secrets and personal data | The diff is shopping-list wording, the receive preview, and tests. No secrets, personal data, first names, or local paths. The receive log stays on the device. | no finding | None. |
+| 3 | Access control | A version update does not remove or re-add a line the device already has at home. Confirm still writes the shopping list and the receive log in one transaction. Viewing a link still writes nothing. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. | no finding | None. |
+| 5 | Error messages | Toasts are fixed sentences. They do not echo the payload, a name, or a stack. Storage failures stay on the existing generic code. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. CSP is unchanged. The share fragment is still validated before confirm. | no finding | None. |
+
 ## Security review E16c (unlock pt, es, it, and fr, issue #73)
 
 Reviewed against base `main` `b016861ccc4475da03723d01059505da3dd18495`. The project owner approved `legalApproved` for `pt`, `es`, `it`, and `fr` (29.11.2026, released 30.11.2026). `ja` stays `legalApproved: false`. No new dependencies. No query-string language. The approved-language whitelist and reserved-key rejection stay in place.

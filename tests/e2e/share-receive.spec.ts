@@ -114,7 +114,7 @@ test.describe('E15e receive preview', () => {
     await expect(dialog).toHaveCount(0);
     await recv.getByTestId('receive-add').click();
     await recv.getByTestId('receive-confirm-ok').click();
-    await expect(recv.getByTestId('toast')).toContainText('hinzugefügt');
+    await expect(recv.getByTestId('toast')).toContainText('aktualisiert');
     await expect(recv).toHaveURL(/#\/einkauf/);
     await expect(recv.getByTestId(`shop-row-${foodA}__${unitA}`)).toHaveCount(0);
     await expect(recv.getByTestId(`shop-row-${foodB}__${unitB}`)).toHaveCount(0);
@@ -179,5 +179,62 @@ test.describe('E15e receive preview', () => {
     await expect(page.getByTestId('qr-import-error')).toBeVisible();
     await expect(page.getByTestId('receive-rejected')).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+
+  test('keeps an at-home line when a newer share is confirmed', async ({ page, browser }) => {
+    const today = localTodayIso();
+    const tomorrow = localAddDaysIso(1);
+    await page.goto('/#/plan');
+    await page.getByTestId(`plan-add-${today}-dinner`).click();
+    await page.getByTestId('plan-pick-oven_salmon').click();
+    await page.getByTestId('plan-sheet-confirm').click();
+    await page.getByTestId('share-week').click();
+    await page.getByTestId('share-label').fill('Kitchen');
+    await page.getByTestId('share-from').fill('Kitchen');
+    await page.getByTestId('share-submit').click();
+    await expect(page.getByTestId('share-done')).toBeVisible();
+    const weekUrl = (await page.getByTestId('share-sheet').getAttribute('data-share-url')) ?? '';
+    const sid = readSharePayload(weekUrl).sid;
+    await page.getByTestId('share-done').click();
+
+    const recipient = await browser.newContext();
+    const recv = await recipient.newPage();
+    await recv.goto(weekUrl);
+    await recv.getByTestId('receive-add').click();
+    await recv.getByTestId('receive-confirm-ok').click();
+    await expect(recv).toHaveURL(/#\/einkauf/);
+    const openRow = recv.locator('[data-testid^="shop-row-"][data-state="open"]').first();
+    const rowId = (await openRow.getAttribute('data-testid')) ?? '';
+    const itemId = rowId.replace('shop-row-', '');
+    const food = itemId.split('__')[0] ?? '';
+    const beforeQty = (await recv.getByTestId(`shop-qty-${itemId}`).innerText()).trim();
+    await recv.getByTestId(`shop-have-${itemId}`).click();
+    await recv.getByTestId('shop-have-apply').click();
+    await expect(recv.getByTestId(rowId)).toHaveAttribute('data-state', 'home');
+
+    await page.getByTestId(`plan-add-${tomorrow}-dinner`).click();
+    await page.getByTestId('plan-pick-oven_salmon').click();
+    await page.getByTestId('plan-sheet-confirm').click();
+    await page.getByTestId('share-week').click();
+    await expect(page.getByTestId('share-submit')).toHaveText('Aktualisierung teilen');
+    await page.getByTestId('share-submit').click();
+    await expect(page.getByTestId('share-done')).toBeVisible();
+    const updateUrl = (await page.getByTestId('share-sheet').getAttribute('data-share-url')) ?? '';
+    expect(readSharePayload(updateUrl).sid).toBe(sid);
+    expect(readSharePayload(updateUrl).rev).toBe(2);
+
+    await recv.goto(updateUrl);
+    await expect(recv.getByTestId('receive-change-summary')).toBeVisible();
+    const stay = recv.locator(`[data-testid="receive-stay"][data-food="${food}"]`);
+    await expect(stay).toHaveAttribute('data-change', 'home');
+    await expect(stay).toContainText('zu Hause');
+    await recv.getByTestId('receive-add').click();
+    await expect(recv.getByTestId('receive-confirm')).toContainText('Bleibt zu Hause');
+    await recv.getByTestId('receive-confirm-ok').click();
+    await expect(recv).toHaveURL(/#\/einkauf/);
+    const homeRow = recv.getByTestId(rowId);
+    await expect(homeRow).toHaveAttribute('data-state', 'home');
+    await expect(recv.getByTestId(`shop-qty-${itemId}`)).toHaveText(beforeQty);
+    await recipient.close();
   });
 });
