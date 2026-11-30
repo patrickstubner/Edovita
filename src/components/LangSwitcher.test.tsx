@@ -142,6 +142,10 @@ describe('Kompakter Sprachumschalter & Registry-Whitelist (Prototyp v5.5)', () =
         ...LANGUAGES_REGISTRY.meta,
         de: { ...LANGUAGES_REGISTRY.meta.de!, active: false, legalApproved: true },
         fr: { ...LANGUAGES_REGISTRY.meta.fr!, active: true, legalApproved: false },
+        it: { ...LANGUAGES_REGISTRY.meta.it!, active: true, legalApproved: false },
+        es: { ...LANGUAGES_REGISTRY.meta.es!, active: true, legalApproved: false },
+        pt: { ...LANGUAGES_REGISTRY.meta.pt!, active: true, legalApproved: false },
+        ja: { ...LANGUAGES_REGISTRY.meta.ja!, active: true, legalApproved: false },
         en: { ...LANGUAGES_REGISTRY.meta.en!, active: true, legalApproved: true },
       },
     };

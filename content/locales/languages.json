@@ -46,8 +46,8 @@
       "locale": "fr-CH",
       "dir": "ltr",
       "active": true,
-      "legalApproved": false,
-      "reviewed": false
+      "legalApproved": true,
+      "reviewed": true
     },
     "it": {
       "code": "it",
@@ -56,8 +56,8 @@
       "locale": "it-CH",
       "dir": "ltr",
       "active": true,
-      "legalApproved": false,
-      "reviewed": false
+      "legalApproved": true,
+      "reviewed": true
     },
     "es": {
       "code": "es",
@@ -66,8 +66,8 @@
       "locale": "es-ES",
       "dir": "ltr",
       "active": true,
-      "legalApproved": false,
-      "reviewed": false
+      "legalApproved": true,
+      "reviewed": true
     },
     "ja": {
       "code": "ja",
@@ -86,8 +86,8 @@
       "locale": "pt-BR",
       "dir": "ltr",
       "active": true,
-      "legalApproved": false,
-      "reviewed": false
+      "legalApproved": true,
+      "reviewed": true
     }
   }
 }

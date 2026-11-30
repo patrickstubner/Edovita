@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('E2 + v5.5 Browser pt-BR Fallback EN & Whitelist (390x844)', () => {
+test.describe('E16c Browser pt-BR starts in Portuguese (390x844)', () => {
   test.use({ locale: 'pt-BR' });
 
-  test('Browser pt-BR startet im Fallback EN, zeigt kompakten Umschalter nur mit freigegebenen Sprachen und volle Liste nur unter #/profil/sprache', async ({
+  test('device pt-BR starts in Portuguese, the switcher lists approved languages, and Japanese stays greyed', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -25,21 +25,19 @@ test.describe('E2 + v5.5 Browser pt-BR Fallback EN & Whitelist (390x844)', () =>
     await page.goto('/');
 
     await expect(
-      page.getByRole('heading', { name: 'Welcome to Edovita' }),
+      page.getByRole('heading', { name: 'Boas-vindas ao Edovita' }),
     ).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
 
-    // Startseite enthält keine volle Sprachliste mehr (v5.5)
     await expect(page.getByTestId('lang-list')).toHaveCount(0);
     await expect(page.getByTestId('lang-detect-banner')).toHaveCount(0);
 
-    // Kompakter Umschalter oben rechts (>= 44x44 px, lokale SVG-Flagge 22x16, Kürzel EN)
     const btn = page.getByTestId('lang-switch-btn');
     await expect(btn).toBeVisible();
     await expect(btn).toHaveAttribute('aria-haspopup', 'listbox');
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
     await expect(btn).toHaveAttribute('aria-controls', 'langMenu');
-    await expect(page.getByTestId('lang-switch-code')).toHaveText('EN');
+    await expect(page.getByTestId('lang-switch-code')).toHaveText('PT');
 
     const btnBox = await btn.boundingBox();
     expect(btnBox).not.toBeNull();
@@ -51,38 +49,53 @@ test.describe('E2 + v5.5 Browser pt-BR Fallback EN & Whitelist (390x844)', () =>
     expect(Math.round(flagBox!.width)).toBe(22);
     expect(Math.round(flagBox!.height)).toBe(16);
 
-    // Dropdown zeigt ausschliesslich aktive & freigegebene Sprachen (de, en) – keine unfreigegebenen
     await btn.click();
-    const menu = page.getByRole('listbox', { name: 'Language' });
+    const menu = page.getByRole('listbox', { name: 'Idioma' });
     await expect(menu).toBeVisible();
     const optionCodes = await menu
       .locator('[role="option"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute('data-lang')));
-    expect(optionCodes).toEqual(['de', 'en']);
+    expect(optionCodes).toEqual(['de', 'en', 'fr', 'it', 'es', 'pt']);
+    const optionNames = await menu
+      .locator('.edo-lang-name')
+      .evaluateAll((els) => els.map((el) => el.textContent));
+    expect(optionNames).toEqual([
+      'Deutsch',
+      'English',
+      'Français',
+      'Italiano',
+      'Español',
+      'Português',
+    ]);
 
     // Klick auf Hintergrund schliesst Dropdown
     await page.getByTestId('lang-switch-backdrop').click({ position: { x: 20, y: 400 } });
     await expect(menu).toBeHidden();
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
 
-    // Manipulierte unfreigegebene Sprache in localStorage wird ignoriert (Whitelist)
     await page.evaluate(() => {
-      window.localStorage.setItem('edovita.lang', 'fr');
+      window.localStorage.setItem('edovita.lang', 'ja');
     });
     await page.reload();
     await expect(
-      page.getByRole('heading', { name: 'Welcome to Edovita' }),
+      page.getByRole('heading', { name: 'Boas-vindas ao Edovita' }),
     ).toBeVisible();
-    await expect(page.getByTestId('lang-switch-code')).toHaveText('EN');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+    await expect(page.getByTestId('lang-switch-code')).toHaveText('PT');
 
-    // Ausführliche Sprachliste bleibt unter #/profil/sprache mit ausgegrauten Sprachen
     await page.goto('/#/profil/sprache');
     await expect(page.getByTestId('lang-detect-banner')).toContainText('pt-BR');
-    for (const pending of ['fr', 'it', 'es', 'ja', 'pt']) {
-      const row = page.locator(`[data-lang-pending="${pending}"]`);
+    const list = page.getByTestId('lang-list');
+    for (const code of ['de', 'en', 'fr', 'it', 'es', 'pt']) {
+      const row = list.locator(`[data-lang="${code}"]`);
       await expect(row).toBeVisible();
-      await expect(row).toHaveAttribute('aria-disabled', 'true');
+      await expect(row).not.toHaveAttribute('aria-disabled', 'true');
     }
+    const pending = list.locator('[data-lang-pending="ja"]');
+    await expect(pending).toBeVisible();
+    await expect(pending).toHaveAttribute('aria-disabled', 'true');
+    await expect(list.locator('[data-lang-pending]')).toHaveCount(1);
+    await expect(page.getByText('O japonês está acinzentado')).toBeVisible();
 
     const cspViolations = await page.evaluate(() => {
       const target = window as unknown as { __cspViolations?: string[] };
@@ -124,7 +137,7 @@ test.describe('E2 + v5.5 Kompakter Umschalter: Tastatur, Live-Wechsel J6, alle S
     await expect(menu.locator('[data-lang="de"]')).toBeFocused();
 
     await page.keyboard.press('End');
-    await expect(menu.locator('[data-lang="en"]')).toBeFocused();
+    await expect(menu.locator('[data-lang="pt"]')).toBeFocused();
     await page.keyboard.press('Home');
     await expect(menu.locator('[data-lang="de"]')).toBeFocused();
 
@@ -132,9 +145,15 @@ test.describe('E2 + v5.5 Kompakter Umschalter: Tastatur, Live-Wechsel J6, alle S
     await expect(menu).toBeHidden();
     await expect(btn).toBeFocused();
 
-    // ArrowUp öffnet auf letzter Option (en) -> Enter wählt EN -> sofortiger Wechsel & Fokus zurück auf Button
     await page.keyboard.press('ArrowUp');
     await expect(menu).toBeVisible();
+    await expect(menu.locator('[data-lang="pt"]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(btn).toBeFocused();
+
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.locator('[data-lang="de"]')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(menu.locator('[data-lang="en"]')).toBeFocused();
     await page.keyboard.press('Enter');
 
@@ -176,6 +195,70 @@ test.describe('E2 + v5.5 Kompakter Umschalter: Tastatur, Live-Wechsel J6, alle S
     expect(ltrBox!.x).toBeGreaterThan(200);
     expect(rtlBox!.x).toBeLessThan(100);
 
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('dir', 'ltr');
+    });
+    await page.getByTestId('lang-switch-btn').click();
+    await page.locator('[data-testid="lang-switch-menu"] [data-lang="pt"]').click();
+    await expect(
+      page.getByRole('heading', { name: 'Receitas para você' }),
+    ).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+    await expect(page.getByTestId('lang-switch-code')).toHaveText('PT');
+    await expect(page.locator('html')).toHaveAttribute('data-eff', 'dark');
+
+    await page.getByTestId('lang-switch-btn').click();
+    await page.locator('[data-testid="lang-switch-menu"] [data-lang="es"]').click();
+    await expect(
+      page.getByRole('heading', { name: 'Recetas para ti' }),
+    ).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es-ES');
+    await expect(page.locator('html')).toHaveAttribute('data-eff', 'dark');
+
+    await page.reload();
+    await expect(page.getByTestId('lang-switch-code')).toHaveText('ES');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es-ES');
+    await expect(page.locator('html')).toHaveAttribute('data-eff', 'dark');
+
     expect(consoleErrors).toEqual([]);
+  });
+});
+
+test.describe('E16c stored unapproved language falls back to English', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('stored ja and constructor stay on English, and a stored approved code survives reload', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (window.localStorage.getItem('edovita.lang') === null) {
+        window.localStorage.setItem('edovita.lang', 'ja');
+      }
+    });
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Welcome to Edovita' }),
+    ).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+    await expect(page.getByTestId('lang-switch-code')).toHaveText('EN');
+
+    await page.evaluate(() => {
+      window.localStorage.setItem('edovita.lang', 'constructor');
+    });
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { name: 'Welcome to Edovita' }),
+    ).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+
+    await page.evaluate(() => {
+      window.localStorage.setItem('edovita.lang', 'pt');
+    });
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { name: 'Boas-vindas ao Edovita' }),
+    ).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+    await expect(page.getByTestId('lang-switch-code')).toHaveText('PT');
   });
 });

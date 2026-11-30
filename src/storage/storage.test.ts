@@ -114,7 +114,7 @@ describe('Speicher: Neuladen, Coercion, Export/Import/Wipe und Migrationen (E3)'
     await storage.db.settings.put({
       key: 'current',
       value: {
-        uiLang: 'fr', // nicht legalApproved -> Fallback en
+        uiLang: 'ja', // not legalApproved -> fallback en
         secondLang: 'vi', // nicht in registry.secondary -> null
         theme: 'invalid-theme',
         sound: 'nein',
@@ -147,10 +147,28 @@ describe('Speicher: Neuladen, Coercion, Export/Import/Wipe und Migrationen (E3)'
       hymn: 'H5',
     });
 
-    // Registry-gebundenes settingsSchema lehnt nicht freigegebene uiLang & unlisted secondLang ab
+    expect(
+      coerceSettings({
+        uiLang: 'fr',
+        secondLang: null,
+        theme: 'light',
+        sound: false,
+        hymn: 'H5',
+      }),
+    ).toMatchObject({ uiLang: 'fr' });
+
     expect(
       settingsSchema.safeParse({
         uiLang: 'fr',
+        secondLang: null,
+        theme: 'system',
+        sound: true,
+        hymn: 'H1',
+      }).success,
+    ).toBe(true);
+    expect(
+      settingsSchema.safeParse({
+        uiLang: 'ja',
         secondLang: null,
         theme: 'system',
         sound: true,
@@ -272,7 +290,7 @@ describe('Speicher: Neuladen, Coercion, Export/Import/Wipe und Migrationen (E3)'
         exportedAt: '2026-11-23T12:00:00.000Z',
         data: {
           settings: {
-            uiLang: 'fr',
+            uiLang: 'ja',
             secondLang: null,
             theme: 'dark',
             sound: false,

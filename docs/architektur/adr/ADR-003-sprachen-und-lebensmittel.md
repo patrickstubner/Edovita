@@ -9,7 +9,7 @@
 
 | Art | Ort | Rechts-Gate | Sprachen |
 |---|---|---|---|
-| UI, Rechtstexte, Store | `content/locales/<code>/{meta,ui,legal,store}.json` | ja (`legalApproved`) | 7 (en, de, fr, it, es, ja, pt=pt-BR); wählbar heute nur de, en |
+| UI, Rechtstexte, Store | `content/locales/<code>/{meta,ui,legal,store}.json` | ja (`legalApproved`) | 7 (en, de, fr, it, es, ja, pt=pt-BR); wählbar de, en, fr, it, es, pt (Projektinhaber 29.11.2026, freigegeben 30.11.2026); ja bleibt gesperrt |
 | Rezepttexte (Titel, Schritte, Hinweise) | `content/recipes/<id>/<code>.json` | folgt UI-Sprache | wie UI |
 | Lebensmittelnamen | `content/foods/glossary/<code>.json` (`{ "<FoodId>": "Name" }`) | **nein** (entschieden 15.11.) | UI-Sprachen + Zweitsprachen (Ziel ca. 25) |
 

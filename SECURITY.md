@@ -21,9 +21,22 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review E16c (unlock pt, es, it, and fr, issue #73)
+
+Reviewed against base `main` `b016861ccc4475da03723d01059505da3dd18495`. The project owner approved `legalApproved` for `pt`, `es`, `it`, and `fr` (29.11.2026, released 30.11.2026). `ja` stays `legalApproved: false`. No new dependencies. No query-string language. The approved-language whitelist and reserved-key rejection stay in place.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `detectUiLang` and `coerceUiLang` still accept a code only when `active !== false` and `legalApproved === true`. `ja-JP`, `constructor`, `__proto__`, and unknown tags still fall back to `en`. Stored `ja` is ignored. Hint strings are plain text with no `<`, `>`, `&`, or `"`. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the negative cases for `ja` and `constructor`. |
+| 2 | Secrets and personal data | The diff is the registry flags, hint copy, tests, and docs. No secrets, personal data, first names, or local paths. | no finding | None. |
+| 3 | Access control | The rights gate is unchanged as a mechanism. Four languages the owner approved are now selectable. Japanese is still not selectable. Health data stays on the device. Share, export, QR, and the service worker are unchanged. | no finding | Do not set `legalApproved` for `ja` in this change. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. | no finding | None. |
+| 5 | Error messages | No new error text. Storage failures stay on the existing generic codes. | no finding | None. |
+| 6 | Attack surface | No new route, endpoint, redirect, or cache rule. CSP is unchanged. Language is not read from the query string. | no finding | None. |
+
 ## Security review E16a (UI locale review, issue #71)
 
-Reviewed against base `main` `df8964bb406009d503f9f0150557ebaeab38b626`. UI chrome strings only (`content/locales/{fr,it,es,pt}/ui.json`) plus the locale completeness tests. No new dependencies. No runtime code. `legalApproved` is unchanged. Japanese, German, and English copy were not rewritten. Recipe titles, steps, ingredients, and units were not edited.
+Reviewed against base `main` `df8964bb406009d503f9f0150557ebaeab38b626`. UI chrome strings (`content/locales/{fr,it,es,pt}/ui.json`) plus the locale completeness tests. No new dependencies. The only code change is a small validation in `src/i18n/validateLocales.ts`: an empty or whitespace-only UI string is rejected. `legalApproved` is unchanged. Japanese, German, and English copy were not rewritten. Recipe titles, steps, ingredients, and units were not edited.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|

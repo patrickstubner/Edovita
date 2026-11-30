@@ -60,14 +60,25 @@ function runRepositoryContractSuite(
       });
       expect(await settings.get()).toEqual(saved);
 
-      // Teil-Update inkl. F1/F3a-Coercion (nicht freigegebene UI-Sprache -> en, ungültige secondLang -> null)
-      const updated = await settings.update({
+      const kept = await settings.update({
         uiLang: 'fr',
         secondLang: 'xx',
+      } as Partial<Settings>);
+      expect(kept.uiLang).toBe('fr');
+      expect(kept.secondLang).toBeNull();
+      expect(kept.theme).toBe('dark');
+
+      const updated = await settings.update({
+        uiLang: 'ja',
       } as Partial<Settings>);
       expect(updated.uiLang).toBe('en');
       expect(updated.secondLang).toBeNull();
       expect(updated.theme).toBe('dark');
+
+      const reserved = await settings.update({
+        uiLang: 'constructor',
+      } as Partial<Settings>);
+      expect(reserved.uiLang).toBe('en');
 
       await settings.clear();
       expect(await settings.get()).toEqual(DEFAULT_SETTINGS);
