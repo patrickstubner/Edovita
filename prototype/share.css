@@ -69,3 +69,14 @@
 .sh-dayhead{margin-top:10px;font-weight:700}
 .sh-meal .chip{margin-top:6px;font-size:13px;padding:3px 10px}
 .sh-weekcard{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+
+/* received inbox */
+.sh-inrow{display:flex;align-items:center;gap:8px}
+.sh-inrow+.sh-inrow{border-top:1px solid var(--b)}
+.sh-inopen{flex:1;display:flex;align-items:center;gap:10px;min-height:64px;min-width:0;text-align:start;padding-block:8px}
+.sh-inopen .nm{font-weight:700;display:block;overflow-wrap:anywhere}
+.sh-inopen:focus-visible,.sh-x:focus-visible{outline:3px solid var(--pd);outline-offset:2px}
+.sh-x{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;flex:none;color:var(--t2)}
+.chip.sh-neu{min-height:0;padding:4px 10px;font-size:14px}
+#shareHeute .banner,#shareRecipes .set{text-align:start}
+#shareHeute .banner b{overflow-wrap:anywhere}

@@ -1089,7 +1089,7 @@
  "sh.rx.noprefs": "Non corrisponde alle tue preferenze",
  "sh.rx.empty": "Non è ancora aperto nulla. Apri un link Edovita che qualcuno ti ha inviato.",
  "sh.rx.err": "Link rifiutato ({e}). Non è stato salvato nulla.",
- "sh.rx.note": "Questa è un’anteprima. Non viene salvato nulla finché non confermi.",
+ "sh.rx.note": "Questa è un’anteprima. La lista della spesa cambia solo dopo la conferma. Il link resta su questo dispositivo.",
  "sh.cf.title": "{n, plural, one {Aggiungere # ingrediente?} other {Aggiungere # ingredienti?}}",
  "sh.cf.sub": "Controlla l’elenco prima che finisca nella tua lista della spesa.",
  "sh.cf.ok": "Aggiungi alla lista della spesa",
@@ -1104,5 +1104,16 @@
  "ing.tortilla": "Piadine",
  "ing.hummus": "Hummus",
  "ing.bok_choy": "Pak choi",
- "ing.miso": "Pasta di miso"
+ "ing.miso": "Pasta di miso",
+ "sh.in.neu": "Nuovo",
+ "sh.in.remove.aria": "Rimuovi {title}",
+ "sh.in.heute": "Nuovo da {name}: {title}",
+ "sh.in.heute.noname": "Nuovo: {title}",
+ "sh.in.row": "Condiviso con te ({n})",
+ "sh.in.kindline": "{kind} · {title}",
+ "sh.in.more": "{title} (+{n})",
+ "sh.in.device": "Solo su questo dispositivo",
+ "sh.in.removed": "Rimosso.",
+ "sh.shop.src": "{recipes}",
+ "sh.shop.src.from": "{recipes} · Da {name}"
 }

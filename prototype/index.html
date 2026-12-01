@@ -108,8 +108,8 @@
   <div class="dots"><i></i><i></i><i></i><i class="on"></i></div>
  </div>
  <div class="actions" role="group" aria-label="Aktionen">
-  <button data-i18n="onboarding4.los_geht_s" class="btn" data-go="heute" data-sfx="A_aufbruch">Los geht's</button>
-  <button data-i18n="onboarding4.spater" class="btn line" data-go="heute" data-skip-prefs="">Später festlegen</button>
+  <button data-i18n="onboarding4.los_geht_s" class="btn" data-go="heute" data-onboard-finish="" data-sfx="A_aufbruch">Los geht's</button>
+  <button data-i18n="onboarding4.spater" class="btn line" data-go="heute" data-onboard-finish="" data-skip-prefs="">Später festlegen</button>
  </div>
 </section>
 
@@ -132,6 +132,7 @@
    <div><h1 data-i18n="heute.guten_morgen_alex">Guten Morgen, Alex</h1><p class="cap" id="todayDate">Mittwoch, 4. November</p></div>
    <button data-i18n-a="aria-label=heute.ziel_andern" class="chip" data-go="onboarding" aria-label="Ziel ändern"><svg class="ic s" aria-hidden="true"><use href="#i-down"/></svg><span data-bind="goalname">Abnehmen</span></button>
   </div>
+  <div id="shareHeute" hidden></div>
   <div data-safe></div>
   <div class="card"><div class="hero">
    <div class="ringwrap"><svg viewBox="0 0 160 160" aria-hidden="true"><circle class="ring-bg" cx="80" cy="80" r="66" fill="none" stroke-width="14"/><circle id="ring" class="ring-fg" cx="80" cy="80" r="66" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 415"/></svg><div class="ringtxt"><b id="ringNum">1'180</b><span id="ringLbl">kcal übrig</span></div></div>
@@ -257,6 +258,7 @@
  <div class="status"><span>9:41</span><span data-i18n="start.prototyp">Prototyp</span></div>
  <div class="stack">
   <div><h1 data-i18n="rezepte.rezepte_fur_dich">Rezepte für dich</h1><p class="sub row"><svg class="ic s" aria-hidden="true"><use href="#i-flame"/></svg><span id="recSub"></span></p></div>
+  <div id="shareRecipes" hidden></div>
   <div><p data-i18n="rezepte.mahlzeit" class="grph">MAHLZEIT</p><div data-i18n-a="aria-label=rezepte.mahlzeit_2" class="filters" role="group" aria-label="Mahlzeit"><button data-i18n="rezepte.alle" class="fchip on" data-rmeal="all" aria-pressed="true">Alle</button><button data-i18n="heute.fruhstuck" class="fchip" data-rmeal="breakfast" aria-pressed="false">Frühstück</button><button data-i18n="heute.mittagessen" class="fchip" data-rmeal="lunch" aria-pressed="false">Mittagessen</button><button data-i18n="heute.abendessen" class="fchip" data-rmeal="dinner" aria-pressed="false">Abendessen</button><button data-i18n="rezepte.zwischenmahlzeit" class="fchip" data-rmeal="snack" aria-pressed="false">Zwischenmahlzeit</button></div></div>
   <div><p data-i18n="rezepte.eigenschaften_mehrere_moglich" class="grph">EIGENSCHAFTEN (MEHRERE MÖGLICH)</p><div data-i18n-a="aria-label=rezepte.eigenschaften" class="filters" role="group" aria-label="Eigenschaften"><button data-i18n="rezepte.schnell_bis_15_min" class="fchip" data-rprop="fast" aria-pressed="false">Schnell, bis 15 Min.</button><button data-i18n="rezepte.eiweissreich" class="fchip" data-rprop="protein" aria-pressed="false">Eiweissreich</button><button data-i18n="rezepte.gemerkt" class="fchip" data-rprop="saved" aria-pressed="false">Gemerkt</button></div></div>
   <button class="banner" id="recipeInfo" data-go="vorlieben"></button>

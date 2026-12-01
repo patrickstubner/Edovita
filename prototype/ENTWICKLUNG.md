@@ -1,6 +1,26 @@
 # Edovita – Klick-Prototyp v5
 Statischer, mobile-first Klick-Prototyp (HTML/CSS/Vanilla-JS, keine Laufzeit-Abhängigkeiten, keine echten Daten). Einstieg: **`index.html`** (Startbildschirm `#/start`). Für Töne über einen lokalen Server öffnen (z. B. `python3 -m http.server`), per Doppelklick geht alles ausser Audio je nach Browser.
 
+## v5.6-inbox – Geteilt mit dir (2.12.2026, lokal, nicht deployt)
+
+**Basis:** `main` `f4d4522c`.
+
+Ein geöffneter gültiger Link bleibt auf diesem Gerät, auch wenn danach das Onboarding kommt oder die Seite neu geladen wird. Die Einkaufsliste ändert sich erst nach «Fehlendes auf die Einkaufsliste» und der Bestätigung. Nichts verlässt das Gerät.
+
+- **Sofort gespeichert:** Absender, Art (Rezept / Tag / Woche), Gerichte, Zeitpunkt, Markierung «Neu». Gleicher Share mit höherer Version ersetzt den Eintrag. Obergrenze 50. Ungültige Links werden verworfen.
+- **`#/geteilt` ohne Payload:** Liste «Geteilt mit dir». Antippen öffnet die bestehende Vorschau und nimmt «Neu» weg. ✕ entfernt den Eintrag. Zurück aus der Vorschau führt zur Liste.
+- **Heute:** Karte «Neu von …: {Titel}», solange etwas neu ist. Sie öffnet die Liste.
+- **Rezepte:** Zeile «Geteilt mit dir (n)» oben, sobald etwas gespeichert ist. Sie öffnet die Liste.
+- **Onboarding:** Wurde vor dem ersten Abschluss ein Share geöffnet, landet «Los geht's» und «Später festlegen» auf diesem Share bzw. auf der Liste, nicht auf Heute. Ein späteres «Ziel ändern» bleibt auf Heute.
+- **Einkaufsliste:** Bestätigte Zeilen merken sich Rezept und Absender («Ofenlachs · Von Person A»). Der Plan wird nicht importiert.
+- Kein Rezept-Detail im Prototyp: Titel in der Vorschau bleiben Text.
+
+**Ausprobieren** (privates Fenster, damit das Onboarding noch nicht abgeschlossen ist): `python3 -m http.server` in `prototype/`, Breite 390. Splash antippen. Dann
+
+`#/geteilt#import=eyJ2IjoxLCJraW5kIjoicmVjaXBlIiwic2lkIjoic2RlbW8wMDAwMSIsInJldiI6MSwiZnJvbSI6IlBlcnNvbiBBIiwiciI6Im92ZW5fc2FsbW9uIiwicCI6Mn0`
+
+Vorschau nicht bestätigen. Heute zeigt die Karte. Über «Ziel ändern» das Onboarding bis «Los geht's» durchklicken: es öffnet wieder den Ofenlachs. Rezepte zeigt «Geteilt mit dir (1)». Neu laden: der Eintrag ist noch in der Liste. Ein kaputter Link (`#/geteilt#import=%%%`) speichert nichts.
+
 ## v5.5-share – Rezepte und Pläne teilen (28.11.2026, lokal auf Branch `proto/share-recipes-plans`, nicht deployt)
 
 **Basis:** `main` `ae06d69e`.

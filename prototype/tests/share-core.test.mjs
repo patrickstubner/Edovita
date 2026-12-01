@@ -2,6 +2,7 @@
 // The browser scripts are plain IIFEs that attach to the global object, so they are imported for their side effect.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 await import('../data/share-data.js');
 await import('../share-core.js');
@@ -161,6 +162,139 @@ test('worst case sender payload still fits the caps; report QR input size', () =
   if (enc.ok) assert.equal(S.parse(enc.fragment).ok, true);
   const noName = Object.assign({}, w, { items: items.slice(0, 14), rev: 1 }); delete noName.from;
   assert.equal(S.encode(noName).ok, true);
+});
+
+test('open link, then onboarding: the share is still listed and setup lands on it', () => {
+  const mem = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+  const base = S.emptyStore();
+  const opened = S.acceptLink(base, frag(recipe({ from: 'Person A' })), 1700000000000);
+  assert.equal(opened.ok, true);
+  assert.equal(base.inbox.length, 0, 'input store is not mutated');
+  assert.equal(opened.store.inbox.length, 1);
+  assert.equal(opened.store.rx.length, 0, 'opening a link does not record a shopping confirm');
+  assert.equal(opened.store.setupDone, false);
+  const ep = S.entryPoints(opened.store);
+  assert.equal(ep.recipes, 1);
+  assert.equal(ep.heute && ep.heute.from, 'Person A');
+  assert.equal(ep.heute.opened, false);
+  S.saveStore(mem, opened.store);
+  const reloaded = S.loadStore(mem);
+  assert.equal(reloaded.inbox.length, 1);
+  assert.equal(reloaded.inbox[0].r, firstId);
+  assert.equal(reloaded.inbox[0].from, 'Person A');
+  assert.equal(reloaded.setupDone, false);
+  const done = S.finishSetup(reloaded);
+  assert.equal(JSON.stringify(reloaded), JSON.stringify(S.loadStore(mem)), 'finish does not mutate the loaded store');
+  assert.equal(done.dest.screen, 'geteilt');
+  assert.equal(done.dest.sid, reloaded.inbox[0].sid);
+  assert.equal(done.store.inbox.length, 1);
+  assert.equal(done.store.inbox[0].opened, true);
+  assert.equal(done.store.setupDone, true);
+  assert.equal(S.entryPoints(done.store).heute, null);
+  assert.equal(S.entryPoints(done.store).recipes, 1);
+  S.saveStore(mem, done.store);
+  assert.equal(S.loadStore(mem).inbox.length, 1, 'reload after onboarding still lists the share');
+  assert.equal(S.finishSetup(S.loadStore(mem)).dest.screen, 'heute', 'a later goal change stays on Heute');
+});
+
+test('Heute card and Rezepte row follow new and saved shares', () => {
+  let st = S.acceptLink(S.emptyStore(), frag(recipe({ from: 'Person A', sid: 'saaaaaaaa1' })), 1000).store;
+  const second = Object.keys(D.RECIPE_ING)[1];
+  st = S.acceptLink(st, frag(recipe({ from: 'Person B', sid: 'saaaaaaaa2', r: second })), 2000).store;
+  let ep = S.entryPoints(st);
+  assert.equal(ep.recipes, 2);
+  assert.equal(ep.heute.sid, 'saaaaaaaa2', 'the card uses the newest unopened share');
+  st = S.markInboxOpened(st, 'saaaaaaaa2');
+  ep = S.entryPoints(st);
+  assert.equal(ep.heute.sid, 'saaaaaaaa1');
+  assert.equal(ep.recipes, 2);
+  st = S.markInboxOpened(st, 'saaaaaaaa1');
+  ep = S.entryPoints(st);
+  assert.equal(ep.heute, null);
+  assert.equal(ep.recipes, 2);
+  const both = S.finishSetup(S.acceptLink(S.acceptLink(S.emptyStore(), frag(recipe({ sid: 'saaaaaaaa1' })), 1).store, frag(recipe({ sid: 'saaaaaaaa2', r: second })), 2).store);
+  assert.equal(both.dest.screen, 'geteilt');
+  assert.equal(both.dest.sid, undefined);
+  assert.equal(both.store.inbox.filter((e) => !e.opened).length, 2);
+});
+
+test('remove drops one inbox entry and leaves the confirm log alone', () => {
+  let st = S.acceptLink(S.emptyStore(), frag(recipe({ sid: 'saaaaaaaa1' })), 1000).store;
+  st = S.acceptLink(st, frag(recipe({ sid: 'saaaaaaaa2' })), 2000).store;
+  st = S.rxRecord(st, 'saaaaaaaa1', 1);
+  const gone = S.removeInbox(st, 'saaaaaaaa1');
+  assert.equal(gone.inbox.length, 1);
+  assert.equal(gone.inbox[0].sid, 'saaaaaaaa2');
+  assert.equal(gone.rx.length, 1);
+  assert.equal(S.entryPoints(gone).recipes, 1);
+  assert.equal(S.removeInbox(gone, 'nope'), gone);
+});
+
+test('rejected and invalid links store nothing', () => {
+  const st = S.acceptLink(S.emptyStore(), frag(recipe({ from: 'Person A' })), 1000).store;
+  for (const bad of ['#/geteilt', '#/geteilt#import=', '#/geteilt#import=%%%', frag(recipe({ from: '<img src=x onerror=1>' })), frag(recipe({ r: '../x' }))]) {
+    const res = S.acceptLink(st, bad, 2000);
+    assert.equal(res.ok, false, bad);
+    assert.equal(res.store, st);
+    assert.equal(st.inbox.length, 1);
+    assert.equal(st.rx.length, 0);
+  }
+});
+
+test('confirm is still required before a shopping-list write', () => {
+  const st = S.acceptLink(S.emptyStore(), frag(recipe()), 1000).store;
+  assert.equal(st.rx.length, 0);
+  assert.equal(S.rxKnown(st, st.inbox[0].sid), 0);
+  const confirmed = S.rxRecord(st, st.inbox[0].sid, st.inbox[0].rev);
+  assert.equal(confirmed.rx.length, 1);
+  assert.equal(confirmed.inbox.length, 1);
+  assert.equal(S.rxKnown(confirmed, st.inbox[0].sid), st.inbox[0].rev);
+  const src = fs.readFileSync(new URL('../share-ui.js', import.meta.url), 'utf8');
+  const at = src.indexOf('addShopIngredients');
+  assert.equal(src.indexOf('addShopIngredients', at + 1), -1);
+  const confirmAt = src.indexOf('function openConfirm');
+  const hashAt = src.indexOf('function handleHash');
+  assert.ok(confirmAt > 0 && confirmAt < at && at < hashAt);
+});
+
+test('a newer revision replaces the inbox entry and an older one does not', () => {
+  let st = S.acceptLink(S.emptyStore(), frag(recipe({ p: 2 })), 1000).store;
+  st = S.markInboxOpened(st, st.inbox[0].sid);
+  const up = S.acceptLink(st, frag(recipe({ rev: 2, p: 4 })), 2000);
+  assert.equal(up.kept, false);
+  assert.equal(up.store.inbox.length, 1);
+  assert.equal(up.store.inbox[0].rev, 2);
+  assert.equal(up.store.inbox[0].p, 4);
+  assert.equal(up.store.inbox[0].opened, false);
+  const older = S.acceptLink(up.store, frag(recipe({ rev: 1, p: 8 })), 3000);
+  assert.equal(older.kept, true);
+  assert.equal(older.store.inbox[0].rev, 2);
+  assert.equal(older.store.inbox[0].p, 4);
+  assert.equal(older.store.inbox[0].opened, false);
+});
+
+test('inbox survives tampering, caps at 50, and keeps a day plan across reload', () => {
+  const evil = JSON.parse('{"setupDone":"yes","inbox":[{"sid":"sabcdefghij","rev":1,"kind":"recipe","r":"' + firstId + '","p":2,"from":"<img>","at":10,"opened":false,"__proto__":{"polluted":true}}]}');
+  const clean = S.sanitizeStore(evil);
+  assert.equal(clean.inbox.length, 0);
+  assert.equal(clean.setupDone, false);
+  assert.equal({}.polluted, undefined);
+  const many = { inbox: Array.from({ length: 80 }, (_, i) => ({ sid: 's' + String(i).padStart(10, '0'), rev: 1, kind: 'recipe', r: firstId, p: 2, at: i + 1, opened: false })) };
+  const capped = S.sanitizeStore(many);
+  assert.equal(capped.inbox.length, 50);
+  assert.equal(capped.inbox[0].sid, 's0000000000');
+  const day = { v: 1, kind: 'day', sid: 'sday000001', rev: 1, from: 'Person A', date: '2026-12-01', items: [{ s: 'lunch', r: firstId, p: 2 }] };
+  const saved = S.acceptLink(S.emptyStore(), frag(day), 1700000000000).store;
+  const mem = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+  S.saveStore(mem, saved);
+  const loaded = S.loadStore(mem);
+  assert.equal(loaded.inbox[0].kind, 'day');
+  assert.deepEqual(loaded.inbox[0].items, [{ s: 'lunch', r: firstId, p: 2 }]);
+  assert.deepEqual(S.inboxRecipeIds(loaded.inbox[0]), [firstId]);
+  const again = S.recordShare(loaded, { kind: 'recipe', tk: firstId, label: 'Person B', from: 'Person X', h: 'ab12', now: 5 });
+  assert.equal(again.store.inbox.length, 1);
+  assert.equal(loaded.inbox.length, 1);
+  assert.deepEqual(S.finishSetup(S.emptyStore()).dest, { screen: 'heute' });
 });
 
 test('dates', () => {

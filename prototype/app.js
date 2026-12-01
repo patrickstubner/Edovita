@@ -849,18 +849,36 @@
   }
   function ingName(id) { var v = rget('ingredients', id); return v && v !== id ? v : T('ing.' + id); }
   var SHOP_ST = { open: 1, cart: 1, home: 1 };
+  function shopSourceNode(id) {
+    var add = Object.prototype.hasOwnProperty.call(state.shopAdd, id) ? state.shopAdd[id] : null;
+    if (!add) return null;
+    var names = [];
+    (add.recipes || []).forEach(function (rid) {
+      var nm = rget('recipes', rid);
+      if (nm && names.indexOf(nm) === -1) names.push(nm);
+    });
+    var recipes = names.join(', '), from = add.from || '', text = '';
+    if (recipes && from) text = T('sh.shop.src.from', { recipes: recipes, name: from });
+    else if (recipes) text = T('sh.shop.src', { recipes: recipes });
+    else if (from) text = T('sh.rx.from', { name: from });
+    return text ? mk('span', 'cap blk', text) : null;
+  }
   function shopRow(it, st) {
     var row = mk('div', 'shoprow' + (st === 'cart' ? ' incart' : st === 'home' ? ' athome' : '')), nm = ingName(it.id);
     if (st === 'home') {
       var c0 = mk('span', 'circ sm'); c0.appendChild(icon('home', 's')); row.appendChild(c0);
-      var g0 = mk('span', 'grow'); g0.appendChild(mk('span', 'nm', nm)); g0.appendChild(mk('small', 'cap', ' ' + shopQ(it))); row.appendChild(g0);
+      var g0 = mk('span', 'grow'); g0.appendChild(mk('span', 'nm', nm));
+      var src0 = shopSourceNode(it.id); if (src0) g0.appendChild(src0);
+      g0.appendChild(mk('small', 'cap', ' ' + shopQ(it))); row.appendChild(g0);
       var u = mk('button', 'havebtn', T('shop.undo')); u.setAttribute('data-shop', it.id + ':open'); row.appendChild(u); return row;
     }
     var b = mk('button', 'chk grow' + (st === 'cart' ? ' on' : ''));
     b.setAttribute('data-shop', it.id + ':' + (st === 'cart' ? 'open' : 'cart')); b.setAttribute('aria-pressed', st === 'cart' ? 'true' : 'false');
     b.setAttribute('aria-label', T(st === 'cart' ? 'shop.fromcart' : 'shop.tocart', { name: nm }));
     var cb = mk('span', 'cb'); cb.appendChild(icon('check')); b.appendChild(cb);
-    b.appendChild(mk('span', 'nm grow', nm)); b.appendChild(mk('span', 'cap', shopQ(it))); row.appendChild(b);
+    var g = mk('span', 'grow'); g.appendChild(mk('span', 'nm', nm));
+    var src = shopSourceNode(it.id); if (src) g.appendChild(src);
+    b.appendChild(g); b.appendChild(mk('span', 'cap', shopQ(it))); row.appendChild(b);
     if (st !== 'cart') { var h = mk('button', 'havebtn', T('shop.have')); h.setAttribute('data-shop', it.id + ':home'); row.appendChild(h); }
     return row;
   }
@@ -1490,6 +1508,15 @@
         var cur = Object.prototype.hasOwnProperty.call(state.shopAdd, it.id) ? state.shopAdd[it.id] : (state.shopAdd[it.id] = { grp: it.grp, parts: [] });
         var hit = cur.parts.filter(function (y) { return y.unit === it.unit; })[0];
         if (hit) hit.amt = Math.round((hit.amt + it.amt) * 10) / 10; else cur.parts.push({ amt: it.amt, unit: it.unit });
+        if (Array.isArray(it.recipes)) it.recipes.forEach(function (rid) {
+          if (typeof rid !== 'string' || rid.length > 40 || !/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(rid)) return;
+          if (!cur.recipes) cur.recipes = [];
+          if (cur.recipes.indexOf(rid) === -1 && cur.recipes.length < 8) cur.recipes.push(rid);
+        });
+        if (!cur.from && typeof it.from === 'string') {
+          var from = it.from.replace(/[<>&"'\\\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ').replace(/\s+/g, ' ').trim();
+          if (from) cur.from = Array.from(from).slice(0, 40).join('');
+        }
         state.shop[it.id] = 'open';
         n++;
       });

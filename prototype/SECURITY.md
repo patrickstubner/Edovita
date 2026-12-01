@@ -1,3 +1,21 @@
+# Sicherheitsprüfung v5.6-inbox (2. Dezember 2026, Europe/Zurich) – Empfangene Shares auf dem Gerät (Prototyp, lokal, nicht deployt)
+
+**Basis:** `main` `f4d4522c`.
+
+**Umfang:** `prototype/` only. Inbox für geöffnete Links in `share-core.js` / `share-ui.js`, Karte auf Heute, Zeile in Rezepte, Rückkehr nach dem Onboarding, optionale Herkunft auf der Einkaufsliste. Kein `src/`, kein Deploy, keine neuen Pakete, kein neues Linkformat.
+
+**Prüfmethode:** Code-Review, `node --test tests/share-core.test.mjs` (23 Tests), `python3 tools/build-locales.py` (7 Sprachen, 1117 Schlüssel, Platzhalter gleich), statische Suche nach `innerHTML` / `eval` in den geänderten Skripten.
+
+| # | Befund | Schwere | Status |
+|---|--------|---------|--------|
+| 1 | Ein gültiger Link wird sofort lokal gespeichert (Absender, Art, Rezept-IDs, Portionen, Zeit). Das hebt die alte Regel «vor der Bestätigung wird nichts gespeichert» für die Inbox auf. Die Einkaufsliste und das Empfangsprotokoll `rx` schreiben weiter erst im Bestätigungsdialog. Ungültige Links ändern den Speicher nicht (Test). | Niedrig (bewusst, nur dieses Gerät, kein Server) | So entschieden |
+| 2 | Absendername bleibt unsigniert. In Liste, Karte und Einkaufszeile nur `textContent` / `setAttribute`. HTML, Steuerzeichen und `__proto__` / `constructor` / `prototype` fallen beim Einlesen weg; ein feindlicher Name verwirft den Eintrag. | Mittel (Spoofing, unverändert) | Gemildert: Hinweis «nicht geprüft», kein Vertrauensabzeichen |
+| 3 | Inbox max. 50, gleiche Share-ID, höhere Version ersetzt, ältere Version überschreibt nicht. `sanitizeStore` läuft beim Lesen und Schreiben. `setupDone` nur bei echtem `true`. | – | OK |
+| 4 | Kein Netzwerk, kein `innerHTML`, CSP unverändert, keine Geheimnisse, keine neuen Abhängigkeiten. Der Link bleibt im Fragment; die Inbox liegt in `localStorage` (`edovita.share.v1`) und geht nicht in den Plan-Transfer. | – | OK |
+| 5 | Herkunft auf der Einkaufsliste: Rezept-ID gegen das bestehende Muster, Name noch einmal gekürzt und von `<>&"'` sowie Steuerzeichen befreit, dann nur als Text. | – | OK |
+
+**Keine kritischen oder hohen Befunde.** Die Inbox ist Gesundheitsdaten-fern (Rezept, Absendername, Zeitpunkt) und bleibt auf dem Gerät. Safari und eine installierte PWA teilen sich den Speicher nicht; das kann der Prototyp nicht ändern.
+
 # Sicherheitsprüfung v5.5-share (28. November 2026, Europe/Zurich) – Teilen von Rezepten und Plänen (Prototyp, lokal, nicht deployt)
 
 **Basis:** `main` `ae06d69e`.

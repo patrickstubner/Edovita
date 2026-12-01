@@ -12,9 +12,11 @@
   var MAX_JSON = 3000;
   var MAX_NAME = 40;
   var MAX_REV = 9999;
-  var MAX_HIST = 60;
+   var MAX_HIST = 60;
   var MAX_LABELS = 8;
   var MAX_RX = 100;
+  var MAX_INBOX = 50;
+  var MAX_AT = 4102444800000;
   var KINDS = ['recipe', 'day', 'week'];
   var SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
   var ID_RE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
@@ -227,9 +229,51 @@
     return order.map(function (k) { var e = sums[k]; return { id: e.id, unit: e.unit, amt: Math.round(e.amt * 10) / 10 }; });
   }
 
-  // ---------- local store: sender history, recent labels, receive log ----------
+  // ---------- local store: sender history, recent labels, confirm log, received inbox ----------
+  // `rx` is the confirm log (shopping list was accepted). `inbox` is every valid link opened
+  // on this device, saved before that confirm. Both stay in localStorage. Nothing is sent.
   var STORE_KEY = 'edovita.share.v1';
-  function emptyStore() { return { from: '', labels: [], hist: [], rx: [] }; }
+  function emptyStore() { return { from: '', labels: [], hist: [], rx: [], inbox: [], setupDone: false }; }
+  function storeShape(store, over) {
+    var o = over || {}, base = store || {};
+    return {
+      from: o.from !== undefined ? o.from : (base.from || ''),
+      labels: (o.labels || base.labels || []).slice(),
+      hist: (o.hist || base.hist || []).slice(),
+      rx: (o.rx || base.rx || []).slice(),
+      inbox: (o.inbox || base.inbox || []).slice(),
+      setupDone: o.setupDone !== undefined ? o.setupDone === true : base.setupDone === true
+    };
+  }
+  function copyMeal(x) {
+    var o = { s: x.s, r: x.r, p: x.p };
+    if (typeof x.i === 'number') o.i = x.i;
+    return o;
+  }
+  function entryFromValue(v, at, opened) {
+    var o = { sid: v.sid, rev: v.rev, kind: v.kind, from: v.from || '', at: at, opened: opened === true };
+    if (v.kind === 'recipe') { o.r = v.r; o.p = v.p; }
+    else if (v.kind === 'day') { o.date = v.date; o.items = v.items.map(copyMeal); }
+    else { o.start = v.start; o.days = v.days; o.items = v.items.map(copyMeal); }
+    return o;
+  }
+  function cleanAt(now) {
+    if (typeof now !== 'number' || !isFinite(now) || now < 0 || now > MAX_AT) return 0;
+    return Math.floor(now);
+  }
+  function sanitizeInboxEntry(e) {
+    if (!isObj(e) || hasForbiddenKey(e)) return null;
+    if (typeof e.at !== 'number' || !isFinite(e.at) || e.at < 0 || e.at > MAX_AT) return null;
+    var payload = { v: 1, kind: e.kind, sid: e.sid, rev: e.rev };
+    if (typeof e.from === 'string' && e.from) payload.from = e.from;
+    if (e.kind === 'recipe') { payload.r = e.r; payload.p = e.p; }
+    else if (e.kind === 'day') { payload.date = e.date; payload.items = e.items; }
+    else if (e.kind === 'week') { payload.start = e.start; payload.days = e.days; payload.items = e.items; }
+    else return null;
+    var chk = validate(payload);
+    if (!chk.ok) return null;
+    return entryFromValue(chk.value, Math.floor(e.at), e.opened === true);
+  }
   function sanitizeStore(raw) {
     var s = emptyStore();
     if (!isObj(raw)) return s;
@@ -249,6 +293,18 @@
     if (Array.isArray(raw.rx)) raw.rx.slice(0, MAX_RX).forEach(function (e) {
       if (isObj(e) && typeof e.sid === 'string' && SID_RE.test(e.sid) && isInt(e.rev, 1, MAX_REV)) s.rx.push({ sid: e.sid, rev: e.rev });
     });
+    s.setupDone = raw.setupDone === true;
+    if (Array.isArray(raw.inbox)) {
+      var byId = Object.create(null), order = [];
+      raw.inbox.slice(0, MAX_INBOX * 4).forEach(function (e) {
+        var clean = sanitizeInboxEntry(e);
+        if (!clean) return;
+        var prev = byId[clean.sid];
+        if (!prev) { byId[clean.sid] = clean; order.push(clean.sid); return; }
+        if (clean.rev > prev.rev) byId[clean.sid] = clean;
+      });
+      order.forEach(function (sid) { if (s.inbox.length < MAX_INBOX) s.inbox.push(byId[sid]); });
+    }
     return s;
   }
   function loadStore(storage) {
@@ -275,7 +331,7 @@
     var hist = store.hist.filter(function (e) { return e !== prev; });
     hist.unshift(entry);
     var labels = [label].concat(store.labels.filter(function (l) { return l !== label; })).slice(0, MAX_LABELS);
-    return { store: { from: from, labels: labels, hist: hist.slice(0, MAX_HIST), rx: store.rx }, entry: entry };
+    return { store: storeShape(store, { from: from, labels: labels, hist: hist.slice(0, MAX_HIST) }), entry: entry };
   }
   function entryStatus(entry, currentHash) { return entry.h === currentHash ? 'same' : 'changed'; }
   function rxKnown(store, sid) {
@@ -283,9 +339,91 @@
     return 0;
   }
   function rxRecord(store, sid, rev) {
-    var rx = store.rx.filter(function (e) { return e.sid !== sid; });
+    var rx = (store.rx || []).filter(function (e) { return e.sid !== sid; });
     rx.unshift({ sid: sid, rev: rev });
-    return { from: store.from, labels: store.labels, hist: store.hist, rx: rx.slice(0, MAX_RX) };
+    return storeShape(store, { rx: rx.slice(0, MAX_RX) });
+  }
+
+  // Save a validated share as soon as its link is opened. Does not touch the confirm log (`rx`).
+  function rememberInbox(store, value, now) {
+    var chk = validate(value);
+    if (!chk.ok) return { ok: false, err: chk.err, store: store };
+    var v = chk.value, at = cleanAt(now), prev = null, inbox = store.inbox || [];
+    for (var i = 0; i < inbox.length; i++) if (inbox[i].sid === v.sid) { prev = inbox[i]; break; }
+    var kept = !!(prev && v.rev <= prev.rev);
+    var entry = kept ? prev : entryFromValue(v, at, false);
+    var next = inbox.filter(function (e) { return e.sid !== v.sid; });
+    next.unshift(entry);
+    return { ok: true, store: storeShape(store, { inbox: next.slice(0, MAX_INBOX) }), entry: entry, kept: kept, value: v };
+  }
+  function acceptLink(store, fragment, now) {
+    var res = parse(fragment);
+    if (!res.ok) return { ok: false, err: res.err, store: store };
+    return rememberInbox(store, res.value, now);
+  }
+  function markInboxOpened(store, sid) {
+    var changed = false;
+    var inbox = (store.inbox || []).map(function (e) {
+      if (e.sid !== sid || e.opened) return e;
+      changed = true;
+      var c = entryFromValue(inboxPayload(e) || e, e.at, true);
+      c.opened = true;
+      return c;
+    });
+    if (!changed) return store;
+    return storeShape(store, { inbox: inbox });
+  }
+  function removeInbox(store, sid) {
+    if (typeof sid !== 'string' || !SID_RE.test(sid)) return store;
+    var inbox = (store.inbox || []).filter(function (e) { return e.sid !== sid; });
+    if (inbox.length === (store.inbox || []).length) return store;
+    return storeShape(store, { inbox: inbox });
+  }
+  function inboxPayload(entry) {
+    if (!entry) return null;
+    var p = { v: 1, kind: entry.kind, sid: entry.sid, rev: entry.rev };
+    if (entry.from) p.from = entry.from;
+    if (entry.kind === 'recipe') { p.r = entry.r; p.p = entry.p; }
+    else if (entry.kind === 'day') { p.date = entry.date; p.items = entry.items; }
+    else if (entry.kind === 'week') { p.start = entry.start; p.days = entry.days; p.items = entry.items; }
+    else return null;
+    var chk = validate(p);
+    return chk.ok ? chk.value : null;
+  }
+  function inboxRecipeIds(entry) {
+    if (!entry || typeof entry !== 'object') return [];
+    if (entry.kind === 'recipe') return typeof entry.r === 'string' ? [entry.r] : [];
+    var ids = [], seen = Object.create(null), items = Array.isArray(entry.items) ? entry.items : [];
+    for (var i = 0; i < items.length; i++) {
+      var r = items[i] && items[i].r;
+      if (typeof r !== 'string' || seen[r]) continue;
+      seen[r] = true;
+      ids.push(r);
+    }
+    return ids;
+  }
+  function entryPoints(store) {
+    var inbox = store && Array.isArray(store.inbox) ? store.inbox : [];
+    var heute = null;
+    for (var i = 0; i < inbox.length; i++) if (!inbox[i].opened) { heute = inbox[i]; break; }
+    return { heute: heute, recipes: inbox.length };
+  }
+  function onboardingDest(store) {
+    var inbox = store && Array.isArray(store.inbox) ? store.inbox : [];
+    if (!inbox.length) return { screen: 'heute' };
+    var fresh = inbox.filter(function (e) { return !e.opened; });
+    var pool = fresh.length ? fresh : inbox;
+    if (pool.length === 1) return { screen: 'geteilt', sid: pool[0].sid };
+    return { screen: 'geteilt' };
+  }
+  // First time setup finishes, an opened share wins over Heute. Later finishes (goal change) stay on Heute.
+  function finishSetup(store) {
+    var clean = sanitizeStore(store);
+    if (clean.setupDone) return { store: clean, dest: { screen: 'heute' } };
+    var dest = onboardingDest(clean);
+    var next = storeShape(clean, { setupDone: true });
+    if (dest.sid) next = markInboxOpened(next, dest.sid);
+    return { store: next, dest: dest };
   }
 
   // ---------- local demo plan ----------
@@ -305,14 +443,16 @@
   }
 
   var api = {
-    ROUTE: ROUTE, SLOTS: SLOTS, KINDS: KINDS, MAX_B64: MAX_B64, MAX_JSON: MAX_JSON, MAX_NAME: MAX_NAME,
+    ROUTE: ROUTE, SLOTS: SLOTS, KINDS: KINDS, MAX_B64: MAX_B64, MAX_JSON: MAX_JSON, MAX_NAME: MAX_NAME, MAX_INBOX: MAX_INBOX,
     STORE_KEY: STORE_KEY, PLAN_STORAGE_NAME: PLAN_STORAGE_NAME,
     cleanName: cleanName, isIsoDate: isIsoDate, addDays: addDays, toB64Url: toB64Url, fromB64Url: fromB64Url,
     validate: validate, encode: encode, parse: parse, resolve: resolve,
     targetKey: targetKey, contentHash: contentHash, fnv1a: fnv1a, newSid: newSid, aggregate: aggregate,
     emptyStore: emptyStore, sanitizeStore: sanitizeStore, loadStore: loadStore, saveStore: saveStore,
     historyFor: historyFor, findEntry: findEntry, recordShare: recordShare, entryStatus: entryStatus,
-    rxKnown: rxKnown, rxRecord: rxRecord, sanitizePlan: sanitizePlan
+    rxKnown: rxKnown, rxRecord: rxRecord, acceptLink: acceptLink, rememberInbox: rememberInbox,
+    markInboxOpened: markInboxOpened, removeInbox: removeInbox, inboxPayload: inboxPayload, inboxRecipeIds: inboxRecipeIds,
+    entryPoints: entryPoints, onboardingDest: onboardingDest, finishSetup: finishSetup, sanitizePlan: sanitizePlan
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EdoShare = api;

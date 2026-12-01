@@ -1089,7 +1089,7 @@
  "sh.rx.noprefs": "Does not match your preferences",
  "sh.rx.empty": "Nothing opened here yet. Open an Edovita link someone sent you.",
  "sh.rx.err": "Link rejected ({e}). Nothing was saved.",
- "sh.rx.note": "This is a preview. Nothing is saved until you confirm.",
+ "sh.rx.note": "This is a preview. The shopping list changes only after you confirm. The link stays on this device.",
  "sh.cf.title": "{n, plural, one {Add # ingredient?} other {Add # ingredients?}}",
  "sh.cf.sub": "Check the list before it goes on your shopping list.",
  "sh.cf.ok": "Add to shopping list",
@@ -1104,5 +1104,16 @@
  "ing.tortilla": "Tortilla wraps",
  "ing.hummus": "Hummus",
  "ing.bok_choy": "Bok choy",
- "ing.miso": "Miso paste"
+ "ing.miso": "Miso paste",
+ "sh.in.neu": "New",
+ "sh.in.remove.aria": "Remove {title}",
+ "sh.in.heute": "New from {name}: {title}",
+ "sh.in.heute.noname": "New: {title}",
+ "sh.in.row": "Shared with you ({n})",
+ "sh.in.kindline": "{kind} · {title}",
+ "sh.in.more": "{title} (+{n})",
+ "sh.in.device": "On this device only",
+ "sh.in.removed": "Removed.",
+ "sh.shop.src": "{recipes}",
+ "sh.shop.src.from": "{recipes} · From {name}"
 }
