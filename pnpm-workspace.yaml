@@ -2,5 +2,10 @@
 # 4 Tage = 5760 Minuten. Nie senken oder entfernen.
 # Ausnahmen nur gezielt unter minimumReleaseAgeExclude mit CVE/GHSA-Kommentar und Datum.
 minimumReleaseAge: 5760
+# cross-spawn 7.1.2 fixes GHSA-ghv9-86vm-4v8m (2026-12-01). Published 2026-11-29. Remove this exclude after 2026-12-03.
+minimumReleaseAgeExclude:
+  - cross-spawn
+overrides:
+  "cross-spawn@>=7.0.0 <7.1.0": "7.1.2"
 packages:
   - "."

@@ -1088,7 +1088,7 @@
 1088|Ne correspond pas à tes préférences
 1089|Rien d’ouvert pour l’instant. Ouvre un lien Edovita que quelqu’un t’a envoyé.
 1090|Lien refusé ({e}). Rien n’a été enregistré.
-1091|Ceci est un aperçu. Rien n’est enregistré tant que tu ne confirmes pas.
+1091|Ceci est un aperçu. La liste de courses ne change qu’après ta confirmation. Le lien reste sur cet appareil.
 1092|{n, plural, one {Ajouter # ingrédient ?} other {Ajouter # ingrédients ?}}
 1093|Vérifie la liste avant qu’elle n’arrive sur ta liste de courses.
 1094|Ajouter à la liste de courses
@@ -1104,3 +1104,14 @@
 1104|Houmous
 1105|Pak choï
 1106|Pâte de miso
+1107|Nouveau
+1108|Retirer {title}
+1109|Nouveau de {name} : {title}
+1110|Nouveau : {title}
+1111|Partagé avec toi ({n})
+1112|{kind} · {title}
+1113|{title} (+{n})
+1114|Uniquement sur cet appareil
+1115|Retiré.
+1116|{recipes}
+1117|{recipes} · De {name}

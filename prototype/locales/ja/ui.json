@@ -1089,7 +1089,7 @@
  "sh.rx.noprefs": "あなたの好みに合いません",
  "sh.rx.empty": "まだ何も開いていません。誰かから届いたEdovitaのリンクを開いてください。",
  "sh.rx.err": "リンクを拒否しました（{e}）。何も保存されていません。",
- "sh.rx.note": "これはプレビューです。確認するまで何も保存されません。",
+ "sh.rx.note": "これはプレビューです。買い物リストは確認したあとだけ変わります。リンクはこの端末に残ります。",
  "sh.cf.title": "{n, plural, other {#個の材料を追加しますか？}}",
  "sh.cf.sub": "買い物リストに入れる前に内容を確認してください。",
  "sh.cf.ok": "買い物リストに追加",
@@ -1104,5 +1104,16 @@
  "ing.tortilla": "トルティーヤ",
  "ing.hummus": "フムス",
  "ing.bok_choy": "チンゲンサイ",
- "ing.miso": "味噌"
+ "ing.miso": "味噌",
+ "sh.in.neu": "新着",
+ "sh.in.remove.aria": "{title}を削除",
+ "sh.in.heute": "{name}から新着: {title}",
+ "sh.in.heute.noname": "新着: {title}",
+ "sh.in.row": "あなたと共有（{n}）",
+ "sh.in.kindline": "{kind} · {title}",
+ "sh.in.more": "{title}（+{n}）",
+ "sh.in.device": "この端末だけ",
+ "sh.in.removed": "削除しました。",
+ "sh.shop.src": "{recipes}",
+ "sh.shop.src.from": "{recipes} · 送り主：{name}"
 }

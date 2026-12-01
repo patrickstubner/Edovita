@@ -1088,7 +1088,7 @@
 1088|Does not match your preferences
 1089|Nothing opened here yet. Open an Edovita link someone sent you.
 1090|Link rejected ({e}). Nothing was saved.
-1091|This is a preview. Nothing is saved until you confirm.
+1091|This is a preview. The shopping list changes only after you confirm. The link stays on this device.
 1092|{n, plural, one {Add # ingredient?} other {Add # ingredients?}}
 1093|Check the list before it goes on your shopping list.
 1094|Add to shopping list
@@ -1104,3 +1104,14 @@
 1104|Hummus
 1105|Bok choy
 1106|Miso paste
+1107|New
+1108|Remove {title}
+1109|New from {name}: {title}
+1110|New: {title}
+1111|Shared with you ({n})
+1112|{kind} · {title}
+1113|{title} (+{n})
+1114|On this device only
+1115|Removed.
+1116|{recipes}
+1117|{recipes} · From {name}

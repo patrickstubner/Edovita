@@ -1719,7 +1719,17 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     await mem.shopping.upsert(seedItem);
     await mem.ratings.setRating('birchermuesli', 5);
     await mem.ratings.setSaved('birchermuesli', true);
-    await mem.plan.set(seedPlan, fixedNow);
+    // The memory wipe snapshots plan.get() with the live clock. Meals older than
+    // yesterday are dropped from that snapshot, so the fixture date must be today.
+    const planNow = new Date();
+    const livePlan = {
+      days: seedPlan.days,
+      items: seedPlan.items.map((item) => ({
+        ...item,
+        date: todayLocalIso(planNow),
+      })),
+    };
+    await mem.plan.set(livePlan, planNow);
     const memShare = await mem.shareHistory.recordShare({
       kind: 'recipe',
       tk: 'birchermuesli',
@@ -1752,7 +1762,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     expect(await mem.shopping.list()).toEqual([seedItem]);
     expect(await mem.ratings.listRatings()).toEqual({ birchermuesli: 5 });
     expect(await mem.ratings.listSaved()).toEqual(['birchermuesli']);
-    expect(await mem.plan.get(fixedNow)).toEqual(seedPlan);
+    expect(await mem.plan.get(planNow)).toEqual(livePlan);
     expect((await mem.shareHistory.get()).hist[0]?.sid).toBe(memSid);
     expect(window.localStorage.getItem('edovita.theme')).toBe('dark');
 

@@ -1088,7 +1088,7 @@
 1088|Não combina com suas preferências
 1089|Nada aberto ainda. Abra um link do Edovita que alguém enviou para você.
 1090|Link recusado ({e}). Nada foi salvo.
-1091|Esta é uma prévia. Nada é salvo até você confirmar.
+1091|Esta é uma prévia. A lista de compras muda só depois que você confirmar. O link fica neste aparelho.
 1092|{n, plural, one {Adicionar # ingrediente?} other {Adicionar # ingredientes?}}
 1093|Confira a lista antes que ela vá para sua lista de compras.
 1094|Adicionar à lista de compras
@@ -1104,3 +1104,14 @@
 1104|Homus
 1105|Bok choy
 1106|Pasta de missô
+1107|Novo
+1108|Remover {title}
+1109|Novo de {name}: {title}
+1110|Novo: {title}
+1111|Compartilhado com você ({n})
+1112|{kind} · {title}
+1113|{title} (+{n})
+1114|Só neste aparelho
+1115|Removido.
+1116|{recipes}
+1117|{recipes} · De {name}

@@ -1089,7 +1089,7 @@
  "sh.rx.noprefs": "Ne correspond pas à tes préférences",
  "sh.rx.empty": "Rien d’ouvert pour l’instant. Ouvre un lien Edovita que quelqu’un t’a envoyé.",
  "sh.rx.err": "Lien refusé ({e}). Rien n’a été enregistré.",
- "sh.rx.note": "Ceci est un aperçu. Rien n’est enregistré tant que tu ne confirmes pas.",
+ "sh.rx.note": "Ceci est un aperçu. La liste de courses ne change qu’après ta confirmation. Le lien reste sur cet appareil.",
  "sh.cf.title": "{n, plural, one {Ajouter # ingrédient ?} other {Ajouter # ingrédients ?}}",
  "sh.cf.sub": "Vérifie la liste avant qu’elle n’arrive sur ta liste de courses.",
  "sh.cf.ok": "Ajouter à la liste de courses",
@@ -1104,5 +1104,16 @@
  "ing.tortilla": "Tortillas",
  "ing.hummus": "Houmous",
  "ing.bok_choy": "Pak choï",
- "ing.miso": "Pâte de miso"
+ "ing.miso": "Pâte de miso",
+ "sh.in.neu": "Nouveau",
+ "sh.in.remove.aria": "Retirer {title}",
+ "sh.in.heute": "Nouveau de {name} : {title}",
+ "sh.in.heute.noname": "Nouveau : {title}",
+ "sh.in.row": "Partagé avec toi ({n})",
+ "sh.in.kindline": "{kind} · {title}",
+ "sh.in.more": "{title} (+{n})",
+ "sh.in.device": "Uniquement sur cet appareil",
+ "sh.in.removed": "Retiré.",
+ "sh.shop.src": "{recipes}",
+ "sh.shop.src.from": "{recipes} · De {name}"
 }

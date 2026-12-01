@@ -1,7 +1,8 @@
-/* Edovita prototype: share a recipe, a day plan or the week plan (link + QR), see what was shared,
-   and open shared content as a preview (tick off what is at home, add the rest to the shopping list).
+/* Edovita prototype: share a recipe, a day plan or the week plan (link + QR), keep what was opened
+   on this device, and preview it (tick off what is at home, add the rest to the shopping list only after confirm).
    Depends on EdoI18n, EdoQR, EdoApp (app.js), EdoShare (share-core.js), EdoShareData.
-   No network. Texts only via textContent/setAttribute. Everything read from a link is validated in share-core.js. */
+   No network. Texts only via textContent/setAttribute. Sender names are never HTML.
+   Everything read from a link is validated in share-core.js. */
 (function () {
   'use strict';
   var I = window.EdoI18n, S = window.EdoShare, D = window.EdoShareData, A = window.EdoApp;
@@ -40,7 +41,9 @@
     try { raw = JSON.parse(storage.getItem(S.PLAN_STORAGE_NAME)); } catch (e) { raw = null; }
     return S.sanitizePlan(raw, isKnown, JSON.parse(JSON.stringify(D.DEMO_PLAN)));
   })();
-  var rx = null; // received share (preview), memory only
+  var rx = null; // open preview (memory). The inbox itself is in `store` and survives reload.
+  var view = 'list'; // 'list' or 'preview'
+  var pendingSid = ''; // set when onboarding should land on one stored share
   function saveStore() { S.saveStore(storage, store); }
   function savePlan() { try { storage.setItem(S.PLAN_STORAGE_NAME, JSON.stringify(plan)); } catch (e) { /* memory only */ } }
 
@@ -323,7 +326,7 @@
     savePlan(); renderAll();
   }
 
-  // ---------- receive: preview ----------
+  // ---------- receive: inbox + preview ----------
   function ingredientKey(x) { return x.id + '|' + x.unit; }
   function openReceived(parsed) {
     var res = S.resolve(parsed, isKnown);
@@ -333,14 +336,88 @@
     rx = { value: parsed, meals: res.meals, skipped: res.skipped, agg: agg, home: home, knownRev: S.rxKnown(store, parsed.sid) };
   }
   function missing() { return rx ? rx.agg.filter(function (x) { return !rx.home[ingredientKey(x)]; }) : []; }
-  function renderReceive() {
+  function receivedWhen(ms) {
+    try { return I.date(new Date(ms), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return stamp(ms); }
+  }
+  function entryTitle(entry) {
+    var ids = S.inboxRecipeIds(entry), names = [];
+    ids.forEach(function (id) {
+      if (!isKnown(id)) return;
+      var n = title(id);
+      if (n && names.indexOf(n) === -1) names.push(n);
+    });
+    if (!names.length) return T('sh.rx.sub.' + entry.kind);
+    if (names.length === 1) return names[0];
+    return T('sh.in.more', { title: names[0], n: names.length - 1 });
+  }
+  function focusTitle() {
+    var h = document.querySelector('#geteilt h1');
+    if (!h) return;
+    h.setAttribute('tabindex', '-1');
+    h.focus({ preventScroll: true });
+  }
+  function renderEntryPoints() {
+    var points = S.entryPoints(store);
+    var hostH = $('#shareHeute');
+    if (hostH) {
+      hostH.textContent = '';
+      hostH.hidden = !points.heute;
+      if (points.heute) {
+        var label = entryTitle(points.heute);
+        var text = points.heute.from ? T('sh.in.heute', { name: points.heute.from, title: label }) : T('sh.in.heute.noname', { title: label });
+        var b = mk('button', 'banner ok'); b.type = 'button'; b.setAttribute('data-go', 'geteilt');
+        b.appendChild(icon('link'));
+        var g = mk('span', 'grow'); g.appendChild(mk('b', '', text)); b.appendChild(g);
+        b.appendChild(icon('chev', 's'));
+        hostH.appendChild(b);
+      }
+    }
+    var hostR = $('#shareRecipes');
+    if (hostR) {
+      hostR.textContent = '';
+      hostR.hidden = points.recipes < 1;
+      if (points.recipes > 0) {
+        var card = mk('div', 'card'), row = mk('button', 'set'); row.type = 'button'; row.setAttribute('data-go', 'geteilt');
+        var ic = mk('span', 'circ'); ic.appendChild(icon('link')); row.appendChild(ic);
+        var tx = mk('span', 'tx grow'); tx.appendChild(mk('b', '', T('sh.in.row', { n: points.recipes }))); row.appendChild(tx);
+        row.appendChild(icon('chev')); card.appendChild(row); hostR.appendChild(card);
+      }
+    }
+  }
+  function renderInbox() {
+    var box = $('#geteiltBox'), sub = $('#geteiltSub'), act = $('#geteiltActions'); if (!box) return;
+    box.textContent = '';
+    sub.textContent = T('sh.in.device');
+    act.hidden = true;
+    if (rx && rx.error) {
+      var b = mk('div', 'banner bad'); b.setAttribute('role', 'alert'); b.appendChild(icon('alert'));
+      b.appendChild(mk('span', 'grow', T('sh.rx.err', { e: rx.error }))); box.appendChild(b);
+    }
+    var list = store.inbox || [];
+    if (!list.length) { box.appendChild(wrapCard('card mint', T('sh.rx.empty'))); return; }
+    var card = mk('div', 'card');
+    list.forEach(function (entry) {
+      var label = entryTitle(entry);
+      var row = mk('div', 'sh-inrow');
+      var open = mk('button', 'sh-inopen'); open.type = 'button'; open.setAttribute('data-sh-open', entry.sid);
+      var g = mk('span', 'grow');
+      g.appendChild(mk('b', 'nm', entry.from ? T('sh.rx.from', { name: entry.from }) : T('sh.rx.sub.' + entry.kind)));
+      g.appendChild(mk('span', 'cap blk', entry.from ? T('sh.in.kindline', { kind: T('sh.rx.sub.' + entry.kind), title: label }) : label));
+      g.appendChild(mk('span', 'cap blk', receivedWhen(entry.at)));
+      open.appendChild(g);
+      if (!entry.opened) open.appendChild(mk('span', 'chip sm sh-neu', T('sh.in.neu')));
+      var rm = mk('button', 'sh-x'); rm.type = 'button'; rm.setAttribute('data-sh-remove', entry.sid);
+      rm.setAttribute('aria-label', T('sh.in.remove.aria', { title: label }));
+      rm.appendChild(icon('x', 's'));
+      row.appendChild(open); row.appendChild(rm); card.appendChild(row);
+    });
+    box.appendChild(card);
+  }
+  function renderPreview() {
     var box = $('#geteiltBox'), sub = $('#geteiltSub'), act = $('#geteiltActions'); if (!box) return;
     box.textContent = ''; sub.textContent = '';
-    if (!rx) { box.appendChild(wrapCard('card mint', T('sh.rx.empty'))); act.hidden = true; return; }
-    if (rx.error) {
-      var b = mk('div', 'banner bad'); b.setAttribute('role', 'alert'); b.appendChild(icon('alert'));
-      b.appendChild(mk('span', 'grow', T('sh.rx.err', { e: rx.error }))); box.appendChild(b); act.hidden = true; return;
-    }
+    if (!rx || rx.error) { view = 'list'; renderInbox(); return; }
     var v = rx.value;
     sub.textContent = T('sh.rx.sub.' + v.kind);
     if (v.from) {
@@ -381,6 +458,7 @@
     box.appendChild(mk('p', 'sh-rx-note', T('sh.rx.note')));
     act.hidden = false; updateSummary();
   }
+  function renderGeteilt() { if (view === 'preview') renderPreview(); else renderInbox(); }
   function wrapCard(cls, text) { var c = mk('div', cls); c.appendChild(mk('p', '', text)); return c; }
   function banner(cls, ic, text) { var b = mk('div', cls); b.appendChild(icon(ic)); b.appendChild(mk('span', 'grow', text)); return b; }
   function updateSummary() {
@@ -400,7 +478,7 @@
     updateSummary();
   }
 
-  // ---------- receive: confirm before anything is written ----------
+  // ---------- receive: confirm before the shopping list is written ----------
   function openConfirm(opener) {
     var miss = missing(); if (!miss.length) return;
     var card = openDialog(opener);
@@ -413,43 +491,125 @@
     var cancel = mk('button', 'btn line', T('sh.btn.cancel')); cancel.type = 'button';
     cancel.addEventListener('click', function () { closeDialog(); });
     ok.addEventListener('click', function () {
-      var items = miss.map(function (x) { return { id: x.id, grp: D.ING_GROUP[x.id], amt: x.amt, unit: x.unit }; });
+      // Only this confirm writes the shopping list. Opening the link does not.
+      var from = rx.value.from || '';
+      var items = miss.map(function (x) {
+        var row = { id: x.id, grp: D.ING_GROUP[x.id], amt: x.amt, unit: x.unit, recipes: recipesForIngredient(x) };
+        if (from) row.from = from;
+        return row;
+      });
       var n = A.addShopIngredients(items);
-      store = S.rxRecord(store, rx.value.sid, rx.value.rev); saveStore();
+      store = S.rxRecord(store, rx.value.sid, rx.value.rev);
+      store = S.markInboxOpened(store, rx.value.sid);
+      saveStore();
       rx.knownRev = rx.value.rev;
       closeDialog(true);
+      renderEntryPoints();
       toast(T('sh.cf.added', { n: n }));
       location.hash = '#/einkauf';
     });
     card.appendChild(ok); card.appendChild(cancel);
   }
 
+  function recipesForIngredient(x) {
+    var ids = [];
+    if (!rx) return ids;
+    rx.meals.forEach(function (m) {
+      var list = D.RECIPE_ING[m.r];
+      if (!list) return;
+      if (list.some(function (ing) { return ing.i === x.id && ing.u === x.unit; }) && ids.indexOf(m.r) === -1) ids.push(m.r);
+    });
+    return ids;
+  }
+  function openStored(sid, fromUser) {
+    var entry = null;
+    for (var i = 0; i < (store.inbox || []).length; i++) if (store.inbox[i].sid === sid) entry = store.inbox[i];
+    if (!entry) { view = 'list'; rx = null; renderGeteilt(); return; }
+    var payload = S.inboxPayload(entry);
+    if (!payload) { view = 'list'; rx = null; renderGeteilt(); return; }
+    var next = S.markInboxOpened(store, sid);
+    if (next !== store) { store = next; saveStore(); }
+    openReceived(payload);
+    view = 'preview';
+    renderGeteilt();
+    renderEntryPoints();
+    if (fromUser) focusTitle();
+  }
+  function removeStored(sid) {
+    var next = S.removeInbox(store, sid);
+    if (next === store) return;
+    store = next;
+    saveStore();
+    if (rx && rx.value && rx.value.sid === sid) { rx = null; view = 'list'; }
+    renderGeteilt();
+    renderEntryPoints();
+    toast(T('sh.in.removed'));
+    focusTitle();
+  }
+
   // ---------- incoming link ----------
   function handleHash() {
     var h = location.hash || '';
     if (h.indexOf(S.ROUTE) !== 0) return false;
-    var res = S.parse(h);
+    var res = S.acceptLink(store, h, Date.now());
     // Strip the payload from the address bar so a reload does not reopen it and the link is not kept in history.
     try { history.replaceState(null, '', '#/geteilt'); } catch (e) { /* ignore */ }
-    if (!res.ok) rx = { error: res.err }; else openReceived(res.value);
-    renderReceive();
+    if (!res.ok) { view = 'list'; rx = { error: res.err }; }
+    else {
+      store = res.store; saveStore();
+      openReceived(res.kept ? res.value : S.inboxPayload(res.entry));
+      view = 'preview';
+    }
+    renderGeteilt();
+    renderEntryPoints();
     return true;
+  }
+  function showInboxFromHash() {
+    var h = location.hash || '';
+    if (h !== '#/geteilt' && h !== '#/geteilt/') return;
+    if (pendingSid) { var sid = pendingSid; pendingSid = ''; openStored(sid, true); return; }
+    view = 'list';
+    rx = null;
+    renderGeteilt();
+    renderEntryPoints();
   }
 
   // ---------- wiring ----------
-  function renderAll() { renderPlan(); A.refreshRecipes(); }
+  function renderAll() { renderPlan(); renderEntryPoints(); A.refreshRecipes(); }
   document.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-sh-recipe], [data-sh-day], [data-sh-swap], [data-sh-tick], #planShareWeek, #shAdd') : null;
+    var finish = e.target.closest && e.target.closest('[data-onboard-finish]');
+    if (!finish) return;
+    var res = S.finishSetup(store);
+    store = res.store;
+    saveStore();
+    renderEntryPoints();
+    pendingSid = res.dest.screen === 'geteilt' ? (res.dest.sid || '') : '';
+    finish.setAttribute('data-go', res.dest.screen === 'geteilt' ? 'geteilt' : 'heute');
+  }, true);
+  document.addEventListener('click', function (e) {
+    var back = e.target.closest && e.target.closest('#geteilt .back');
+    if (!back || view !== 'preview') return;
+    e.preventDefault();
+    e.stopPropagation();
+    view = 'list';
+    rx = null;
+    renderGeteilt();
+    focusTitle();
+  }, true);
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-sh-recipe], [data-sh-day], [data-sh-swap], [data-sh-tick], [data-sh-open], [data-sh-remove], #planShareWeek, #shAdd') : null;
     if (!el) return;
     if (el.hasAttribute('data-sh-recipe')) { var id = el.getAttribute('data-sh-recipe'); if (isKnown(id)) openShare(recipeTarget(id), el); return; }
     if (el.hasAttribute('data-sh-day')) { var d = parseInt(el.getAttribute('data-sh-day'), 10); if (d >= 0 && d < plan.days) openShare(dayTarget(d), el); return; }
     if (el.hasAttribute('data-sh-swap')) { swapMeal(el.getAttribute('data-sh-swap')); return; }
     if (el.hasAttribute('data-sh-tick')) { toggleTick(el.getAttribute('data-sh-tick'), el); return; }
+    if (el.hasAttribute('data-sh-open')) { openStored(el.getAttribute('data-sh-open'), true); return; }
+    if (el.hasAttribute('data-sh-remove')) { removeStored(el.getAttribute('data-sh-remove')); return; }
     if (el.id === 'planShareWeek') { openShare(weekTarget(), el); return; }
     if (el.id === 'shAdd') { openConfirm(el); }
   });
-  document.addEventListener('edovita-lang', function () { closeDialog(true); renderAll(); renderReceive(); });
-  window.addEventListener('hashchange', function () { handleHash(); });
+  document.addEventListener('edovita-lang', function () { closeDialog(true); renderAll(); renderGeteilt(); });
+  window.addEventListener('hashchange', function () { if (!handleHash()) showInboxFromHash(); });
 
   window.EdoShareUI = {
     recipeButton: function (id, name) {
@@ -461,6 +621,6 @@
   };
 
   renderPlan();
-  if (!handleHash()) renderReceive();
+  if (!handleHash()) { renderGeteilt(); renderEntryPoints(); }
   A.refreshRecipes();
 })();

@@ -1,5 +1,9 @@
 # SECURITY.md – Edovita
 
+## Supply chain: cross-spawn 7.1.2 (2026-12-01)
+
+Against base `main` `f4d4522c`. CI `pnpm audit --audit-level=high` reports GHSA-ghv9-86vm-4v8m (critical, Windows batch spawn) in transitive `cross-spawn` 7.0.6, pulled in by ESLint. The lockfile now forces `7.1.2` for `>=7.0.0 <7.1.0`. That release is from 2026-11-29, inside the 4-day minimum age, so `pnpm-workspace.yaml` excludes `cross-spawn` until 2026-12-03. Remove that exclude after that date. No major bump to 8.0.0. Dev tooling only. The app runtime does not depend on it.
+
 Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die Edovita-App (ab Paket E0, Version `0.1.0`). Historische Prüfungen des eingefrorenen Prototyps und der Vorarbeit liegen unter `docs/architektur/SECURITY.md` und `prototype/SECURITY.md`.
 
 ## Sicherheitsmodell (Phase 1)
