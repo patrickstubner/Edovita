@@ -1226,8 +1226,10 @@
 1226|Share shopping list
 1227|All planned days
 1228|{n, plural, one {# planned day} other {# planned days}} · {m, plural, =0 {no meals} one {# meal} other {# meals}}
-1229|{n, plural, one {# further planned day was left out.} other {# further planned days were left out.}}
+1229|Left out: {days}.
 1230|No meal is planned.
 1231|Share planned days
 1232|Planned days
 1233|Also share past days
+1234|From
+1235|Invalid or future dates are not used.

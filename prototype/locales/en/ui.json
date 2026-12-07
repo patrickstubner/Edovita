@@ -1227,9 +1227,11 @@
  "sh.title.list": "Share shopping list",
  "e.ps.all": "All planned days",
  "e.ps.sum.all": "{n, plural, one {# planned day} other {# planned days}} · {m, plural, =0 {no meals} one {# meal} other {# meals}}",
- "e.ps.omitted": "{n, plural, one {# further planned day was left out.} other {# further planned days were left out.}}",
+ "e.ps.omitted": "Left out: {days}.",
  "e.ps.empty.all": "No meal is planned.",
  "e.share.title.dates": "Share planned days",
  "e.share.text.dates": "Planned days",
- "e.ps.includePast": "Also share past days"
+ "e.ps.includePast": "Also share past days",
+ "e.ps.ab": "From",
+ "e.ps.fromDate.invalid": "Invalid or future dates are not used."
 }

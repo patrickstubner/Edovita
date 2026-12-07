@@ -50,6 +50,10 @@
   function utc(iso) { return new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))); }
   var dayLong = function (iso) { return I.date(utc(iso), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); };
   var dayShort = function (iso) { return I.date(utc(iso), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+  var dayCompact = function (iso) {
+    var t = utc(iso), wd = I.date(t, { weekday: 'short', timeZone: 'UTC' }).replace(/\.$/, '');
+    return wd + ' ' + t.getUTCDate() + '.' + (t.getUTCMonth() + 1) + '.';
+  };
   var diffDays = function (a, b) { return Math.round((utc(b) - utc(a)) / 86400000); };
   function relLabel(iso) {
     var d = diffDays(TODAY, iso);
@@ -611,8 +615,8 @@
     if (n === 1) return { kind: 'day', spec: { date: start, items: items.map(function (x) { return { s: x.s, r: x.r, p: x.p }; }) } };
     return { kind: 'week', spec: { start: start, days: n, items: items } };
   }
-  function datesTarget(includePast) {
-    var pick = S.pickNearestDates(daysWithDishes(), TODAY, S.MAX_DATES, includePast);
+  function datesTarget(includePast, fromDate) {
+    var pick = S.pickNearestDates(daysWithDishes(), TODAY, S.MAX_DATES, includePast, fromDate);
     var items = [];
     pick.dates.forEach(function (date, i) {
       var day = ownPlan[date] || {};
@@ -621,9 +625,9 @@
     return { kind: 'dates', spec: { dates: pick.dates, items: items }, omitted: pick.omitted };
   }
   function openPlanShare(start, opener) {
-    var mode = 'all', includePast = false, card = openDialog('ePsT', opener);
+    var mode = 'all', includePast = false, fromDate = '', card = openDialog('ePsT', opener);
     var clampN = function (k) { return k === 1 || (k >= S.MIN_RANGE_DAYS && k <= S.MAX_RANGE_DAYS && Math.floor(k) === k) ? k : 1; };
-    function currentTarget() { return mode === 'all' ? datesTarget(includePast) : rangeTarget(start, mode); }
+    function currentTarget() { return mode === 'all' ? datesTarget(includePast, fromDate) : rangeTarget(start, mode); }
     function draw() {
       card.textContent = '';
       var h = dialogHead(card, T('e.ps.title'), 'ePsT');
@@ -666,12 +670,36 @@
         lab.appendChild(cb);
         lab.appendChild(document.createTextNode(T('e.ps.includePast')));
         card.appendChild(lab);
+        if (includePast) {
+        var fromChk = S.sanitizeShareFromDate(fromDate, TODAY);
+        var row = mk('div', 'e-fromdate');
+        var fl = mk('label', '', T('e.ps.ab'));
+        fl.setAttribute('for', 'ePsFrom');
+        var inp = document.createElement('input');
+        inp.type = 'date';
+        inp.id = 'ePsFrom';
+        inp.setAttribute('max', TODAY);
+        inp.setAttribute('min', '2000-01-01');
+        inp.value = fromChk.value || '';
+        inp.addEventListener('change', function () {
+          fromDate = inp.value || '';
+          draw();
+          var again = card.querySelector('#ePsFrom');
+          if (again) again.focus({ preventScroll: true });
+        });
+        row.appendChild(fl);
+        row.appendChild(inp);
+        card.appendChild(row);
+        if (!fromChk.ok) card.appendChild(mk('p', 'sh-err', T('e.ps.fromDate.invalid')));
+        }
       }
       var t = currentTarget(), cnt = t.spec.items.length, nDays = mode === 'all' ? t.spec.dates.length : mode;
       if (mode === 'all') card.appendChild(mk('p', 'cap', T('e.ps.sum.all', { n: nDays, m: cnt })));
       else if (mode === 1) card.appendChild(mk('p', 'cap', T('e.ps.sum1', { n: cnt })));
       else card.appendChild(mk('p', 'cap', T('e.ps.sum', { a: dayShort(start), b: dayShort(S.addDays(start, mode - 1)), n: cnt })));
-      if (mode === 'all' && t.omitted) card.appendChild(mk('p', 'cap', T('e.ps.omitted', { n: t.omitted })));
+      if (mode === 'all' && t.omitted && t.omitted.length) {
+        card.appendChild(mk('p', 'cap', T('e.ps.omitted', { days: t.omitted.map(dayCompact).join(', ') })));
+      }
       var go = btn('btn', T('e.ps.next')); go.disabled = cnt === 0;
       if (!cnt) card.appendChild(mk('p', 'sh-err', T(mode === 'all' ? 'e.ps.empty.all' : 'e.ps.empty')));
       go.addEventListener('click', function () {

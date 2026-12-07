@@ -1226,8 +1226,10 @@
 1226|Einkaufsliste teilen
 1227|Alle geplanten Tage
 1228|{n, plural, one {# geplanter Tag} other {# geplante Tage}} · {m, plural, =0 {keine Gerichte} one {# Gericht} other {# Gerichte}}
-1229|{n, plural, one {# weiterer geplanter Tag wurde nicht einbezogen.} other {# weitere geplante Tage wurden nicht einbezogen.}}
+1229|Nicht einbezogen: {days}.
 1230|Es ist kein Gericht geplant.
 1231|Geplante Tage teilen
 1232|Geplante Tage
 1233|Auch vergangene Tage teilen
+1234|Ab
+1235|Ungültige oder zukünftige Daten werden nicht verwendet.

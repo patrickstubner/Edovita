@@ -60,22 +60,34 @@
     var tb = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
     return Math.round((tb - ta) / 86400000);
   }
-  // Keep up to `cap` dates. Today and later days come first (today, then the next days).
-  // Past days are added only when includePast is true, and only if cap remains. Result is sorted.
-  function pickNearestDates(dates, today, cap, includePast) {
+  // Empty, invalid or future values are ignored (treated as no start date).
+  function sanitizeShareFromDate(raw, today) {
+    if (raw === undefined || raw === null) return { ok: true, value: null };
+    var s = String(raw).trim();
+    if (s === '') return { ok: true, value: null };
+    if (!isIsoDate(s)) return { ok: false, reason: 'invalid', value: null };
+    if (diffDays(today, s) > 0) return { ok: false, reason: 'future', value: null };
+    return { ok: true, value: s };
+  }
+  // Keep up to `cap` dates. Today and later days come first, then the most recent past days (if includePast).
+  // fromDate (only when includePast): keep days on/after that date; empty/invalid/future is treated as no start date.
+  // omitted is the sorted list of planned days that did not fit the cap.
+  function pickNearestDates(dates, today, cap, includePast, fromDate) {
     var limit = cap === undefined ? MAX_DATES : cap;
+    var from = includePast ? sanitizeShareFromDate(fromDate, today).value : null;
     var list = Array.isArray(dates) ? dates.filter(isIsoDate) : [];
     var seen = {}, future = [], past = [];
     list.forEach(function (d) {
       if (has(seen, d)) return;
       seen[d] = true;
+      if (!includePast && diffDays(today, d) < 0) return;
+      if (includePast && from && diffDays(from, d) < 0) return;
       if (diffDays(today, d) >= 0) future.push(d); else past.push(d);
     });
     future.sort();
     past.sort(function (a, b) { return Math.abs(diffDays(today, a)) - Math.abs(diffDays(today, b)) || (a < b ? -1 : a > b ? 1 : 0); });
     var ranked = includePast ? future.concat(past) : future;
-    var omitted = Math.max(0, ranked.length - limit);
-    return { dates: ranked.slice(0, limit).sort(), omitted: omitted };
+    return { dates: ranked.slice(0, limit).sort(), omitted: ranked.slice(limit).sort() };
   }
   function addDays(iso, n) {
     var t = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n));
@@ -430,7 +442,7 @@
   var api = {
     ROUTE: ROUTE, SLOTS: SLOTS, KINDS: KINDS, MAX_B64: MAX_B64, MAX_JSON: MAX_JSON, MAX_NAME: MAX_NAME,
     STORE_KEY: STORE_KEY, PLAN_STORAGE_NAME: PLAN_STORAGE_NAME,
-    cleanName: cleanName, isIsoDate: isIsoDate, addDays: addDays, diffDays: diffDays, pickNearestDates: pickNearestDates, toB64Url: toB64Url, fromB64Url: fromB64Url,
+    cleanName: cleanName, isIsoDate: isIsoDate, addDays: addDays, diffDays: diffDays, sanitizeShareFromDate: sanitizeShareFromDate, pickNearestDates: pickNearestDates, toB64Url: toB64Url, fromB64Url: fromB64Url,
     validate: validate, encode: encode, parse: parse, resolve: resolve,
     targetKey: targetKey, contentHash: contentHash, fnv1a: fnv1a, newSid: newSid, aggregate: aggregate,
     emptyStore: emptyStore, sanitizeStore: sanitizeStore, loadStore: loadStore, saveStore: saveStore,

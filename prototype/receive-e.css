@@ -81,9 +81,12 @@
 .e-daypick small{font-size:12px;color:var(--t2)}
 .e-daypick.on{border-color:var(--p);background:var(--ps);color:var(--pd)}
 .e-daypick .e-taken{color:var(--warnt)}
-.e-durselect{display:block;width:100%;min-height:48px;padding:0 12px;border:1.5px solid var(--b);border-radius:14px;background:var(--w);color:var(--t);font:inherit;font-weight:700}
+.e-durselect{display:block;width:100%;min-height:48px;padding:0 12px;border:1.5px solid var(--b);border-radius:14px;background:var(--w);color:var(--t);font:inherit;font-weight:700;text-align:center;text-align-last:center}
 .e-pastcheck{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
 .e-pastcheck input{width:22px;height:22px;flex:none;accent-color:var(--p)}
+.e-fromdate{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px}
+.e-fromdate label{font-weight:700;flex:none}
+.e-fromdate input[type=date]{min-height:48px;min-width:11.5em;padding:0 12px;border:1.5px solid var(--b);border-radius:14px;background:var(--w);color:var(--t);font:inherit;font-weight:700;text-align:center;text-align-last:center}
 .e-qty + .e-qty{border-top:1px solid var(--b);padding-top:12px}
 .e-qtyopts{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .e-opt{display:flex;flex-direction:column;gap:2px;text-align:start;border:1.5px solid var(--b);border-radius:16px;padding:12px 14px;min-height:56px}

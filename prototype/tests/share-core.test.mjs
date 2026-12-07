@@ -260,24 +260,24 @@ test('dates kind: unique sorted ISO dates, cap, empty plan, future-first', () =>
   assert.equal(S.parse(frag(datesP(tooMany, manyItems))).ok, false);
 
   const today = '2026-12-07';
-  assert.deepEqual(S.pickNearestDates([], today, 12, false), { dates: [], omitted: 0 });
+  assert.deepEqual(S.pickNearestDates([], today, 12, false), { dates: [], omitted: [] });
   const future = Array.from({ length: 15 }, (_, i) => S.addDays(today, i));
   const past = Array.from({ length: 10 }, (_, i) => S.addDays(today, -(i + 1)));
   const all = future.concat(past);
   const onlyFuture = S.pickNearestDates(all, today, 12, false);
   assert.deepEqual(onlyFuture.dates, future.slice(0, 12));
-  assert.equal(onlyFuture.omitted, 3);
+  assert.equal(onlyFuture.omitted.length, 3);
   assert.ok(onlyFuture.dates.every((d) => d >= today));
   const withPast = S.pickNearestDates(all, today, 12, true);
   assert.deepEqual(withPast.dates, future.slice(0, 12)); // future fills the cap, past wait
-  assert.equal(withPast.omitted, 13); // 3 future + 10 past
+  assert.equal(withPast.omitted.length, 13); // 3 future + 10 past
   const fewFuture = [today, S.addDays(today, 1), S.addDays(today, 2), S.addDays(today, 3), S.addDays(today, 4)];
   const mixed = S.pickNearestDates(fewFuture.concat(past), today, 12, true);
   assert.deepEqual(mixed.dates, past.slice(0, 7).sort().concat(fewFuture));
-  assert.equal(mixed.omitted, 3);
+  assert.equal(mixed.omitted.length, 3);
   const noPast = S.pickNearestDates(fewFuture.concat(past), today, 12, false);
   assert.deepEqual(noPast.dates, fewFuture);
-  assert.equal(noPast.omitted, 0);
+  assert.equal(noPast.omitted.length, 0);
 });
 
 test('worst-case dates payload fits the caps with catalog ids', () => {
@@ -295,5 +295,53 @@ test('worst-case dates payload fits the caps with catalog ids', () => {
   console.log('worst-case dates (40-char id, %d days): json=%s b64 ok=%s err=%s', S.MAX_DATES, longEnc.jsonLength, longEnc.ok, longEnc.err);
   assert.equal(longEnc.ok, false);
   assert.equal(longEnc.err, 'size');
+});
+
+test('dates selection: from-date, empty, cap ordering, invalid input', () => {
+  const today = '2026-12-07';
+  const future = Array.from({ length: 5 }, (_, i) => S.addDays(today, i)); // today .. +4
+  const past = Array.from({ length: 10 }, (_, i) => S.addDays(today, -(i + 1))); // -1 .. -10
+  const all = future.concat(past);
+
+  assert.deepEqual(S.sanitizeShareFromDate('', today), { ok: true, value: null });
+  assert.deepEqual(S.sanitizeShareFromDate('   ', today), { ok: true, value: null });
+  assert.deepEqual(S.sanitizeShareFromDate(null, today), { ok: true, value: null });
+  assert.equal(S.sanitizeShareFromDate('2026-02-30', today).ok, false);
+  assert.equal(S.sanitizeShareFromDate('2026-02-30', today).reason, 'invalid');
+  assert.equal(S.sanitizeShareFromDate('not-a-date', today).ok, false);
+  assert.equal(S.sanitizeShareFromDate('2026-12-08', today).ok, false);
+  assert.equal(S.sanitizeShareFromDate('2026-12-08', today).reason, 'future');
+  assert.deepEqual(S.sanitizeShareFromDate('2026-12-07', today), { ok: true, value: today });
+  assert.deepEqual(S.sanitizeShareFromDate('2026-12-01', today), { ok: true, value: '2026-12-01' });
+
+  // empty / invalid / future from-date = all past + future (current includePast behaviour)
+  const emptyFrom = S.pickNearestDates(all, today, 12, true, '');
+  const noFrom = S.pickNearestDates(all, today, 12, true);
+  assert.deepEqual(emptyFrom, noFrom);
+  assert.deepEqual(S.pickNearestDates(all, today, 12, true, 'nope'), noFrom);
+  assert.deepEqual(S.pickNearestDates(all, today, 12, true, '2026-12-08'), noFrom);
+
+  // from 1 Dec: only days on/after that date (1-6 Dec past + today and later)
+  const from1 = S.pickNearestDates(all, today, 12, true, '2026-12-01');
+  const expectedFrom = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'].concat(future);
+  assert.deepEqual(from1.dates, expectedFrom); // 6 past + 5 future = 11, under cap
+  assert.deepEqual(from1.omitted, []);
+  assert.ok(from1.dates.every((d) => d >= '2026-12-01'));
+  assert.ok(!from1.dates.includes('2026-11-30') && !from1.dates.includes('2026-11-27'));
+
+  // cap: today and future first, then most recent past; name omitted as leftover past
+  const manyFuture = Array.from({ length: 15 }, (_, i) => S.addDays(today, i));
+  const capped = S.pickNearestDates(manyFuture.concat(past), today, 12, true, '');
+  assert.deepEqual(capped.dates, manyFuture.slice(0, 12));
+  assert.deepEqual(capped.omitted, manyFuture.slice(12).concat(past).sort());
+  const few = S.pickNearestDates(future.concat(past), today, 12, true, '');
+  // 5 future + 7 most recent past (Dec 6 down to Nov 30), 3 oldest past left out
+  assert.deepEqual(few.dates, past.slice(0, 7).sort().concat(future));
+  assert.deepEqual(few.omitted, past.slice(7).sort());
+
+  // from-date is ignored when includePast is false
+  const futureOnly = S.pickNearestDates(all, today, 12, false, '2026-12-01');
+  assert.deepEqual(futureOnly.dates, future);
+  assert.deepEqual(futureOnly.omitted, []);
 });
 
