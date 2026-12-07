@@ -1224,5 +1224,12 @@
  "e.take.done": "{name}: {when}, {slot}.",
  "e.photo.latest": "Latest photo",
  "e.tab.plan": "Plan",
- "sh.title.list": "Share shopping list"
+ "sh.title.list": "Share shopping list",
+ "e.ps.all": "All planned days",
+ "e.ps.sum.all": "{n, plural, one {# planned day} other {# planned days}} · {m, plural, =0 {no meals} one {# meal} other {# meals}}",
+ "e.ps.omitted": "{n, plural, one {# further planned day was left out.} other {# further planned days were left out.}}",
+ "e.ps.empty.all": "No meal is planned.",
+ "e.share.title.dates": "Share planned days",
+ "e.share.text.dates": "Planned days",
+ "e.ps.includePast": "Also share past days"
 }

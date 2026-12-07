@@ -23,13 +23,13 @@
 .e-second{display:block;font-size:14px;font-weight:600;color:var(--t2)}
 .e-second-inline{font-size:14px;font-weight:600;color:var(--t2)}
 
-/* Filter icon + selected chips */
-.e-filterbar{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+/* Filter icon + selected chips: chips wrap inline next to and under the top-aligned filter button */
+.e-filterbar{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
 .e-filterbtn{width:48px;height:48px;border-radius:24px;background:var(--w);box-shadow:var(--sh);display:grid;place-items:center;flex:none;position:relative}
 .e-filterbtn.on{background:var(--ps);color:var(--pd)}
-.e-chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0;flex:1}
-.e-chip{display:inline-flex;align-items:stretch;border-radius:24px;background:var(--ps);color:var(--pd);border:1.5px solid var(--p);overflow:hidden;max-width:100%}
-.e-chip-t{min-height:44px;padding:0 6px 0 14px;font-weight:700;font-size:15px;color:inherit;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.e-chips{display:contents}
+.e-chip{display:inline-flex;align-items:stretch;border-radius:22px;background:var(--ps);color:var(--pd);border:1.5px solid var(--p);overflow:hidden;max-width:100%;flex:none}
+.e-chip-t{min-height:44px;padding:0 4px 0 10px;font-weight:700;font-size:14px;color:inherit;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .e-chip-x{min-width:44px;min-height:44px;display:grid;place-items:center;border-left:1px solid rgba(11,127,107,.25);color:inherit}
 .e-chip.paused{background:var(--w);border-color:var(--b);border-style:dashed;color:var(--t2)}
 .e-chip.paused .e-chip-t{text-decoration:line-through;text-decoration-thickness:2px}
@@ -81,9 +81,9 @@
 .e-daypick small{font-size:12px;color:var(--t2)}
 .e-daypick.on{border-color:var(--p);background:var(--ps);color:var(--pd)}
 .e-daypick .e-taken{color:var(--warnt)}
-.e-durseg{display:grid;grid-template-columns:2fr repeat(6,1fr);gap:6px}
-.e-dur{min-height:48px;border:1.5px solid var(--b);border-radius:14px;background:var(--w);font-weight:700}
-.e-dur.on{border-color:var(--p);background:var(--p);color:var(--on-p,#fff)}
+.e-durselect{display:block;width:100%;min-height:48px;padding:0 12px;border:1.5px solid var(--b);border-radius:14px;background:var(--w);color:var(--t);font:inherit;font-weight:700}
+.e-pastcheck{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
+.e-pastcheck input{width:22px;height:22px;flex:none;accent-color:var(--p)}
 .e-qty + .e-qty{border-top:1px solid var(--b);padding-top:12px}
 .e-qtyopts{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .e-opt{display:flex;flex-direction:column;gap:2px;text-align:start;border:1.5px solid var(--b);border-radius:16px;padding:12px 14px;min-height:56px}
@@ -94,6 +94,11 @@
 .e-fortcard{display:flex;align-items:center;gap:12px;width:100%;text-align:start}
 .e-fortcard b{display:block;font-size:18px}
 
+/* Status, topbar and plan head stay above the scrolling body, with a solid background so language flags never sit over scrolled content */
+.screen > .status,
+.screen > .topbar,
+.screen > .e-planhead{flex:none;background:var(--bg);position:relative;z-index:29}
+.screen > .status{min-height:36px}
 /* Plan header: title, filter icon and chips stay fixed above the scrolling day list */
 .e-planhead{flex:none;display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
 .e-planhead h1{margin:0}

@@ -449,7 +449,7 @@
       lines: [{ text: T('e.remove.text', { what: what, from: from }) }, { text: T('e.remove.note'), cls: 'cap' }],
       ok: T('e.remove'), cancel: T('sh.btn.cancel'), danger: true,
       onOk: function () {
-        if (dayDate && (k === 'day' || k === 'week')) removeSharedDay(e, dayDate); else received = S.removeReceived(received, e.sid);
+        if (dayDate && (k === 'day' || k === 'week' || k === 'dates')) removeSharedDay(e, dayDate); else received = S.removeReceived(received, e.sid);
         saveReceived();
         ['rezepte', 'plan', 'einkauf'].forEach(function (s) { if (F[s].from !== null && !sendersFor(s).some(function (n) { return n === F[s].from; })) removeFilter(s, 'from'); });
         renderAll(); toast(T('e.remove.done'));
@@ -460,10 +460,22 @@
   function removeSharedDay(e, date) {
     var v = e.value;
     if (v.kind === 'day') { received = S.removeReceived(received, e.sid); return; }
-    var idx = diffDays(v.start, date);
-    var items = v.items.filter(function (x) { return x.i !== idx; });
-    if (!items.length) { received = S.removeReceived(received, e.sid); return; }
-    var next = { v: 1, kind: 'week', sid: v.sid, rev: v.rev, start: v.start, days: v.days, items: items };
+    var next;
+    if (v.kind === 'dates') {
+      var di = v.dates.indexOf(date);
+      if (di < 0) return;
+      var dates = v.dates.filter(function (_, i) { return i !== di; });
+      var dItems = v.items.filter(function (x) { return x.i !== di; }).map(function (x) {
+        return { i: x.i > di ? x.i - 1 : x.i, s: x.s, r: x.r, p: x.p };
+      });
+      if (!dates.length || !dItems.length) { received = S.removeReceived(received, e.sid); return; }
+      next = { v: 1, kind: 'dates', sid: v.sid, rev: v.rev, dates: dates, items: dItems };
+    } else {
+      var idx = diffDays(v.start, date);
+      var items = v.items.filter(function (x) { return x.i !== idx; });
+      if (!items.length) { received = S.removeReceived(received, e.sid); return; }
+      next = { v: 1, kind: 'week', sid: v.sid, rev: v.rev, start: v.start, days: v.days, items: items };
+    }
     if (v.from) next.from = v.from;
     if (!S.validate(next).ok) { received = S.removeReceived(received, e.sid); return; }
     e.value = next;
@@ -474,7 +486,7 @@
   var RANGE_LIMIT = 365;
   function sharedByDate(nameFilter) {
     var map = {};
-    receivedOf(['day', 'week']).forEach(function (e) {
+    receivedOf(['day', 'week', 'dates']).forEach(function (e) {
       if (nameFilter !== null && senderOf(e) !== nameFilter) return;
       receivedMeals(e).forEach(function (m) { (map[m.date] = map[m.date] || []).push({ e: e, m: m }); });
     });
@@ -582,7 +594,14 @@
     else if (body.scrollTop < 60 && diffDays(range.from, TODAY) < RANGE_LIMIT) extend(-14);
   }
 
-  // ---------- sharing a plan: one day (today) or 2 to 7 days from the chosen day ----------
+  // ---------- sharing a plan: all planned days (default), one day, or 2 to 7 days from the chosen day ----------
+  function daysWithDishes() {
+    return Object.keys(ownPlan).filter(function (d) {
+      if (!S.isIsoDate(d)) return false;
+      var day = ownPlan[d];
+      return S.SLOTS.some(function (s) { return day[s] && day[s].r; });
+    }).sort();
+  }
   function rangeTarget(start, n) {
     var items = [];
     for (var i = 0; i < n; i++) {
@@ -592,32 +611,74 @@
     if (n === 1) return { kind: 'day', spec: { date: start, items: items.map(function (x) { return { s: x.s, r: x.r, p: x.p }; }) } };
     return { kind: 'week', spec: { start: start, days: n, items: items } };
   }
+  function datesTarget(includePast) {
+    var pick = S.pickNearestDates(daysWithDishes(), TODAY, S.MAX_DATES, includePast);
+    var items = [];
+    pick.dates.forEach(function (date, i) {
+      var day = ownPlan[date] || {};
+      S.SLOTS.forEach(function (s) { if (day[s]) items.push({ i: i, s: s, r: day[s].r, p: day[s].p }); });
+    });
+    return { kind: 'dates', spec: { dates: pick.dates, items: items }, omitted: pick.omitted };
+  }
   function openPlanShare(start, opener) {
-    var n = 1, card = openDialog('ePsT', opener);
+    var mode = 'all', includePast = false, card = openDialog('ePsT', opener);
     var clampN = function (k) { return k === 1 || (k >= S.MIN_RANGE_DAYS && k <= S.MAX_RANGE_DAYS && Math.floor(k) === k) ? k : 1; };
+    function currentTarget() { return mode === 'all' ? datesTarget(includePast) : rangeTarget(start, mode); }
     function draw() {
       card.textContent = '';
       var h = dialogHead(card, T('e.ps.title'), 'ePsT');
-      card.appendChild(mk('p', 'sub', T('e.ps.from', { when: dayLong(start) })));
+      if (mode !== 'all') card.appendChild(mk('p', 'sub', T('e.ps.from', { when: dayLong(start) })));
       card.appendChild(mk('p', 'sh-lbl', T('e.ps.duration')));
-      var seg = mk('div', 'e-durseg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T('e.ps.duration'));
-      // 1 = a single day ('day' payload), 2..7 = a range ('week' payload, validated to S.MIN_RANGE_DAYS..S.MAX_RANGE_DAYS).
-      for (var k = 1; k <= S.MAX_RANGE_DAYS; k++) (function (k) {
-        var label = k === 1 ? (start === TODAY ? T('e.ps.today') : T('e.ps.oneday')) : String(k);
-        var b = btn('e-dur' + (n === k ? ' on' : ''), label);
-        b.setAttribute('aria-pressed', n === k ? 'true' : 'false');
-        b.setAttribute('aria-label', k === 1 ? label : T('e.ps.days', { n: k }));
-        b.addEventListener('click', function () { n = clampN(k); draw(); });
-        seg.appendChild(b);
-      })(k);
-      card.appendChild(seg);
-      var t = rangeTarget(start, n), cnt = t.spec.items.length;
-      card.appendChild(mk('p', 'cap', n === 1 ? T('e.ps.sum1', { n: cnt }) : T('e.ps.sum', { a: dayShort(start), b: dayShort(S.addDays(start, n - 1)), n: cnt })));
+      var sel = document.createElement('select');
+      sel.className = 'e-durselect';
+      sel.id = 'ePsDuration';
+      sel.setAttribute('aria-label', T('e.ps.duration'));
+      var opts = [['all', T('e.ps.all')], ['1', start === TODAY ? T('e.ps.today') : T('e.ps.oneday')]];
+      var k;
+      for (k = S.MIN_RANGE_DAYS; k <= S.MAX_RANGE_DAYS; k++) opts.push([String(k), T('e.ps.days', { n: k })]);
+      opts.forEach(function (pair) {
+        var o = document.createElement('option');
+        o.value = pair[0];
+        o.textContent = pair[1];
+        sel.appendChild(o);
+      });
+      sel.value = mode === 'all' ? 'all' : String(mode);
+      sel.addEventListener('change', function () {
+        mode = sel.value === 'all' ? 'all' : clampN(parseInt(sel.value, 10));
+        draw();
+        var again = card.querySelector('#ePsDuration');
+        if (again) again.focus({ preventScroll: true });
+      });
+      card.appendChild(sel);
+      if (mode === 'all') {
+        var lab = mk('label', 'e-pastcheck');
+        lab.setAttribute('for', 'ePsPast');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.id = 'ePsPast';
+        cb.checked = includePast;
+        cb.addEventListener('change', function () {
+          includePast = !!cb.checked;
+          draw();
+          var again = card.querySelector('#ePsPast');
+          if (again) again.focus({ preventScroll: true });
+        });
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode(T('e.ps.includePast')));
+        card.appendChild(lab);
+      }
+      var t = currentTarget(), cnt = t.spec.items.length, nDays = mode === 'all' ? t.spec.dates.length : mode;
+      if (mode === 'all') card.appendChild(mk('p', 'cap', T('e.ps.sum.all', { n: nDays, m: cnt })));
+      else if (mode === 1) card.appendChild(mk('p', 'cap', T('e.ps.sum1', { n: cnt })));
+      else card.appendChild(mk('p', 'cap', T('e.ps.sum', { a: dayShort(start), b: dayShort(S.addDays(start, mode - 1)), n: cnt })));
+      if (mode === 'all' && t.omitted) card.appendChild(mk('p', 'cap', T('e.ps.omitted', { n: t.omitted })));
       var go = btn('btn', T('e.ps.next')); go.disabled = cnt === 0;
-      if (!cnt) card.appendChild(mk('p', 'sh-err', T('e.ps.empty')));
+      if (!cnt) card.appendChild(mk('p', 'sh-err', T(mode === 'all' ? 'e.ps.empty.all' : 'e.ps.empty')));
       go.addEventListener('click', function () {
+        var next = currentTarget();
+        if (!next.spec.items.length) return;
         closeDialog(true);
-        if (window.EdoShareUI && window.EdoShareUI.openShare) window.EdoShareUI.openShare(rangeTarget(start, n), opener);
+        if (window.EdoShareUI && window.EdoShareUI.openShare) window.EdoShareUI.openShare(next, opener);
       });
       var cancel = btn('btn line', T('sh.btn.cancel')); cancel.addEventListener('click', function () { closeDialog(); });
       card.appendChild(go); card.appendChild(cancel);
@@ -724,7 +785,7 @@
     try { history.replaceState(null, '', '#/geteilt'); } catch (e) { /* ignore */ }
     if (!res.ok) { showError(res.err); return true; }
     var v = res.value;
-    if ((v.kind === 'recipe' && !isKnown(v.r)) || ((v.kind === 'day' || v.kind === 'week') && !S.resolve(v, isKnown).meals.length)) { showError('id'); return true; }
+    if ((v.kind === 'recipe' && !isKnown(v.r)) || ((v.kind === 'day' || v.kind === 'week' || v.kind === 'dates') && !S.resolve(v, isKnown).meals.length)) { showError('id'); return true; }
     var up = S.upsertReceived(received, v, Date.now());
     received = up.list; saveReceived(); // persisted before anything else, so onboarding cannot lose it
     storage.setItem(S.LANDING_STORE, v.sid);
@@ -883,7 +944,21 @@
   window.addEventListener('hashchange', onRoute);
   var pb = planBody(); if (pb) pb.addEventListener('scroll', function () { clearTimeout(onPlanScroll.t); onPlanScroll.t = setTimeout(onPlanScroll, 80); }, { passive: true });
 
+  // Status, topbar and plan head stay outside .screen-body (same pattern as #plan) so they do not scroll under the language flags.
+  function pinScreenHeads() {
+    $$('.screen').forEach(function (scr) {
+      var body = scr.querySelector(':scope > .screen-body');
+      if (!body) return;
+      var first = body.firstElementChild;
+      while (first && first.classList && (first.classList.contains('status') || first.classList.contains('topbar') || first.classList.contains('e-planhead'))) {
+        scr.insertBefore(first, body);
+        first = body.firstElementChild;
+      }
+    });
+  }
+
   window.EdoReceiveE = { renderAll: renderAll };
+  pinScreenHeads();
   buildLangCluster();
   lastScreen = screenOfHash();
   renderAll();

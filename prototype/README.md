@@ -23,6 +23,6 @@
 
 Nicht eingecheckt: `worker.mjs` (Build-Artefakt, 2,2 MB) und `shots/` (alte Screenshots, 15 MB).
 
-## Variante E (Draft, Dezember 2026)
+## Variant E (draft, December 2026)
 
-Auf dem Branch `proto/variant-e-receive-filters` zeigt der Prototyp Variante E: Empfang ohne Inbox (Filter «Von <Name>», Übernehmen mit Rückfragen), unendlicher Plan als Tab, Fortschritt von Heute aus, Zweitsprache nur für Lebensmittel. Details in `ENTWICKLUNG.md` (v5.6-e) und `SECURITY.md`; neue Dateien `receive-e.js`, `receive-e.css`.
+On the branch `proto/variant-e-receive-filters` the prototype shows variant E: receive shares in place instead of an inbox (filter «From <name>», take-over with confirmations), an infinite plan as a tab, a plan-share dropdown («Alle geplanten Tage» by default, today and future only, optional past days, or today / 2–7 days), Progress reached from Today, and the second language only for food names. Details in `ENTWICKLUNG.md` (v5.6-e) and `SECURITY.md`; new files `receive-e.js`, `receive-e.css`. The UI stays German.

@@ -15,11 +15,15 @@
   var MAX_HIST = 60;
   var MAX_LABELS = 8;
   var MAX_RX = 100;
-  // A plan share is either one day ('day': today or another single day) or 2 to 7 consecutive days ('week').
-  // The sender picks the duration; anything outside 2..7 days in a range payload is rejected. 'list' is a shopping list.
-  var KINDS = ['recipe', 'day', 'week', 'list'];
+  // A plan share is one day ('day'), 2 to 7 consecutive days ('week'), or an explicit list of ISO dates ('dates',
+  // used for «Alle geplanten Tage»). 'list' is a shopping list. Range payloads outside 2..7 days are rejected.
+  var KINDS = ['recipe', 'day', 'week', 'list', 'dates'];
   var MIN_RANGE_DAYS = 2;
   var MAX_RANGE_DAYS = 7;
+  // Hard cap for kind 'dates'. Measured (12 days × 4 meals, longest catalog id 16 chars, 40-char from-name):
+  // json=2705, b64=3714, under the 3000 / 4000 caps. 13 days exceeds b64 (4004). A worst-case 40-char recipe id
+  // only fits 9 days; encode/parse still refuse those on size, they are never truncated.
+  var MAX_DATES = 12;
   var LIST_UNITS = ['g', 'ml', 'pc'];
   var MAX_LIST = 40;
   var MAX_AMOUNT = 100000;
@@ -50,6 +54,28 @@
     if (y < 2000 || y > 2100) return false;
     var t = new Date(Date.UTC(y, m - 1, d));
     return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  }
+  function diffDays(a, b) {
+    var ta = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
+    var tb = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
+    return Math.round((tb - ta) / 86400000);
+  }
+  // Keep up to `cap` dates. Today and later days come first (today, then the next days).
+  // Past days are added only when includePast is true, and only if cap remains. Result is sorted.
+  function pickNearestDates(dates, today, cap, includePast) {
+    var limit = cap === undefined ? MAX_DATES : cap;
+    var list = Array.isArray(dates) ? dates.filter(isIsoDate) : [];
+    var seen = {}, future = [], past = [];
+    list.forEach(function (d) {
+      if (has(seen, d)) return;
+      seen[d] = true;
+      if (diffDays(today, d) >= 0) future.push(d); else past.push(d);
+    });
+    future.sort();
+    past.sort(function (a, b) { return Math.abs(diffDays(today, a)) - Math.abs(diffDays(today, b)) || (a < b ? -1 : a > b ? 1 : 0); });
+    var ranked = includePast ? future.concat(past) : future;
+    var omitted = Math.max(0, ranked.length - limit);
+    return { dates: ranked.slice(0, limit).sort(), omitted: omitted };
   }
   function addDays(iso, n) {
     var t = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n));
@@ -116,7 +142,7 @@
     if (!has(d, 'kind') || KINDS.indexOf(d.kind) === -1) return fail('schema');
     var kind = d.kind;
     var common = ['v', 'kind', 'sid', 'rev', 'from'];
-    var extra = kind === 'recipe' ? ['r', 'p'] : kind === 'day' ? ['date', 'items'] : kind === 'list' ? ['items'] : ['start', 'days', 'items'];
+    var extra = kind === 'recipe' ? ['r', 'p'] : kind === 'day' ? ['date', 'items'] : kind === 'list' ? ['items'] : kind === 'dates' ? ['dates', 'items'] : ['start', 'days', 'items'];
     if (!onlyKeys(d, common.concat(extra))) return fail('schema');
     if (!has(d, 'sid') || typeof d.sid !== 'string' || !SID_RE.test(d.sid)) return fail('id');
     if (!has(d, 'rev') || !isInt(d.rev, 1, MAX_REV)) return fail('schema');
@@ -158,6 +184,29 @@
       }
       out.date = d.date;
       out.items = d.items.map(function (x) { return { s: x.s, r: x.r, p: x.p }; });
+      return { ok: true, value: out };
+    }
+    if (kind === 'dates') {
+      if (!has(d, 'dates') || !Array.isArray(d.dates) || d.dates.length < 1 || d.dates.length > MAX_DATES) return fail('count');
+      var seenDate = {};
+      for (i = 0; i < d.dates.length; i++) {
+        if (!isIsoDate(d.dates[i]) || has(seenDate, d.dates[i])) return fail('schema');
+        if (i > 0 && d.dates[i] <= d.dates[i - 1]) return fail('schema');
+        seenDate[d.dates[i]] = true;
+      }
+      if (d.items.length < 1 || d.items.length > d.dates.length * SLOTS.length) return fail('count');
+      var seenIdx = {}, usedDate = {};
+      for (i = 0; i < d.items.length; i++) {
+        err = checkMeal(d.items[i], true, d.dates.length);
+        if (err) return fail(err);
+        var dk = d.items[i].i + ':' + d.items[i].s;
+        if (has(seenIdx, dk)) return fail('schema');
+        seenIdx[dk] = true;
+        usedDate[d.items[i].i] = true;
+      }
+      for (i = 0; i < d.dates.length; i++) if (!usedDate[i]) return fail('schema');
+      out.dates = d.dates.slice();
+      out.items = d.items.map(function (x) { return { i: x.i, s: x.s, r: x.r, p: x.p }; });
       return { ok: true, value: out };
     }
     if (!has(d, 'start') || !isIsoDate(d.start)) return fail('schema');
@@ -210,6 +259,7 @@
     if (value.kind === 'list') return { meals: [], skipped: 0 };
     if (value.kind === 'recipe') push(null, 0, 'dinner', value.r, value.p);
     else if (value.kind === 'day') for (i = 0; i < value.items.length; i++) push(value.date, 0, value.items[i].s, value.items[i].r, value.items[i].p);
+    else if (value.kind === 'dates') for (i = 0; i < value.items.length; i++) push(value.dates[value.items[i].i], value.items[i].i, value.items[i].s, value.items[i].r, value.items[i].p);
     else for (i = 0; i < value.items.length; i++) push(addDays(value.start, value.items[i].i), value.items[i].i, value.items[i].s, value.items[i].r, value.items[i].p);
     meals.sort(function (a, b) { return a.day - b.day || order(a.s) - order(b.s); });
     return { meals: meals, skipped: skipped };
@@ -222,11 +272,12 @@
     return ('00000000' + h.toString(16)).slice(-8);
   }
   var itemSort = function (a, b) { return (a.i || 0) - (b.i || 0) || SLOTS.indexOf(a.s) - SLOTS.indexOf(b.s); };
-  // spec: { r, p } | { date, items } | { start, days, items }
+  // spec: { r, p } | { date, items } | { start, days, items } | { dates, items }
   function targetKey(kind, spec) {
     if (kind === 'recipe') return spec.r;
     if (kind === 'day') return spec.date;
     if (kind === 'list') return 'list';
+    if (kind === 'dates') return 'dates';
     return spec.start + '+' + spec.days;
   }
   // Hash of what is actually shared (not the label, not the sender name).
@@ -234,6 +285,7 @@
     var core;
     if (kind === 'recipe') core = { r: spec.r, p: spec.p };
     else if (kind === 'list') core = spec.items.map(function (x) { return [x.i, x.a, x.u]; }).sort();
+    else if (kind === 'dates') core = { dates: (spec.dates || []).slice(), it: spec.items.slice().sort(itemSort).map(function (x) { return [x.i || 0, x.s, x.r, x.p]; }) };
     else core = { t: targetKey(kind, spec), it: spec.items.slice().sort(itemSort).map(function (x) { return [x.i || 0, x.s, x.r, x.p]; }) };
     return fnv1a(kind + JSON.stringify(core));
   }
@@ -378,13 +430,13 @@
   var api = {
     ROUTE: ROUTE, SLOTS: SLOTS, KINDS: KINDS, MAX_B64: MAX_B64, MAX_JSON: MAX_JSON, MAX_NAME: MAX_NAME,
     STORE_KEY: STORE_KEY, PLAN_STORAGE_NAME: PLAN_STORAGE_NAME,
-    cleanName: cleanName, isIsoDate: isIsoDate, addDays: addDays, toB64Url: toB64Url, fromB64Url: fromB64Url,
+    cleanName: cleanName, isIsoDate: isIsoDate, addDays: addDays, diffDays: diffDays, pickNearestDates: pickNearestDates, toB64Url: toB64Url, fromB64Url: fromB64Url,
     validate: validate, encode: encode, parse: parse, resolve: resolve,
     targetKey: targetKey, contentHash: contentHash, fnv1a: fnv1a, newSid: newSid, aggregate: aggregate,
     emptyStore: emptyStore, sanitizeStore: sanitizeStore, loadStore: loadStore, saveStore: saveStore,
     historyFor: historyFor, findEntry: findEntry, recordShare: recordShare, entryStatus: entryStatus,
     rxKnown: rxKnown, rxRecord: rxRecord, sanitizePlan: sanitizePlan,
-    MIN_RANGE_DAYS: MIN_RANGE_DAYS, MAX_RANGE_DAYS: MAX_RANGE_DAYS, LIST_UNITS: LIST_UNITS, MAX_LIST: MAX_LIST, MAX_RECEIVED: MAX_RECEIVED,
+    MIN_RANGE_DAYS: MIN_RANGE_DAYS, MAX_RANGE_DAYS: MAX_RANGE_DAYS, MAX_DATES: MAX_DATES, LIST_UNITS: LIST_UNITS, MAX_LIST: MAX_LIST, MAX_RECEIVED: MAX_RECEIVED,
     RECEIVED_STORE: RECEIVED_STORE, LANDING_STORE: LANDING_STORE, isSid: isSid, checkLine: checkLine,
     sanitizeReceived: sanitizeReceived, upsertReceived: upsertReceived, removeReceived: removeReceived,
     loadReceived: loadReceived, saveReceived: saveReceived

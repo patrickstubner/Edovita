@@ -1,18 +1,18 @@
 # Edovita – Klick-Prototyp v5
 Statischer, mobile-first Klick-Prototyp (HTML/CSS/Vanilla-JS, keine Laufzeit-Abhängigkeiten, keine echten Daten). Einstieg: **`index.html`** (Startbildschirm `#/start`). Für Töne über einen lokalen Server öffnen (z. B. `python3 -m http.server`), per Doppelklick geht alles ausser Audio je nach Browser.
 
-## v5.6-e – Variante E: Empfang ohne Inbox (7.12.2026, Branch `proto/variant-e-receive-filters`, Draft-PR #125, nicht deployt)
+## v5.6-e – Variant E: receive shares in place (7 Dec 2026, branch `proto/variant-e-receive-filters`, draft PR #125, not deployed)
 
-**Basis:** `main` `f4d4522`.
+**Base:** `main` `f4d4522`.
 
-- **Kein Posteingang:** Empfangene Rezepte, Plantage und Einkaufslisten erscheinen in Rezepte, Plan und Einkaufsliste. Neue Dateien `receive-e.js`, `receive-e.css`.
-- **Filter-Symbol + Chips** (Rezepte: Mahlzeit, Eigenschaften, Mag ich nicht, Von …; Plan und Einkauf: nur Von …). Chip-Text antippen pausiert jeden Filtertyp (durchgestrichen), X entfernt ihn.
-- **Geteilter Link:** wird sofort auf dem Gerät gespeichert (übersteht das Onboarding) und öffnet das Geteilte mit nur dem Filter «Von <Name>». Das Banner hat einen eigenen Text, wenn dieser Filter pausiert ist, und eine kurze Zeile «Dieser Name ist nicht geprüft …».
-- **Übernehmen:** Rezept in den Plan (Tag + Mahlzeit); geteilter Plan Gericht für Gericht (Überschreiben / Bestehendes behalten); Einkaufsliste mit Mengenfrage (4 Eier behalten oder 8). Entfernen fragt «Wirklich entfernen?».
-- **Unendlicher Plan** als eigener Tab (Heute, Rezepte, Plan, Profil). Plan teilen: nur heute oder 2–7 Tage (`week`-Nutzlast nur 2..7 Tage).
-- **Fortschritt von Heute aus** (Karte auf Heute, zurück zu Heute, Tab Heute bleibt aktiv). **Ehrliche Daten:** «heute» ist das echte Datum, Start 6. Okt. (80.5 kg), Gewichtsänderung ab Start, Foto vom 3. Nov. heisst «Letztes Foto».
-- **Zweitsprache** nur für Lebensmittelnamen (Katalog, nie maschinell), Umschalter nur auf Rezepte, Rezept-Detail und Einkaufsliste; Einstellung auch unter Profil → Sprache.
-- Tests: `node --test tests/share-core.test.mjs` (18). Screenshots `screenshots/e-01` bis `e-20`.
+- **No inbox:** Received recipes, plan days and shopping lists appear on Recipes, Plan and the Shopping list. New files: `receive-e.js`, `receive-e.css`.
+- **Filter icon + chips** (Recipes: meal, properties, «Mag ich nicht», From …; Plan and Shopping list: From … only). Tapping the chip text pauses any filter type (struck through); X removes it. Chips wrap inline next to the top-aligned filter button.
+- **Shared link:** stored on the device right away (survives onboarding) and opens the shared items with only the «From <name>» filter on. The banner has its own copy when that filter is paused, plus a short line «This name has not been verified …».
+- **Take-over:** a recipe into the plan (day + meal); a shared plan meal by meal (Overwrite / Keep existing); a shopping list with a quantity question (keep 4 eggs or make it 8). Removal asks «Really remove?».
+- **Infinite plan** as its own tab (Today, Recipes, Plan, Profile). Plan share length is a dropdown: «Alle geplanten Tage» (default; today and future days with dishes, empty days skipped), «Nur heute», or 2–7 days. A checkbox «Auch vergangene Tage teilen» (off by default) appears only for «Alle geplanten Tage» and then includes past days with dishes too. The cap is 12 days, always filling today and the next days first; leftover days are named in one line. A `dates` payload lists unique, sorted ISO dates (not a range). If no day has a dish, Teilen is disabled with a hint.
+- **Progress from Today** (card on Today, back to Today, Today tab stays active). **Honest dates:** «today» is the real date, start is 6 Oct (80.5 kg), the weight change is counted from the start, the photo from 3 Nov is labelled «Latest photo».
+- **Second language** only for food names (catalog, never machine-translated). The switcher appears only on Recipes, Recipe detail and the Shopping list; the setting is also under Profile → Language. Status, topbar and the plan head stay above the scrolling body with a solid background, so the language flags do not sit over scrolled content.
+- Tests: `node --test tests/share-core.test.mjs` (18). Screenshots `screenshots/e-01` to `e-20`.
 
 ## v5.5-share – Rezepte und Pläne teilen (28.11.2026, lokal auf Branch `proto/share-recipes-plans`, nicht deployt)
 

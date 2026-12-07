@@ -231,3 +231,69 @@ test('received store: re-validated on load, capped, newer revision replaces, old
   assert.deepEqual(S.removeReceived(clean, 'seeeeeeeeee'), []);
   assert.deepEqual(S.sanitizeReceived({}), []);
 });
+
+test('dates kind: unique sorted ISO dates, cap, empty plan, future-first', () => {
+  const it = (s, i) => Object.assign({ s, r: firstId, p: 2 }, i === undefined ? {} : { i });
+  const datesP = (dates, items) => ({ v: 1, kind: 'dates', sid: 'sabcdefghij', rev: 1, from: 'Person A', dates, items });
+  const d2 = ['2026-12-01', '2026-12-03'];
+  const items2 = [it('lunch', 0), it('dinner', 1)];
+  const enc = S.encode(datesP(d2, items2));
+  assert.equal(enc.ok, true);
+  const parsed = S.parse(enc.fragment);
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.value.dates, d2);
+  const meals = S.resolve(parsed.value, known).meals;
+  assert.deepEqual(meals.map((m) => m.date + m.s), ['2026-12-01lunch', '2026-12-03dinner']);
+
+  assert.equal(S.parse(frag(datesP(['2026-12-03', '2026-12-01'], items2))).ok, false); // not sorted
+  assert.equal(S.parse(frag(datesP(['2026-12-01', '2026-12-01'], items2))).ok, false); // duplicate
+  assert.equal(S.parse(frag(datesP(['2026-02-30', '2026-12-01'], [it('lunch', 0)]))).ok, false); // bad date
+  assert.equal(S.parse(frag(datesP(['not-a-date'], [it('lunch', 0)]))).ok, false);
+  assert.equal(S.parse(frag(datesP([], [it('lunch', 0)]))).ok, false);
+  assert.equal(S.parse(frag(datesP(d2, []))).err, 'count');
+  assert.equal(S.parse(frag(datesP(d2, [it('lunch', 0)]))).ok, false); // unused date
+  assert.equal(S.parse(frag(datesP(d2, [it('lunch', 2)]))).ok, false); // index out of range
+
+  assert.equal(S.MAX_DATES, 12);
+  const tooMany = Array.from({ length: S.MAX_DATES + 1 }, (_, i) => S.addDays('2026-01-01', i));
+  const manyItems = tooMany.map((_, i) => it('lunch', i));
+  assert.equal(S.parse(frag(datesP(tooMany, manyItems))).ok, false);
+
+  const today = '2026-12-07';
+  assert.deepEqual(S.pickNearestDates([], today, 12, false), { dates: [], omitted: 0 });
+  const future = Array.from({ length: 15 }, (_, i) => S.addDays(today, i));
+  const past = Array.from({ length: 10 }, (_, i) => S.addDays(today, -(i + 1)));
+  const all = future.concat(past);
+  const onlyFuture = S.pickNearestDates(all, today, 12, false);
+  assert.deepEqual(onlyFuture.dates, future.slice(0, 12));
+  assert.equal(onlyFuture.omitted, 3);
+  assert.ok(onlyFuture.dates.every((d) => d >= today));
+  const withPast = S.pickNearestDates(all, today, 12, true);
+  assert.deepEqual(withPast.dates, future.slice(0, 12)); // future fills the cap, past wait
+  assert.equal(withPast.omitted, 13); // 3 future + 10 past
+  const fewFuture = [today, S.addDays(today, 1), S.addDays(today, 2), S.addDays(today, 3), S.addDays(today, 4)];
+  const mixed = S.pickNearestDates(fewFuture.concat(past), today, 12, true);
+  assert.deepEqual(mixed.dates, past.slice(0, 7).sort().concat(fewFuture));
+  assert.equal(mixed.omitted, 3);
+  const noPast = S.pickNearestDates(fewFuture.concat(past), today, 12, false);
+  assert.deepEqual(noPast.dates, fewFuture);
+  assert.equal(noPast.omitted, 0);
+});
+
+test('worst-case dates payload fits the caps with catalog ids', () => {
+  const ids = Object.keys(D.RECIPE_ING).sort((a, b) => b.length - a.length);
+  const dates = Array.from({ length: S.MAX_DATES }, (_, i) => S.addDays('2026-01-01', i));
+  const items = [];
+  dates.forEach((_, i) => { for (const s of S.SLOTS) items.push({ i, s, r: ids[0], p: 8 }); });
+  const w = { v: 1, kind: 'dates', sid: 'sabcdefghijklmnop', rev: 9999, from: '字'.repeat(40), dates, items };
+  const enc = S.encode(w);
+  console.log('worst-case dates (catalog id, %d days): json=%d b64=%d (caps %d/%d) ok=%s err=%s', S.MAX_DATES, enc.jsonLength, enc.fragment && enc.fragment.length - S.ROUTE.length, S.MAX_JSON, S.MAX_B64, enc.ok, enc.err);
+  assert.equal(enc.ok, true);
+  assert.equal(S.parse(enc.fragment).ok, true);
+  const long = Object.assign({}, w, { items: items.map((x) => Object.assign({}, x, { r: 'x'.repeat(40) })) });
+  const longEnc = S.encode(long);
+  console.log('worst-case dates (40-char id, %d days): json=%s b64 ok=%s err=%s', S.MAX_DATES, longEnc.jsonLength, longEnc.ok, longEnc.err);
+  assert.equal(longEnc.ok, false);
+  assert.equal(longEnc.err, 'size');
+});
+

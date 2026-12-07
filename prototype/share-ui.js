@@ -119,8 +119,9 @@
   }
 
   // ---------- share dialog: compose ----------
-  // Variant E: plan shares carry 1 to 7 days; shopping lists are their own kind.
+  // Variant E: plan shares carry 1 day, 2–7 consecutive days, or an explicit dates list; shopping lists are their own kind.
   function titleText(t) {
+    if (t.kind === 'dates') return T('e.share.title.dates');
     if (t.kind === 'week' && t.spec.days < 7) return T('e.share.title.range', { n: t.spec.days });
     return T('sh.title.' + t.kind);
   }
@@ -128,6 +129,7 @@
     if (t.kind === 'list') return T('e.share.sum.list', { n: t.spec.items.length });
     if (t.kind === 'recipe') return T('sh.sum.recipe', { name: title(t.spec.r), portions: portionsText(t.spec.p) });
     if (t.kind === 'day') return T('sh.sum.day', { date: dayLong(t.spec.date), n: t.spec.items.length });
+    if (t.kind === 'dates') return T('e.ps.sum.all', { n: t.spec.dates.length, m: t.spec.items.length });
     return T('sh.plan.sub', { a: dayShort(t.spec.start), b: dayShort(S.addDays(t.spec.start, t.spec.days - 1)), n: t.spec.items.length });
   }
 
@@ -250,11 +252,12 @@
       lines.push(T('e.share.text.list'));
       t.items.forEach(function (x) { lines.push('· ' + A.ingredientName(x.i) + ' ' + amountText(x.a, x.u)); });
     }
+    else if (target.kind === 'dates') lines.push(T('e.share.text.dates'));
     else lines.push(T('sh.text.week', { a: dayShort(t.start), b: dayShort(S.addDays(t.start, t.days - 1)) }));
     if (from) lines.push(T('sh.rx.from', { name: from }));
-    if (target.kind === 'day' || target.kind === 'week') {
-      (target.kind === 'day' ? t.items.map(function (x) { return { i: 0, s: x.s, r: x.r, p: x.p }; }) : t.items).forEach(function (x) {
-        var when = dayShort(S.addDays(target.kind === 'day' ? t.date : t.start, x.i));
+    if (target.kind === 'day' || target.kind === 'week' || target.kind === 'dates') {
+      t.items.forEach(function (x) {
+        var when = target.kind === 'day' ? dayShort(t.date) : target.kind === 'dates' ? dayShort(t.dates[x.i]) : dayShort(S.addDays(t.start, x.i));
         lines.push(T('sh.text.line', { when: when, slot: T('meal.' + x.s), name: title(x.r), portions: portionsText(x.p) }));
       });
     }
@@ -365,7 +368,7 @@
     var meals = mk('div'); meals.appendChild(mk('p', 'grph', T('sh.rx.meals')));
     var mc = mk('div', 'card'), lastDate = '';
     rx.meals.forEach(function (m) {
-      if (m.date && m.date !== lastDate && v.kind === 'week') { mc.appendChild(mk('p', 'cap sh-dayhead', dayLong(m.date))); lastDate = m.date; }
+      if (m.date && m.date !== lastDate && (v.kind === 'week' || v.kind === 'dates')) { mc.appendChild(mk('p', 'cap sh-dayhead', dayLong(m.date))); lastDate = m.date; }
       var row = mk('div', 'sh-meal'), g = mk('div', 'grow');
       if (v.kind !== 'recipe') g.appendChild(mk('span', 'tg', (v.kind === 'day' ? dayLong(m.date) + ' · ' : '') + T('meal.' + m.s)));
       g.appendChild(mk('span', 'nm', title(m.r)));

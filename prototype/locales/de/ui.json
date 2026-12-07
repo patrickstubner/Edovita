@@ -1224,5 +1224,12 @@
  "e.take.done": "{name}: {when}, {slot}.",
  "e.photo.latest": "Letztes Foto",
  "e.tab.plan": "Plan",
- "sh.title.list": "Einkaufsliste teilen"
+ "sh.title.list": "Einkaufsliste teilen",
+ "e.ps.all": "Alle geplanten Tage",
+ "e.ps.sum.all": "{n, plural, one {# geplanter Tag} other {# geplante Tage}} · {m, plural, =0 {keine Gerichte} one {# Gericht} other {# Gerichte}}",
+ "e.ps.omitted": "{n, plural, one {# weiterer geplanter Tag wurde nicht einbezogen.} other {# weitere geplante Tage wurden nicht einbezogen.}}",
+ "e.ps.empty.all": "Es ist kein Gericht geplant.",
+ "e.share.title.dates": "Geplante Tage teilen",
+ "e.share.text.dates": "Geplante Tage",
+ "e.ps.includePast": "Auch vergangene Tage teilen"
 }

@@ -1224,5 +1224,12 @@
  "e.take.done",
  "e.photo.latest",
  "e.tab.plan",
- "sh.title.list"
+ "sh.title.list",
+ "e.ps.all",
+ "e.ps.sum.all",
+ "e.ps.omitted",
+ "e.ps.empty.all",
+ "e.share.title.dates",
+ "e.share.text.dates",
+ "e.ps.includePast"
 ]
