@@ -1104,3 +1104,123 @@
 1104|Hummus
 1105|Bok choy
 1106|Miso paste
+1107|Start {v}
+1108|Now {v}
+1109|Pause filter “{name}” for now
+1110|Filter “{name}” is paused. Tap to turn it back on
+1111|Remove filter “{name}”
+1112|Slot already taken
+1113|{when}, {slot}: your plan already has {name}.
+1114|{from} suggests {name}.
+1115|Do you want to overwrite the existing entry or keep it?
+1116|Overwrite
+1117|Keep existing
+1118|Your entry stays.
+1119|Today
+1120|Yesterday
+1121|Tomorrow
+1122|I DON'T LIKE
+1123|Without {name}
+1124|Coriander
+1125|Mushrooms
+1126|Onions
+1127|Meat
+1128|Filters
+1129|FROM
+1130|Nothing shared with you yet.
+1131|Only the sender filter is available here.
+1132|Done
+1133|Open filters
+1134|Open filters, {n, plural, one {# filter selected} other {# filters selected}}
+1135|Start {start} kg · now {now} kg · {delta} kg since 6 Oct
+1136|Progress
+1137|Open progress
+1138|From {name}
+1139|From (no name)
+1140|Someone
+1141|Opened from a shared link
+1142|Only the filter “{name}” is on, so you see the shared recipe first.
+1143|Only the filter “{name}” is on. Shared days are view-only until you take over single meals.
+1144|Only the filter “{name}” is on. The shared list joins yours only after you confirm.
+1145|The filter “{name}” is paused, you see all recipes. Tap the filter to turn it back on.
+1146|The filter “{name}” is paused, you see your whole plan. Tap the filter to turn it back on.
+1147|The filter “{name}” is paused, you see your whole list. Tap the filter to turn it back on.
+1148|App language: {name}
+1149|App language
+1150|Second language for food names: {name}
+1151|Second language for food names: off
+1152|Only for food names
+1153|No second language
+1154|Second language for food names
+1155|Shows ingredients and shopping items in this language as well, for example Broccoli / Brócolis. Recipe titles, steps and the rest of the app stay in the app language.
+1156|The switcher at the top right appears only where the second language is visible: recipes, recipe detail and shopping list.
+1157|Shared shopping list
+1158|Add to my shopping list
+1159|Remove list
+1160|{n, plural, =0 {Nothing changed.} one {# item added.} other {# items added.}}
+1161|{n, plural, one {# unknown ingredient skipped.} other {# unknown ingredients skipped.}}
+1162|Share list
+1163|Your list is empty, there is nothing to share.
+1164|{from} shared something with you
+1165|It is saved on this device. We open it right after setup.
+1166|Plan
+1167|Day by day, from today. Scroll up for earlier days.
+1168|Nothing planned yet
+1169|Load earlier days
+1170|Load more days
+1171|View only
+1172|Take over
+1173|Take {name} ({slot}) into your plan
+1174|Taken over
+1175|Yours: {name}
+1176|Remove day
+1177|Share
+1178|Share plan from {when}
+1179|Share plan
+1180|From {when}
+1181|HOW MANY DAYS?
+1182|Only today
+1183|1 day
+1184|{n} days
+1185|{n, plural, =0 {No meals on this day.} one {# meal} other {# meals}}
+1186|{a} to {b} · {n, plural, =0 {no meals} one {# meal} other {# meals}}
+1187|Nothing is planned in this period.
+1188|Next
+1189|Add to your shopping list?
+1190|Your list already has {mine} {name}, the shared list ({from}) has {theirs}
+1191|Keep {amt} {name}
+1192|Nothing is added.
+1193|Add on top, {amt} {name}
+1194|{sum} in total, with {theirs} from the shared list
+1195|Added without asking: {names}.
+1196|Add
+1197|No shared recipes match the filters.
+1198|No shared days from this sender.
+1199|No shared lists from this sender.
+1200|You already have a newer version. Nothing was changed.
+1201|New version saved.
+1202|Remove
+1203|Really remove?
+1204|Do you really want to remove {what} ({from})?
+1205|Only on this device. What you already took over stays.
+1206|the recipe “{name}”
+1207|the shopping list
+1208|the shared day {when}
+1209|Removed.
+1210|Recipe
+1211|Ingredients for {portions}
+1212|Cooking steps are not included in the prototype.
+1213|This recipe is not available in this version.
+1214|Share a {n}-day plan
+1215|Shopping list · {n, plural, one {# item} other {# items}}
+1216|Share shopping list
+1217|Shopping list:
+1218|Add to plan
+1219|DAY
+1220|MEAL
+1221|taken
+1222|Add
+1223|{name}: {when}, {slot}.
+1224|Latest photo
+1225|Plan
+1226|Share shopping list

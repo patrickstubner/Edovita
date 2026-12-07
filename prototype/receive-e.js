@@ -1,0 +1,891 @@
+/* Edovita prototype, variant E: receiving without an inbox.
+   - Received recipes, plan days and shopping lists live where they belong (Rezepte, Plan, Einkaufsliste).
+   - A filter icon opens a sheet; selected filters show as chips. Tapping the chip text pauses a filter
+     (chip stays, struck through), the X removes it. Works the same for every filter type.
+   - A share link (QR) is stored on this device right away, survives onboarding, and lands on the shared item
+     with only the sender filter active.
+   - Take over: recipe into the plan (day + meal), shared plan meals one by one (overwrite or keep),
+     shared shopping list with a quantity question. Removing anything shared asks first.
+   - Infinite plan list, Fortschritt reached from Heute, language switchers in the header.
+   Depends on EdoI18n, EdoShare (share-core.js), EdoShareData, EdoApp (app.js); EdoShareUI is used lazily.
+   No network. No innerHTML: every text goes through textContent / setAttribute. Everything read from a link
+   or from storage is validated in share-core.js before use. */
+(function () {
+  'use strict';
+  var I = window.EdoI18n, S = window.EdoShare, D = window.EdoShareData, A = window.EdoApp;
+  if (!I || !S || !D || !A) return;
+
+  var T = function (k, v) { return I.t(k, v); };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  var NS = 'http://www.w3.org/2000/svg';
+  function mk(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function btn(cls, txt) { var b = mk('button', cls, txt); b.type = 'button'; return b; }
+  function icon(name, cls) {
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'ic ' + (cls || '')); svg.setAttribute('aria-hidden', 'true');
+    var u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#i-' + name); svg.appendChild(u); return svg;
+  }
+  function toast(msg) {
+    var t = $('#toast'); if (!t) return;
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.h); toast.h = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+
+  // ---------- storage (localStorage when available, otherwise memory until reload) ----------
+  var mem = {};
+  var storage = {
+    getItem: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return has(mem, k) ? mem[k] : null; } },
+    setItem: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) { mem[k] = v; } },
+    removeItem: function (k) { try { window.localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
+  };
+
+  // ---------- recipes and dates ----------
+  var RECIPES = {};
+  A.recipes().forEach(function (r) { if (has(D.RECIPE_ING, r.id)) RECIPES[r.id] = r; });
+  var isKnown = function (id) { return typeof id === 'string' && has(RECIPES, id); };
+  var title = function (id) { return A.recipeTitle(id); };
+  var TODAY = A.todayIso();
+  var MAIN_SLOTS = ['breakfast', 'lunch', 'dinner'];
+  function utc(iso) { return new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))); }
+  var dayLong = function (iso) { return I.date(utc(iso), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); };
+  var dayShort = function (iso) { return I.date(utc(iso), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); };
+  var diffDays = function (a, b) { return Math.round((utc(b) - utc(a)) / 86400000); };
+  function relLabel(iso) {
+    var d = diffDays(TODAY, iso);
+    return d === 0 ? T('e.day.today') : d === -1 ? T('e.day.yesterday') : d === 1 ? T('e.day.tomorrow') : '';
+  }
+  function amountText(amt, unit) { return unit === 'pc' ? T('shop.pcs', { n: amt }) : I.num(amt, amt % 1 ? 1 : 0) + ' ' + unit; }
+  var portionsText = function (n) { return T('sh.plan.portions', { n: n }); };
+
+  // ---------- own plan, keyed by date ----------
+  // { 'YYYY-MM-DD': { slot: { r, p } } }. Seeded from the demo plan, rebased so it starts two days before today.
+  var OWN_PLAN_KEY = 'edovita.plan.v2';
+  var MAX_PLAN_DAYS = 400;
+  function sanitizeOwnPlan(raw) {
+    var out = {}, n = 0;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    Object.keys(raw).forEach(function (date) {
+      if (n >= MAX_PLAN_DAYS || !S.isIsoDate(date)) return;
+      var day = raw[date], clean = {};
+      if (!day || typeof day !== 'object' || Array.isArray(day)) return;
+      S.SLOTS.forEach(function (s) {
+        var it = has(day, s) ? day[s] : null;
+        if (it && typeof it === 'object' && isKnown(it.r) && typeof it.p === 'number' && it.p >= 1 && it.p <= 8 && Math.floor(it.p) === it.p) clean[s] = { r: it.r, p: it.p };
+      });
+      if (Object.keys(clean).length) { out[date] = clean; n++; }
+    });
+    return out;
+  }
+  function demoPlan() {
+    var out = {}, start = S.addDays(TODAY, -2);
+    D.DEMO_PLAN.items.forEach(function (it) {
+      if (!isKnown(it.r)) return;
+      var date = S.addDays(start, it.i);
+      (out[date] = out[date] || {})[it.s] = { r: it.r, p: it.p };
+    });
+    return out;
+  }
+  var ownPlan = (function () {
+    var raw = null;
+    try { raw = JSON.parse(storage.getItem(OWN_PLAN_KEY)); } catch (e) { raw = null; }
+    return sanitizeOwnPlan(raw) || demoPlan();
+  })();
+  function saveOwnPlan() { try { storage.setItem(OWN_PLAN_KEY, JSON.stringify(ownPlan)); } catch (e) { /* memory only */ } }
+  var ownAt = function (date, slot) { return has(ownPlan, date) && has(ownPlan[date], slot) ? ownPlan[date][slot] : null; };
+  function setOwn(date, slot, r, p) { (ownPlan[date] = ownPlan[date] || {})[slot] = { r: r, p: p }; saveOwnPlan(); }
+
+  // ---------- received shares ----------
+  var received = S.loadReceived(storage);
+  function saveReceived() { S.saveReceived(storage, received); }
+  var senderOf = function (e) { return e.value.from || ''; };
+  var senderLabel = function (name) { return name ? T('e.from', { name: name }) : T('e.from.unknown'); };
+  function receivedOf(kinds) { return received.filter(function (e) { return kinds.indexOf(e.value.kind) !== -1; }); }
+  function receivedMeals(e) {
+    var res = S.resolve(e.value, isKnown);
+    return res.meals.filter(function (m) { return m.date; });
+  }
+
+  // ---------- second language (food names only) ----------
+  var LANG2_KEY = 'edovita.lang2';
+  function catalogLangs() { return I.active().filter(function (c) { var r = I.res(c); return !!(r && r.recipes && r.recipes.ingredients); }); }
+  // Prototype default: Portuguese, so the catalog pair Brokkoli / Brócolis is visible. "none" switches it off.
+  var lang2 = (function () { var v = storage.getItem(LANG2_KEY); return v === 'none' || catalogLangs().indexOf(v) !== -1 ? v : 'pt'; })();
+  function lang2Active() { return lang2 !== 'none' && lang2 !== I.lang(); }
+  // Only catalog names (recipes.ingredients or the ing.<id> UI key of that language). Nothing is machine translated.
+  function lang2Name(id) {
+    if (!lang2Active() || typeof id !== 'string') return '';
+    var r = I.res(lang2); if (!r) return '';
+    var v = (r.recipes && r.recipes.ingredients && has(r.recipes.ingredients, id)) ? r.recipes.ingredients[id] : (r.ui && has(r.ui, 'ing.' + id) ? r.ui['ing.' + id] : '');
+    return v && v !== A.ingredientName(id) ? v : '';
+  }
+  window.EdoLang2 = { name: lang2Name, code: function () { return lang2; } };
+
+  // ---------- filters ----------
+  var MEALS = ['all', 'breakfast', 'lunch', 'dinner', 'snack'];
+  var PROPS = ['fast', 'protein', 'saved'];
+  var DISLIKES = ['cilantro', 'mushrooms', 'onion', 'meat']; // same tags as the app's RecipesPage
+  var PROP_KEY = { fast: 'rezepte.schnell_bis_15_min', protein: 'rezepte.eiweissreich', saved: 'rezepte.gemerkt' };
+  var MEAL_KEY = { all: 'rezepte.alle', breakfast: 'heute.fruhstuck', lunch: 'heute.mittagessen', dinner: 'heute.abendessen', snack: 'meal.snack' };
+  function emptyFilters() { return { meal: 'all', props: {}, dis: {}, from: null, paused: {}, landing: null }; }
+  var F = { rezepte: emptyFilters(), plan: emptyFilters(), einkauf: emptyFilters() };
+  var isPaused = function (f, key) { return !!f.paused[key]; };
+  var fromOn = function (f) { return f.from !== null && !isPaused(f, 'from'); };
+  // Chip list for one screen: { key, label }
+  function chipsOf(screen) {
+    var f = F[screen], out = [];
+    if (screen === 'rezepte') {
+      if (f.meal !== 'all') out.push({ key: 'meal', label: T(MEAL_KEY[f.meal]) });
+      PROPS.forEach(function (p) { if (f.props[p]) out.push({ key: 'prop:' + p, label: T(PROP_KEY[p]) }); });
+      DISLIKES.forEach(function (d) { if (f.dis[d]) out.push({ key: 'dis:' + d, label: T('e.dis.chip', { name: T('e.dis.' + d) }) }); });
+    }
+    if (f.from !== null) out.push({ key: 'from', label: senderLabel(f.from) });
+    return out;
+  }
+  function removeFilter(screen, key) {
+    var f = F[screen];
+    delete f.paused[key];
+    if (key === 'meal') f.meal = 'all';
+    else if (key.indexOf('prop:') === 0) delete f.props[key.slice(5)];
+    else if (key.indexOf('dis:') === 0) delete f.dis[key.slice(4)];
+    else if (key === 'from') { f.from = null; f.landing = null; }
+  }
+  // Recipe predicate used by app.js rlist(): paused filters are ignored, removed ones are gone.
+  function recipeOk(r) {
+    var f = F.rezepte;
+    if (f.meal !== 'all' && !isPaused(f, 'meal') && r.meal !== f.meal) return false;
+    if (f.props.fast && !isPaused(f, 'prop:fast') && r.min > 15) return false;
+    if (f.props.protein && !isPaused(f, 'prop:protein') && r.p < 30) return false;
+    if (f.props.saved && !isPaused(f, 'prop:saved') && !r.saved) return false;
+    for (var i = 0; i < DISLIKES.length; i++) {
+      var d = DISLIKES[i];
+      if (f.dis[d] && !isPaused(f, 'dis:' + d) && r.has.indexOf(d) !== -1) return false;
+    }
+    if (fromOn(f) && !receivedRecipeFrom(r.id, f.from)) return false;
+    return true;
+  }
+  function receivedRecipeFrom(id, name) {
+    return receivedOf(['recipe']).some(function (e) { return e.value.r === id && (name === null || senderOf(e) === name); });
+  }
+  function recipeBadge(id) {
+    var e = receivedOf(['recipe']).filter(function (x) { return x.value.r === id; })[0];
+    if (!e) return null;
+    var c = mk('span', 'chip sm e-from'); c.appendChild(icon('users', 's')); c.appendChild(document.createTextNode(' ' + senderLabel(senderOf(e))));
+    return c;
+  }
+  window.EdoFilters = { recipeOk: recipeOk, recipeBadge: recipeBadge };
+
+  // ---------- dialogs (same pattern as share-ui.js: focus trap, Escape, #app inert) ----------
+  var dlg = null;
+  function openDialog(labelId, opener, sheet) {
+    closeDialog(true);
+    var back = mk('div', 'sh-back' + (sheet ? ' e-sheetback' : '')), card = mk('div', 'sh-card' + (sheet ? ' e-sheet' : ''));
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', labelId);
+    back.appendChild(card);
+    back.addEventListener('click', function (e) { if (e.target === back) closeDialog(); });
+    document.body.appendChild(back);
+    var app = $('#app'); if (app) app.setAttribute('inert', '');
+    dlg = { back: back, card: card, opener: opener || document.activeElement };
+    document.addEventListener('keydown', onDlgKey, true);
+    return card;
+  }
+  function closeDialog(silent) {
+    if (!dlg) return;
+    document.removeEventListener('keydown', onDlgKey, true);
+    var d = dlg; dlg = null;
+    if (d.back.parentNode) d.back.parentNode.removeChild(d.back);
+    var app = $('#app'); if (app) app.removeAttribute('inert');
+    if (!silent && d.opener && d.opener.isConnected && d.opener.focus) d.opener.focus({ preventScroll: true });
+  }
+  function onDlgKey(e) {
+    if (!dlg) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDialog(); return; }
+    if (e.key !== 'Tab') return;
+    var f = $$('button, input, [tabindex="0"]', dlg.card).filter(function (x) { return !x.disabled && x.offsetParent !== null; });
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  function dialogHead(card, text, id) {
+    var row = mk('div', 'sh-head'), h = mk('h2', '', text); h.id = id; h.setAttribute('tabindex', '-1');
+    var x = btn('sh-share'); x.setAttribute('aria-label', T('sh.close')); x.appendChild(icon('x'));
+    x.addEventListener('click', function () { closeDialog(); });
+    row.appendChild(h); row.appendChild(x); card.appendChild(row);
+    return h;
+  }
+  // Confirm with a primary and a secondary action. opts: { title, lines[], ok, cancel, onOk, onCancel, danger }
+  function confirmDialog(opts, opener) {
+    var card = openDialog('eDlgT', opener);
+    var h = dialogHead(card, opts.title, 'eDlgT');
+    (opts.lines || []).forEach(function (l) { card.appendChild(mk('p', l.cls || '', l.text)); });
+    var ok = btn('btn' + (opts.danger ? ' e-danger' : ''), opts.ok), cancel = btn('btn line', opts.cancel);
+    ok.addEventListener('click', function () { closeDialog(true); if (opts.onOk) opts.onOk(); });
+    cancel.addEventListener('click', function () { closeDialog(); if (opts.onCancel) opts.onCancel(); });
+    card.appendChild(ok); card.appendChild(cancel);
+    h.focus();
+  }
+
+  // ---------- filter sheet ----------
+  function sendersFor(screen) {
+    var kinds = screen === 'rezepte' ? ['recipe'] : screen === 'plan' ? ['day', 'week'] : ['list'];
+    var out = [];
+    receivedOf(kinds).forEach(function (e) { var n = senderOf(e); if (out.indexOf(n) === -1) out.push(n); });
+    return out;
+  }
+  function openFilterSheet(screen, opener) {
+    var card = openDialog('eFilT', opener, true), f = F[screen];
+    function chip(label, on, onClick) {
+      var b = btn('fchip' + (on ? ' on' : ''), label); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.addEventListener('click', function () { onClick(); draw(); renderAll(); });
+      return b;
+    }
+    function group(name, nodes) {
+      var g = mk('div', 'e-fgroup'); g.appendChild(mk('p', 'grph', name));
+      var w = mk('div', 'filters'); w.setAttribute('role', 'group'); w.setAttribute('aria-label', name);
+      nodes.forEach(function (n) { w.appendChild(n); }); g.appendChild(w); return g;
+    }
+    function draw() {
+      card.textContent = '';
+      var h = dialogHead(card, T('e.filter.title'), 'eFilT');
+      if (screen === 'rezepte') {
+        card.appendChild(group(T('rezepte.mahlzeit'), MEALS.map(function (m) {
+          return chip(T(MEAL_KEY[m]), f.meal === m && (m === 'all' || !isPaused(f, 'meal')), function () { f.meal = m; delete f.paused.meal; });
+        })));
+        card.appendChild(group(T('rezepte.eigenschaften_mehrere_moglich'), PROPS.map(function (p) {
+          return chip(T(PROP_KEY[p]), !!f.props[p] && !isPaused(f, 'prop:' + p), function () {
+            if (f.props[p] && !isPaused(f, 'prop:' + p)) removeFilter(screen, 'prop:' + p); else { f.props[p] = true; delete f.paused['prop:' + p]; }
+          });
+        })));
+        card.appendChild(group(T('e.dis.group'), DISLIKES.map(function (d) {
+          return chip(T('e.dis.' + d), !!f.dis[d] && !isPaused(f, 'dis:' + d), function () {
+            if (f.dis[d] && !isPaused(f, 'dis:' + d)) removeFilter(screen, 'dis:' + d); else { f.dis[d] = true; delete f.paused['dis:' + d]; }
+          });
+        })));
+      }
+      var senders = sendersFor(screen);
+      var fromNodes = senders.map(function (n) {
+        return chip(senderLabel(n), f.from === n && !isPaused(f, 'from'), function () {
+          if (f.from === n && !isPaused(f, 'from')) removeFilter(screen, 'from'); else { f.from = n; delete f.paused.from; }
+        });
+      });
+      var g = group(T('e.filter.from'), fromNodes);
+      if (!senders.length) g.appendChild(mk('p', 'cap', T('e.filter.from.none')));
+      card.appendChild(g);
+      if (screen !== 'rezepte') card.appendChild(mk('p', 'cap', T('e.filter.only.from')));
+      var done = btn('btn', T('e.filter.done')); done.addEventListener('click', function () { closeDialog(); });
+      card.appendChild(done);
+      return h;
+    }
+    draw().focus();
+  }
+
+  // ---------- chips at the top of a screen ----------
+  function renderChips(screen) {
+    var host = $('[data-e-chips="' + screen + '"]'); if (!host) return;
+    host.textContent = '';
+    var f = F[screen];
+    chipsOf(screen).forEach(function (c) {
+      var paused = isPaused(f, c.key);
+      var w = mk('span', 'e-chip' + (paused ? ' paused' : ''));
+      var t = btn('e-chip-t', c.label);
+      t.setAttribute('aria-pressed', paused ? 'false' : 'true');
+      t.setAttribute('aria-label', T(paused ? 'e.chip.resume' : 'e.chip.pause', { name: c.label }));
+      t.addEventListener('click', function () { if (f.paused[c.key]) delete f.paused[c.key]; else f.paused[c.key] = true; renderAll(); });
+      var x = btn('e-chip-x'); x.setAttribute('aria-label', T('e.chip.remove', { name: c.label })); x.appendChild(icon('x', 's'));
+      x.addEventListener('click', function () { removeFilter(screen, c.key); renderAll(); var fb = $('[data-e-filter="' + screen + '"]'); if (fb) fb.focus({ preventScroll: true }); });
+      w.appendChild(t); w.appendChild(x); host.appendChild(w);
+    });
+    var fb = $('[data-e-filter="' + screen + '"]');
+    if (fb) {
+      var n = chipsOf(screen).length;
+      fb.setAttribute('aria-label', n ? T('e.filter.open.n', { n: n }) : T('e.filter.open'));
+      fb.classList.toggle('on', n > 0);
+    }
+  }
+  // QR / share-link hint: reflects whether the sender filter is active, paused or gone.
+  function renderLandingHint(screen) {
+    var box = $('[data-e-landing="' + screen + '"]'); if (!box) return;
+    var f = F[screen];
+    box.textContent = '';
+    box.hidden = !(f.landing && f.from !== null);
+    if (box.hidden) return;
+    var paused = isPaused(f, 'from'), name = senderLabel(f.from);
+    box.classList.toggle('paused', paused);
+    box.appendChild(icon(paused ? 'pause' : 'qr'));
+    var g = mk('span', 'grow');
+    g.appendChild(mk('b', '', T('e.landing.title')));
+    g.appendChild(mk('span', '', T(paused ? 'e.landing.paused.' + screen : 'e.landing.active.' + screen, { name: name })));
+    // The sender name comes from the link and is not checked: one short line, same text as the old inbox.
+    g.appendChild(mk('small', 'e-unverified', T('sh.rx.unverified')));
+    box.appendChild(g);
+  }
+
+  // ---------- Rezepte: received recipes with actions when the sender filter is on ----------
+  function recipeCard(e, featured) {
+    var r = RECIPES[e.value.r], c = mk('div', 'card stack e-recv' + (featured ? ' e-feat' : ''));
+    var top = mk('div', 'row sp top');
+    var h = mk(featured ? 'h2' : 'h3', 'grow'), tb = btn('e-titlelink', title(r.id)); tb.setAttribute('data-go', 'rezept?r=' + r.id); h.appendChild(tb);
+    top.appendChild(h); c.appendChild(top);
+    var chip = mk('span', 'chip sm e-from'); chip.appendChild(icon('users', 's')); chip.appendChild(document.createTextNode(' ' + senderLabel(senderOf(e))));
+    c.appendChild(chip);
+    c.appendChild(mk('p', 'cap', T('recipe.min', { n: r.min }) + ' · ' + T('recipe.kcal', { n: r.kcal }) + ' · ' + portionsText(e.value.p)));
+    var row = mk('div', 'e-actions');
+    var take = btn('btn sm'); take.appendChild(icon('cal', 's')); take.appendChild(document.createTextNode(' ' + T('e.take.recipe')));
+    take.addEventListener('click', function () { openRecipeTakeOver(e, take); });
+    var del = btn('btn line sm', T('e.remove')); del.addEventListener('click', function () { confirmRemove(e, null, del); });
+    row.appendChild(take); row.appendChild(del); c.appendChild(row);
+    return c;
+  }
+  function renderRecipesE() {
+    var box = $('#eRecvRecipes'); if (!box) return;
+    box.textContent = '';
+    var f = F.rezepte, on = fromOn(f);
+    $$('[data-e-own="rezepte"]').forEach(function (el) { el.hidden = on; });
+    if (!on) { box.hidden = true; return; }
+    box.hidden = false;
+    var list = receivedOf(['recipe']).filter(function (e) {
+      var r = RECIPES[e.value.r];
+      return r && senderOf(e) === f.from && recipeOk({ id: r.id, meal: r.meal, min: r.min, p: r.p, has: r.has, saved: A.isSaved(r.id) });
+    });
+    if (f.landing) list.sort(function (a, b) { return (b.sid === f.landing) - (a.sid === f.landing); });
+    list.forEach(function (e, i) { box.appendChild(recipeCard(e, i === 0)); });
+    if (!list.length) box.appendChild(mk('div', 'card mint', T('e.recv.none.recipe')));
+  }
+
+  // ---------- recipe detail (#/rezept?r=<id>) ----------
+  function detailId() {
+    var m = /^#\/rezept\?r=([a-z0-9_]{1,40})$/.exec(location.hash || '');
+    return m && isKnown(m[1]) ? m[1] : null;
+  }
+  function renderDetail() {
+    var box = $('#eRxBody'), h = $('#eRxTitle'), sub = $('#eRxSub'); if (!box) return;
+    box.textContent = ''; h.textContent = ''; sub.textContent = '';
+    var id = detailId();
+    if (!id) { box.appendChild(mk('div', 'card mint', T('e.rx.unknown'))); return; }
+    var r = RECIPES[id], e = receivedOf(['recipe']).filter(function (x) { return x.value.r === id; })[0];
+    var portions = e ? e.value.p : 2;
+    h.textContent = title(id); // recipe title stays in the main language
+    sub.textContent = T('recipe.min', { n: r.min }) + ' · ' + T('recipe.kcal', { n: r.kcal });
+    if (e) { var chip = mk('span', 'chip e-from'); chip.appendChild(icon('users', 's')); chip.appendChild(document.createTextNode(' ' + senderLabel(senderOf(e)))); box.appendChild(chip); }
+    var card = mk('div', 'card stack');
+    card.appendChild(mk('h2', '', T('e.rx.ingredients', { portions: portionsText(portions) })));
+    D.RECIPE_ING[id].forEach(function (x) {
+      var row = mk('div', 'e-ing'), nm = mk('span', 'grow');
+      nm.appendChild(mk('b', '', A.ingredientName(x.i)));
+      var sec = lang2Name(x.i);
+      if (sec) { var s = mk('span', 'e-second-inline', ' · ' + sec); s.setAttribute('lang', lang2); nm.appendChild(s); }
+      row.appendChild(nm);
+      row.appendChild(mk('span', 'kc', amountText(Math.round(x.a * portions * 10) / 10, x.u)));
+      card.appendChild(row);
+    });
+    box.appendChild(card);
+    box.appendChild(mk('p', 'cap', T('e.rx.nosteps')));
+    var take = btn('btn'); take.appendChild(icon('cal', 's')); take.appendChild(document.createTextNode(' ' + T('e.take.recipe')));
+    take.addEventListener('click', function () { openRecipeTakeOver(e || { sid: null, value: { kind: 'recipe', r: id, p: portions } }, take); });
+    box.appendChild(take);
+    if (e) { var del = btn('btn line', T('e.remove')); del.addEventListener('click', function () { confirmRemove(e, null, del, function () { location.hash = '#/rezepte'; }); }); box.appendChild(del); }
+  }
+
+  // ---------- take over: recipe into the plan (day + meal picker) ----------
+  function openRecipeTakeOver(e, opener) {
+    var id = e.value.r, r = RECIPES[id];
+    var pick = { date: TODAY, slot: S.SLOTS.indexOf(r.meal) !== -1 ? r.meal : 'dinner' };
+    var card = openDialog('eTakeT', opener);
+    function draw() {
+      card.textContent = '';
+      var h = dialogHead(card, T('e.take.recipe'), 'eTakeT');
+      card.appendChild(mk('p', 'sub', title(id) + (e.sid ? ' · ' + senderLabel(senderOf(e)) : '')));
+      card.appendChild(mk('p', 'sh-lbl', T('e.take.pickday')));
+      var days = mk('div', 'e-days'); days.setAttribute('role', 'group'); days.setAttribute('aria-label', T('e.take.pickday'));
+      for (var i = 0; i < 7; i++) (function (date) {
+        var rel = relLabel(date), b = btn('e-daypick' + (pick.date === date ? ' on' : ''));
+        b.setAttribute('aria-pressed', pick.date === date ? 'true' : 'false');
+        b.appendChild(mk('b', '', dayShort(date))); if (rel) b.appendChild(mk('small', '', rel));
+        var o = ownAt(date, pick.slot); if (o) b.appendChild(mk('small', 'e-taken', T('e.take.filled')));
+        b.addEventListener('click', function () { pick.date = date; draw(); });
+        days.appendChild(b);
+      })(S.addDays(TODAY, i));
+      card.appendChild(days);
+      card.appendChild(mk('p', 'sh-lbl', T('e.take.pickmeal')));
+      var slots = mk('div', 'filters'); slots.setAttribute('role', 'group'); slots.setAttribute('aria-label', T('e.take.pickmeal'));
+      S.SLOTS.forEach(function (s) {
+        var b = btn('fchip' + (pick.slot === s ? ' on' : ''), T(s === 'snack' ? 'meal.snack' : 'meal.' + s)); b.setAttribute('aria-pressed', pick.slot === s ? 'true' : 'false');
+        b.addEventListener('click', function () { pick.slot = s; draw(); }); slots.appendChild(b);
+      });
+      card.appendChild(slots);
+      var ok = btn('btn', T('e.take.ok')), cancel = btn('btn line', T('sh.btn.cancel'));
+      ok.addEventListener('click', function () { closeDialog(true); placeMeal(pick.date, pick.slot, id, e.value.p, senderOf(e), opener); });
+      cancel.addEventListener('click', function () { closeDialog(); });
+      card.appendChild(ok); card.appendChild(cancel);
+      return h;
+    }
+    draw().focus();
+  }
+  // Writes one meal into the own plan; asks first when the slot already holds another recipe.
+  function placeMeal(date, slot, id, p, from, opener) {
+    var cur = ownAt(date, slot);
+    var write = function () { setOwn(date, slot, id, p); renderAll(); toast(T('e.take.done', { name: title(id), when: dayShort(date), slot: T(slot === 'snack' ? 'meal.snack' : 'meal.' + slot) })); };
+    if (!cur || cur.r === id) { write(); return; }
+    confirmDialog({
+      title: T('e.conflict.title'),
+      lines: [
+        { text: T('e.conflict.own', { when: dayLong(date), slot: T(slot === 'snack' ? 'meal.snack' : 'meal.' + slot), name: title(cur.r) }) },
+        { text: T('e.conflict.new', { from: from ? from : T('e.from.unknown.short'), name: title(id) }) },
+        { text: T('e.conflict.ask'), cls: 'cap' }
+      ],
+      ok: T('e.conflict.overwrite'), cancel: T('e.conflict.keep'),
+      onOk: write, onCancel: function () { toast(T('e.conflict.kept')); }
+    }, opener);
+  }
+
+  // ---------- remove anything shared (always asks first) ----------
+  // dayDate: for plan shares, remove only that day; otherwise the whole share.
+  function confirmRemove(e, dayDate, opener, after) {
+    var k = e.value.kind, from = senderLabel(senderOf(e));
+    var what = k === 'recipe' ? T('e.remove.what.recipe', { name: title(e.value.r) }) : k === 'list' ? T('e.remove.what.list') : T('e.remove.what.day', { when: dayLong(dayDate) });
+    confirmDialog({
+      title: T('e.remove.title'),
+      lines: [{ text: T('e.remove.text', { what: what, from: from }) }, { text: T('e.remove.note'), cls: 'cap' }],
+      ok: T('e.remove'), cancel: T('sh.btn.cancel'), danger: true,
+      onOk: function () {
+        if (dayDate && (k === 'day' || k === 'week')) removeSharedDay(e, dayDate); else received = S.removeReceived(received, e.sid);
+        saveReceived();
+        ['rezepte', 'plan', 'einkauf'].forEach(function (s) { if (F[s].from !== null && !sendersFor(s).some(function (n) { return n === F[s].from; })) removeFilter(s, 'from'); });
+        renderAll(); toast(T('e.remove.done'));
+        if (after) after();
+      }
+    }, opener);
+  }
+  function removeSharedDay(e, date) {
+    var v = e.value;
+    if (v.kind === 'day') { received = S.removeReceived(received, e.sid); return; }
+    var idx = diffDays(v.start, date);
+    var items = v.items.filter(function (x) { return x.i !== idx; });
+    if (!items.length) { received = S.removeReceived(received, e.sid); return; }
+    var next = { v: 1, kind: 'week', sid: v.sid, rev: v.rev, start: v.start, days: v.days, items: items };
+    if (v.from) next.from = v.from;
+    if (!S.validate(next).ok) { received = S.removeReceived(received, e.sid); return; }
+    e.value = next;
+  }
+
+  // ---------- infinite plan ----------
+  var range = { from: S.addDays(TODAY, -14), to: S.addDays(TODAY, 21) };
+  var RANGE_LIMIT = 365;
+  function sharedByDate(nameFilter) {
+    var map = {};
+    receivedOf(['day', 'week']).forEach(function (e) {
+      if (nameFilter !== null && senderOf(e) !== nameFilter) return;
+      receivedMeals(e).forEach(function (m) { (map[m.date] = map[m.date] || []).push({ e: e, m: m }); });
+    });
+    return map;
+  }
+  function mealRow(slot, it, extra) {
+    var row = mk('div', 'e-meal'), g = mk('div', 'grow');
+    g.appendChild(mk('small', 'tg', T(slot === 'snack' ? 'meal.snack' : 'meal.' + slot)));
+    g.appendChild(mk('b', 'nm', it ? title(it.r) : T('e.plan.empty')));
+    if (it) g.appendChild(mk('small', 'cap', portionsText(it.p)));
+    if (!it) row.classList.add('empty');
+    row.appendChild(icon(it ? 'utensils' : 'plus'));
+    row.appendChild(g);
+    if (extra) row.appendChild(extra);
+    return row;
+  }
+  function sharedBlock(date, entries) {
+    var bySender = {};
+    entries.forEach(function (x) { var n = senderOf(x.e); (bySender[n] = bySender[n] || []).push(x); });
+    var out = [];
+    Object.keys(bySender).forEach(function (n) {
+      var list = bySender[n].sort(function (a, b) { return S.SLOTS.indexOf(a.m.s) - S.SLOTS.indexOf(b.m.s); });
+      var w = mk('div', 'e-shared');
+      var hr = mk('div', 'row sp');
+      var chip = mk('span', 'chip sm e-from'); chip.appendChild(icon('users', 's')); chip.appendChild(document.createTextNode(' ' + senderLabel(n)));
+      hr.appendChild(chip); hr.appendChild(mk('span', 'cap', T('e.plan.viewonly')));
+      w.appendChild(hr);
+      list.forEach(function (x) {
+        var own = ownAt(date, x.m.s), done = own && own.r === x.m.r;
+        var b;
+        if (done) { b = mk('span', 'chip sm ok', T('e.plan.taken')); }
+        else {
+          b = btn('btn sm e-takeone', T('e.plan.take'));
+          b.setAttribute('aria-label', T('e.plan.take.aria', { name: title(x.m.r), slot: T('meal.' + x.m.s) }));
+          b.addEventListener('click', function () { placeMeal(date, x.m.s, x.m.r, x.m.p, n, b); });
+        }
+        var row = mealRow(x.m.s, { r: x.m.r, p: x.m.p }, b);
+        if (own && !done) row.appendChild(mk('small', 'e-ownnote', T('e.plan.ownhas', { name: title(own.r) })));
+        w.appendChild(row);
+      });
+      var del = btn('btn line sm', T('e.plan.removeday'));
+      del.addEventListener('click', function () { confirmRemove(list[0].e, date, del); });
+      w.appendChild(del);
+      out.push(w);
+    });
+    return out;
+  }
+  function dayCard(date, shared, ownVisible) {
+    var c = mk('section', 'card e-day' + (date === TODAY ? ' today' : '')); c.setAttribute('data-date', date);
+    var head = mk('div', 'e-dayhead row sp');
+    var hg = mk('div'); hg.appendChild(mk('h2', '', dayLong(date)));
+    var rel = relLabel(date); if (rel) hg.appendChild(mk('small', 'cap', rel));
+    head.appendChild(hg);
+    if (ownVisible && diffDays(TODAY, date) >= 0) {
+      var sb = btn('e-sharebtn'); sb.setAttribute('aria-label', T('e.plan.share.aria', { when: dayLong(date) })); sb.appendChild(icon('link', 's'));
+      sb.appendChild(document.createTextNode(' ' + T('e.plan.share')));
+      sb.addEventListener('click', function () { openPlanShare(date, sb); });
+      head.appendChild(sb);
+    }
+    c.appendChild(head);
+    if (ownVisible) {
+      var day = has(ownPlan, date) ? ownPlan[date] : {};
+      MAIN_SLOTS.forEach(function (s) { c.appendChild(mealRow(s, day[s] || null)); });
+      if (day.snack) c.appendChild(mealRow('snack', day.snack));
+    }
+    if (shared && shared.length) sharedBlock(date, shared).forEach(function (n) { c.appendChild(n); });
+    return c;
+  }
+  function renderPlanE(scrollToToday) {
+    var box = $('#ePlanList'); if (!box) return;
+    var f = F.plan, on = fromOn(f);
+    box.textContent = '';
+    var shared = sharedByDate(on ? f.from : null);
+    if (on) {
+      var dates = Object.keys(shared).sort();
+      if (!dates.length) box.appendChild(mk('div', 'card mint', T('e.recv.none.plan')));
+      dates.forEach(function (d) { box.appendChild(dayCard(d, shared[d], false)); });
+      return;
+    }
+    var top = btn('btn line sm e-more', T('e.plan.earlier')); top.addEventListener('click', function () { extend(-14); });
+    if (diffDays(range.from, TODAY) < RANGE_LIMIT) box.appendChild(top);
+    for (var d = range.from; d <= range.to; d = S.addDays(d, 1)) box.appendChild(dayCard(d, shared[d] || null, true));
+    var bottom = btn('btn line sm e-more', T('e.plan.later')); bottom.addEventListener('click', function () { extend(14); });
+    if (diffDays(TODAY, range.to) < RANGE_LIMIT) box.appendChild(bottom);
+    if (scrollToToday) scrollPlanTo(TODAY, true);
+  }
+  function extend(n) {
+    var body = planBody(), anchor = n < 0 ? $('#ePlanList .e-day') : null, before = anchor ? anchor.getBoundingClientRect().top : 0;
+    if (n < 0) range.from = S.addDays(range.from, n); else range.to = S.addDays(range.to, n);
+    renderPlanE(false);
+    if (anchor && body) { var again = $('#ePlanList .e-day[data-date="' + anchor.getAttribute('data-date') + '"]'); if (again) body.scrollTop += again.getBoundingClientRect().top - before; }
+  }
+  function planBody() { var s = $('#plan'); return s ? s.querySelector(':scope > .screen-body') : null; }
+  // Today starts near the top with a slice of yesterday visible above it.
+  function scrollPlanTo(date, peek) {
+    var body = planBody(), card = $('#ePlanList .e-day[data-date="' + date + '"]');
+    if (!body || !card) return;
+    var delta = card.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    body.scrollTop += delta - (peek ? 72 : 8);
+  }
+  // Infinite feel: extend automatically near the ends while scrolling.
+  function onPlanScroll() {
+    var body = planBody(); if (!body || fromOn(F.plan)) return;
+    if (body.scrollTop + body.clientHeight > body.scrollHeight - 160 && diffDays(TODAY, range.to) < RANGE_LIMIT) extend(14);
+    else if (body.scrollTop < 60 && diffDays(range.from, TODAY) < RANGE_LIMIT) extend(-14);
+  }
+
+  // ---------- sharing a plan: one day (today) or 2 to 7 days from the chosen day ----------
+  function rangeTarget(start, n) {
+    var items = [];
+    for (var i = 0; i < n; i++) {
+      var date = S.addDays(start, i), day = has(ownPlan, date) ? ownPlan[date] : {};
+      S.SLOTS.forEach(function (s) { if (day[s]) items.push({ i: i, s: s, r: day[s].r, p: day[s].p }); });
+    }
+    if (n === 1) return { kind: 'day', spec: { date: start, items: items.map(function (x) { return { s: x.s, r: x.r, p: x.p }; }) } };
+    return { kind: 'week', spec: { start: start, days: n, items: items } };
+  }
+  function openPlanShare(start, opener) {
+    var n = 1, card = openDialog('ePsT', opener);
+    var clampN = function (k) { return k === 1 || (k >= S.MIN_RANGE_DAYS && k <= S.MAX_RANGE_DAYS && Math.floor(k) === k) ? k : 1; };
+    function draw() {
+      card.textContent = '';
+      var h = dialogHead(card, T('e.ps.title'), 'ePsT');
+      card.appendChild(mk('p', 'sub', T('e.ps.from', { when: dayLong(start) })));
+      card.appendChild(mk('p', 'sh-lbl', T('e.ps.duration')));
+      var seg = mk('div', 'e-durseg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T('e.ps.duration'));
+      // 1 = a single day ('day' payload), 2..7 = a range ('week' payload, validated to S.MIN_RANGE_DAYS..S.MAX_RANGE_DAYS).
+      for (var k = 1; k <= S.MAX_RANGE_DAYS; k++) (function (k) {
+        var label = k === 1 ? (start === TODAY ? T('e.ps.today') : T('e.ps.oneday')) : String(k);
+        var b = btn('e-dur' + (n === k ? ' on' : ''), label);
+        b.setAttribute('aria-pressed', n === k ? 'true' : 'false');
+        b.setAttribute('aria-label', k === 1 ? label : T('e.ps.days', { n: k }));
+        b.addEventListener('click', function () { n = clampN(k); draw(); });
+        seg.appendChild(b);
+      })(k);
+      card.appendChild(seg);
+      var t = rangeTarget(start, n), cnt = t.spec.items.length;
+      card.appendChild(mk('p', 'cap', n === 1 ? T('e.ps.sum1', { n: cnt }) : T('e.ps.sum', { a: dayShort(start), b: dayShort(S.addDays(start, n - 1)), n: cnt })));
+      var go = btn('btn', T('e.ps.next')); go.disabled = cnt === 0;
+      if (!cnt) card.appendChild(mk('p', 'sh-err', T('e.ps.empty')));
+      go.addEventListener('click', function () {
+        closeDialog(true);
+        if (window.EdoShareUI && window.EdoShareUI.openShare) window.EdoShareUI.openShare(rangeTarget(start, n), opener);
+      });
+      var cancel = btn('btn line', T('sh.btn.cancel')); cancel.addEventListener('click', function () { closeDialog(); });
+      card.appendChild(go); card.appendChild(cancel);
+      return h;
+    }
+    draw().focus();
+  }
+
+  // ---------- Einkaufsliste: received lists, quantity check, list sharing ----------
+  function lineRow(x) {
+    var row = mk('div', 'e-line'), g = mk('span', 'grow');
+    g.appendChild(mk('span', 'nm', A.ingredientName(x.i)));
+    var sec = lang2Name(x.i); if (sec) { var s = mk('small', 'e-second', sec); s.setAttribute('lang', lang2); g.appendChild(s); }
+    row.appendChild(g); row.appendChild(mk('span', 'kc', amountText(x.a, x.u)));
+    return row;
+  }
+  function listCard(e) {
+    var c = mk('div', 'card stack e-recv');
+    var chip = mk('span', 'chip sm e-from'); chip.appendChild(icon('users', 's')); chip.appendChild(document.createTextNode(' ' + senderLabel(senderOf(e))));
+    var hr = mk('div', 'row sp'); hr.appendChild(mk('h2', '', T('e.list.title'))); hr.appendChild(chip); c.appendChild(hr);
+    var lines = mk('div', 'e-lines'); e.value.items.forEach(function (x) { lines.appendChild(lineRow(x)); }); c.appendChild(lines);
+    var take = btn('btn'); take.appendChild(icon('cart', 's')); take.appendChild(document.createTextNode(' ' + T('e.list.take')));
+    take.addEventListener('click', function () { openListTakeOver(e, take); });
+    var del = btn('btn line', T('e.list.remove')); del.addEventListener('click', function () { confirmRemove(e, null, del); });
+    c.appendChild(take); c.appendChild(del);
+    return c;
+  }
+  function renderShopE() {
+    var box = $('#eRecvLists'); if (!box) return;
+    box.textContent = '';
+    var f = F.einkauf, on = fromOn(f);
+    $$('[data-e-own="einkauf"]').forEach(function (el) { el.hidden = on; });
+    var list = receivedOf(['list']).filter(function (e) { return !on || senderOf(e) === f.from; });
+    if (on && f.landing) list.sort(function (a, b) { return (b.sid === f.landing) - (a.sid === f.landing); });
+    list.forEach(function (e) { box.appendChild(listCard(e)); });
+    if (on && !list.length) box.appendChild(mk('div', 'card mint', T('e.recv.none.list')));
+  }
+  // Before adding: lines already on the own list ask "keep" or "add on top". Unknown ingredients are skipped and counted.
+  function openListTakeOver(e, opener) {
+    var own = A.shopLines(), choice = {}, conflicts = [], plain = [], skipped = 0;
+    e.value.items.forEach(function (x) {
+      if (!has(D.ING_GROUP, x.i)) { skipped++; return; }
+      var mine = own.filter(function (o) { return o.id === x.i && o.unit === x.u; })[0];
+      if (mine) { conflicts.push({ x: x, mine: mine }); choice[x.i + '|' + x.u] = 'keep'; } else plain.push(x);
+    });
+    function apply() {
+      var add = plain.slice();
+      conflicts.forEach(function (c) { if (choice[c.x.i + '|' + c.x.u] === 'add') add.push(c.x); });
+      var n = A.addShopIngredients(add.map(function (x) { return { id: x.i, grp: D.ING_GROUP[x.i], amt: x.a, unit: x.u }; }));
+      renderAll();
+      toast(T('e.list.done', { n: n }) + (skipped ? ' ' + T('e.list.skipped', { n: skipped }) : ''));
+    }
+    if (!conflicts.length) { apply(); return; }
+    var card = openDialog('eQtyT', opener);
+    function draw() {
+      card.textContent = '';
+      var h = dialogHead(card, T('e.qty.title'), 'eQtyT');
+      conflicts.forEach(function (c) {
+        var name = A.ingredientName(c.x.i), key = c.x.i + '|' + c.x.u;
+        var sum = Math.round((c.mine.amt + c.x.a) * 10) / 10;
+        var box = mk('div', 'e-qty');
+        box.appendChild(mk('p', '', T('e.qty.text', { mine: amountText(c.mine.amt, c.x.u), theirs: amountText(c.x.a, c.x.u), name: name, from: senderLabel(senderOf(e)) })));
+        var g = mk('div', 'e-qtyopts'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', name);
+        [['keep', T('e.qty.keep', { amt: amountText(c.mine.amt, c.x.u), name: name }), T('e.qty.keep.x')],
+         ['add', T('e.qty.add', { amt: amountText(sum, c.x.u), name: name }), T('e.qty.add.x', { theirs: amountText(c.x.a, c.x.u), sum: amountText(sum, c.x.u) })]].forEach(function (o) {
+          var b = btn('e-opt' + (choice[key] === o[0] ? ' on' : '')); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', choice[key] === o[0] ? 'true' : 'false');
+          b.appendChild(mk('b', '', o[1])); b.appendChild(mk('small', '', o[2]));
+          b.addEventListener('click', function () { choice[key] = o[0]; draw(); });
+          g.appendChild(b);
+        });
+        box.appendChild(g); card.appendChild(box);
+      });
+      if (plain.length) card.appendChild(mk('p', 'cap', T('e.qty.rest', { names: plain.map(function (x) { return A.ingredientName(x.i); }).join(', ') })));
+      var ok = btn('btn', T('e.qty.ok')), cancel = btn('btn line', T('sh.btn.cancel'));
+      ok.addEventListener('click', function () { closeDialog(true); apply(); });
+      cancel.addEventListener('click', function () { closeDialog(); });
+      card.appendChild(ok); card.appendChild(cancel);
+      return h;
+    }
+    draw().focus();
+  }
+  function listTarget() {
+    var items = A.shopLines().slice(0, S.MAX_LIST).map(function (x) { return { i: x.id, a: Math.round(x.amt * 10) / 10, u: x.unit }; });
+    return { kind: 'list', spec: { items: items } };
+  }
+
+  // ---------- receiving a link ----------
+  var ONBOARDED_KEY = 'edovita.onboarded';
+  var onboarded = function () { return storage.getItem(ONBOARDED_KEY) === 'yes'; };
+  var lastScreen = '';
+  function screenOfHash() { var h = (location.hash || '').replace(/^#\/?/, '') || 'start'; return h.split('#')[0].split('?')[0].split('&')[0]; }
+  function inOnboarding(s) { return s === 'start' || s.indexOf('onboarding') === 0; }
+  function showError(code) {
+    var box = $('#geteiltBox'), act = $('#geteiltActions'), sub = $('#geteiltSub'); if (!box) return;
+    box.textContent = ''; if (sub) sub.textContent = ''; if (act) act.hidden = true;
+    var b = mk('div', 'banner bad'); b.setAttribute('role', 'alert'); b.appendChild(icon('alert'));
+    b.appendChild(mk('span', 'grow', T('sh.rx.err', { e: code }))); box.appendChild(b);
+  }
+  function acceptLink() {
+    var h = location.hash || '';
+    if (h.indexOf(S.ROUTE) !== 0) return false;
+    var res = S.parse(h);
+    // Strip the payload from the address bar so a reload does not reopen it and the link is not kept in history.
+    try { history.replaceState(null, '', '#/geteilt'); } catch (e) { /* ignore */ }
+    if (!res.ok) { showError(res.err); return true; }
+    var v = res.value;
+    if ((v.kind === 'recipe' && !isKnown(v.r)) || ((v.kind === 'day' || v.kind === 'week') && !S.resolve(v, isKnown).meals.length)) { showError('id'); return true; }
+    var up = S.upsertReceived(received, v, Date.now());
+    received = up.list; saveReceived(); // persisted before anything else, so onboarding cannot lose it
+    storage.setItem(S.LANDING_KEY, v.sid);
+    if (up.status === 'older') toast(T('e.recv.older'));
+    else if (up.status === 'updated') toast(T('e.recv.updated'));
+    if (!onboarded()) { location.replace('#/start'); return true; }
+    landPending();
+    return true;
+  }
+  // Opens the shared item with only the sender filter active.
+  function landPending() {
+    var sid = storage.getItem(S.LANDING_KEY);
+    storage.removeItem(S.LANDING_KEY);
+    if (!S.isSid(sid)) return false;
+    var e = received.filter(function (x) { return x.sid === sid; })[0];
+    if (!e) return false;
+    var screen = e.value.kind === 'recipe' ? 'rezepte' : e.value.kind === 'list' ? 'einkauf' : 'plan';
+    F[screen] = emptyFilters();
+    F[screen].from = senderOf(e); F[screen].landing = sid;
+    renderAll();
+    location.replace('#/' + screen);
+    return true;
+  }
+  function renderPendingBanner() {
+    var box = $('#ePending'); if (!box) return;
+    var sid = storage.getItem(S.LANDING_KEY), e = S.isSid(sid) ? received.filter(function (x) { return x.sid === sid; })[0] : null;
+    box.hidden = !e; box.textContent = '';
+    if (!e) return;
+    box.appendChild(icon('users'));
+    var g = mk('span', 'grow'); g.appendChild(mk('b', '', T('e.pending.title', { from: senderLabel(senderOf(e)) }))); g.appendChild(mk('span', '', T('e.pending.text'))); box.appendChild(g);
+  }
+
+  // ---------- header language switchers ----------
+  // Rightmost: main UI language (always on tab screens). Second from the right: second language for food names,
+  // only where it is actually shown (Rezepte, Rezept-Detail, Einkaufsliste).
+  var LANG2_SCREENS = { rezepte: 1, rezept: 1, einkauf: 1 };
+  var FLAGS = {
+    de: [['rect', { width: 60, height: 14.05, fill: '#000000' }], ['rect', { y: 14, width: 60, height: 14.05, fill: '#DD0000' }], ['rect', { y: 28, width: 60, height: 14.05, fill: '#FFCE00' }]],
+    en: [['rect', { width: 60, height: 42, fill: '#012169' }], ['path', { d: 'M0,0 L60,42 M60,0 L0,42', stroke: '#FFFFFF', 'stroke-width': 10 }], ['path', { d: 'M0,0 L60,42 M60,0 L0,42', stroke: '#C8102E', 'stroke-width': 6 }], ['path', { d: 'M30,0 V42 M0,21 H60', stroke: '#FFFFFF', 'stroke-width': 14 }], ['path', { d: 'M30,0 V42 M0,21 H60', stroke: '#C8102E', 'stroke-width': 8 }]],
+    fr: [['rect', { width: 20.05, height: 42, fill: '#002395' }], ['rect', { x: 20, width: 20.05, height: 42, fill: '#FFFFFF' }], ['rect', { x: 40, width: 20.05, height: 42, fill: '#ED2939' }]],
+    it: [['rect', { width: 20.05, height: 42, fill: '#009246' }], ['rect', { x: 20, width: 20.05, height: 42, fill: '#FFFFFF' }], ['rect', { x: 40, width: 20.05, height: 42, fill: '#CE2B37' }]],
+    es: [['rect', { width: 60, height: 42, fill: '#AA151B' }], ['rect', { y: 10.5, width: 60, height: 21, fill: '#F1BF00' }]],
+    ja: [['rect', { width: 60, height: 42, fill: '#FFFFFF' }], ['circle', { cx: 30, cy: 21, r: 12.6, fill: '#BC002D' }]],
+    pt: [['rect', { width: 60, height: 42, fill: '#009B3A' }], ['polygon', { points: '30,4 56,21 30,38 4,21', fill: '#FEDF00' }], ['circle', { cx: 30, cy: 21, r: 8.5, fill: '#002776' }]]
+  };
+  function flag(code) {
+    var w = mk('span', 'e-flag'); w.setAttribute('aria-hidden', 'true');
+    var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 60 42'); svg.setAttribute('preserveAspectRatio', 'xMidYMid slice'); svg.setAttribute('focusable', 'false');
+    (has(FLAGS, code) ? FLAGS[code] : [['rect', { width: 60, height: 42, fill: '#E3F5F0' }]]).forEach(function (s) {
+      var el = document.createElementNS(NS, s[0]); Object.keys(s[1]).forEach(function (k) { el.setAttribute(k, String(s[1][k])); }); svg.appendChild(el);
+    });
+    w.appendChild(svg); return w;
+  }
+  var langName = function (code) { var m = I.meta(code); return (m && m.name) || code.toUpperCase(); };
+  var openMenu = null;
+  function buildLangCluster() {
+    var app = $('#app'); if (!app || $('#eLang')) return;
+    var cl = mk('div', 'e-lang'); cl.id = 'eLang';
+    cl.appendChild(mk('div', 'e-langsw')); cl.firstChild.id = 'eLang2';
+    cl.appendChild(mk('div', 'e-langsw')); cl.lastChild.id = 'eLang1';
+    app.appendChild(cl);
+  }
+  function renderLangCluster() {
+    var s = screenOfHash(), l1 = $('#eLang1'), l2 = $('#eLang2'), cl = $('#eLang'); if (!cl) return;
+    var show1 = !inOnboarding(s), show2 = show1 && has(LANG2_SCREENS, s);
+    cl.hidden = !show1; l2.hidden = !show2;
+    $('#app').classList.toggle('e-has-lang', show1);
+    $('#app').classList.toggle('e-has-lang2', show2);
+    [[l1, 'main'], [l2, 'second']].forEach(function (pair) {
+      var host = pair[0], kind = pair[1]; host.textContent = '';
+      var code = kind === 'main' ? I.lang() : lang2;
+      var b = btn('e-langbtn');
+      b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', openMenu === kind ? 'true' : 'false');
+      b.setAttribute('aria-label', kind === 'main' ? T('e.lang.main.aria', { name: langName(code) }) : (code === 'none' ? T('e.lang.second.off') : T('e.lang.second.aria', { name: langName(code) })));
+      if (code === 'none') b.appendChild(icon('globe', 's')); else b.appendChild(flag(code));
+      b.appendChild(mk('span', 'e-langcode', code === 'none' ? '–' : code.toUpperCase()));
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); openMenu = openMenu === kind ? null : kind; renderLangCluster(); });
+      host.appendChild(b);
+      if (openMenu !== kind) return;
+      var menu = mk('div', 'e-langmenu'); menu.setAttribute('role', 'menu');
+      menu.appendChild(mk('p', 'cap', kind === 'main' ? T('e.lang.main.hint') : T('e.lang.second.hint')));
+      var opts = kind === 'main' ? I.active().filter(function (c) { return I.approved(c); }) : catalogLangs().filter(function (c) { return c !== I.lang(); }).concat(['none']);
+      opts.forEach(function (c) {
+        var o = btn('e-langopt' + (c === code ? ' on' : '')); o.setAttribute('role', 'menuitemradio'); o.setAttribute('aria-checked', c === code ? 'true' : 'false');
+        if (c !== 'none') o.appendChild(flag(c));
+        o.appendChild(mk('span', '', c === 'none' ? T('e.lang.none') : langName(c)));
+        o.addEventListener('click', function (ev) {
+          ev.stopPropagation(); openMenu = null;
+          if (kind === 'main') I.setLang(c); else setLang2(c);
+          renderLangCluster();
+        });
+        menu.appendChild(o);
+      });
+      host.appendChild(menu);
+    });
+  }
+  function setLang2(c) { lang2 = c; storage.setItem(LANG2_KEY, c); renderAll(); }
+  // Profil -> Sprache: the second-language setting stays here.
+  function renderLang2Setting() {
+    var box = $('#eLang2Setting'); if (!box) return;
+    box.textContent = '';
+    box.appendChild(mk('h2', '', T('e.lang2.title')));
+    box.appendChild(mk('p', 'cap', T('e.lang2.text')));
+    var w = mk('div', 'filters'); w.setAttribute('role', 'group'); w.setAttribute('aria-label', T('e.lang2.title'));
+    catalogLangs().filter(function (c) { return c !== I.lang(); }).concat(['none']).forEach(function (c) {
+      var b = btn('fchip' + (c === lang2 ? ' on' : ''), c === 'none' ? T('e.lang.none') : langName(c)); b.setAttribute('aria-pressed', c === lang2 ? 'true' : 'false');
+      b.addEventListener('click', function () { setLang2(c); });
+      w.appendChild(b);
+    });
+    box.appendChild(w);
+    box.appendChild(mk('p', 'cap', T('e.lang2.where')));
+  }
+
+  // ---------- Heute: Fortschritt entry ----------
+  function renderHeuteEntry() {
+    var s = $('#eFortSub'); if (!s) return;
+    var now = A.weight(), start = A.weightStart(), d = Math.round((now - start) * 10) / 10;
+    s.textContent = T('e.fort.sub', { start: I.num(start, 1), now: I.num(now, 1), delta: (d > 0 ? '+' : d < 0 ? '–' : '±') + '\u2060' + I.num(Math.abs(d), 1) }); // word joiner: the sign never wraps alone
+  }
+
+  // ---------- wiring ----------
+  function renderAll() {
+    ['rezepte', 'plan', 'einkauf'].forEach(function (s) { renderChips(s); renderLandingHint(s); });
+    A.refreshRecipes(); // also re-renders the own shopping list (second-language names)
+    renderRecipesE(); renderShopE(); renderPlanE(false); renderDetail(); renderLang2Setting(); renderHeuteEntry(); renderPendingBanner();
+    renderLangCluster();
+  }
+  function onRoute() {
+    var s = screenOfHash();
+    if (acceptLink()) return;
+    if (!inOnboarding(s) && s !== 'geteilt') {
+      var fromOnb = inOnboarding(lastScreen);
+      storage.setItem(ONBOARDED_KEY, 'yes');
+      if (fromOnb && landPending()) { lastScreen = s; return; }
+    }
+    if (s === 'rezept') renderDetail();
+    if (s === 'plan' && lastScreen !== 'plan') { renderPlanE(false); setTimeout(function () { if (fromOn(F.plan)) { var b = planBody(); if (b) b.scrollTop = 0; } else scrollPlanTo(TODAY, true); }, 0); }
+    lastScreen = s;
+    openMenu = null;
+    renderPendingBanner();
+    renderLangCluster();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-e-filter], #eShareList') : null;
+    if (openMenu && !(e.target.closest && e.target.closest('#eLang'))) { openMenu = null; renderLangCluster(); }
+    if (!t) return;
+    if (t.hasAttribute('data-e-filter')) { var sc = t.getAttribute('data-e-filter'); if (has(F, sc)) openFilterSheet(sc, t); return; }
+    if (t.id === 'eShareList') {
+      var tg = listTarget();
+      if (!tg.spec.items.length) { toast(T('e.list.share.empty')); return; }
+      if (window.EdoShareUI && window.EdoShareUI.openShare) window.EdoShareUI.openShare(tg, t);
+    }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openMenu) { openMenu = null; renderLangCluster(); } });
+  document.addEventListener('edovita-lang', function () { closeDialog(true); if (lang2 === I.lang()) lang2 = 'none'; renderAll(); });
+  window.addEventListener('hashchange', onRoute);
+  var pb = planBody(); if (pb) pb.addEventListener('scroll', function () { clearTimeout(onPlanScroll.t); onPlanScroll.t = setTimeout(onPlanScroll, 80); }, { passive: true });
+
+  window.EdoReceiveE = { renderAll: renderAll };
+  buildLangCluster();
+  lastScreen = screenOfHash();
+  renderAll();
+  onRoute();
+})();

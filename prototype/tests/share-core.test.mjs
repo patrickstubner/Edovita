@@ -87,7 +87,15 @@ test('day and week constraints', () => {
   assert.equal(S.parse(frag(week([it('lunch', 0)], 5))).ok, true);
   assert.equal(S.parse(frag(week([it('lunch', 5)], 5))).ok, false); // index out of range
   assert.equal(S.parse(frag(week([it('lunch', -1)], 5))).ok, false);
-  assert.equal(S.parse(frag(week([it('lunch', 0)], 2))).ok, false);
+  // A range is 2 to 7 consecutive days; a single day is sent as a 'day' payload instead.
+  assert.equal(S.MIN_RANGE_DAYS, 2);
+  assert.equal(S.MAX_RANGE_DAYS, 7);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 1))).ok, false);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 7))).ok, true);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], '3'))).ok, false);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 2))).ok, true);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 0))).ok, false);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 1.5))).ok, false);
   assert.equal(S.parse(frag(week([it('lunch', 0)], 8))).ok, false);
   assert.equal(S.parse(frag(week([it('lunch', 0), it('lunch', 0)], 5))).ok, false);
   assert.equal(S.parse(frag(week([], 5))).err, 'count');
@@ -176,4 +184,50 @@ test('plan sanitising', () => {
   assert.deepEqual(S.sanitizePlan('x', known, fb), fb);
   const p = S.sanitizePlan({ start: '2026-11-30', days: 5, items: [{ i: 0, s: 'lunch', r: firstId, p: 2 }, { i: 9, s: 'lunch', r: firstId, p: 2 }, { i: 0, s: 'lunch', r: 'nope', p: 2 }, { i: 0, s: 'lunch', r: firstId, p: 2 }] }, known, fb);
   assert.equal(p.items.length, 1);
+});
+
+test('shopping list payload is strictly validated', () => {
+  const list = (items) => ({ v: 1, kind: 'list', sid: 'sabcdefghij', rev: 1, from: 'Person A', items });
+  const ok = list([{ i: 'eggs', a: 4, u: 'pc' }, { i: 'broccoli', a: 150, u: 'g' }, { i: 'olive_oil', a: 10.5, u: 'ml' }]);
+  const enc = S.encode(ok);
+  assert.equal(enc.ok, true);
+  assert.deepEqual(S.parse(enc.fragment).value, ok);
+  assert.equal(S.parse(frag(list([]))).err, 'count');
+  assert.equal(S.parse(frag(list(Array.from({ length: S.MAX_LIST + 1 }, (_, n) => ({ i: 'x' + n, a: 1, u: 'g' }))))).ok, false);
+  for (const bad of [
+    { i: 'eggs', a: 0, u: 'pc' }, { i: 'eggs', a: -1, u: 'pc' }, { i: 'eggs', a: 1.25, u: 'pc' }, { i: 'eggs', a: 100001, u: 'pc' },
+    { i: 'eggs', a: 1, u: 'kg' }, { i: 'Eggs', a: 1, u: 'pc' }, { i: '__proto__', a: 1, u: 'pc' }, { i: '<b>', a: 1, u: 'pc' },
+    { i: 'eggs', a: '4', u: 'pc' }, { i: 'eggs', a: 4, u: 'pc', x: 1 }, null, 'eggs'
+  ]) assert.equal(S.parse(frag(list([bad]))).ok, false, JSON.stringify(bad));
+  assert.equal(S.parse(frag(list([{ i: 'eggs', a: 4, u: 'pc' }, { i: 'eggs', a: 2, u: 'pc' }]))).ok, false); // duplicate line
+  assert.equal(S.parse(frag(Object.assign(list([{ i: 'eggs', a: 4, u: 'pc' }]), { r: 'oven_salmon' }))).ok, false); // foreign key
+  assert.deepEqual(S.resolve(ok, known), { meals: [], skipped: 0 });
+});
+
+test('received store: re-validated on load, capped, newer revision replaces, older is ignored', () => {
+  const rec = (sid, rev, extra) => Object.assign({ v: 1, kind: 'recipe', sid, rev, r: firstId, p: 2, from: 'Person A' }, extra || {});
+  let r = S.upsertReceived([], rec('sabcdefghij', 1), 1000);
+  assert.equal(r.status, 'new');
+  r = S.upsertReceived(r.list, rec('sabcdefghij', 1), 2000);
+  assert.equal(r.status, 'same');
+  r = S.upsertReceived(r.list, rec('sabcdefghij', 3), 3000);
+  assert.equal(r.status, 'updated');
+  assert.equal(r.list.length, 1);
+  assert.equal(r.list[0].value.rev, 3);
+  assert.equal(S.upsertReceived(r.list, rec('sabcdefghij', 2), 4000).status, 'older');
+  const evil = [
+    { sid: 'sabcdefghij', at: 1, value: rec('sabcdefghij', 1, { from: '<img src=x onerror=alert(1)>' }) },
+    { sid: 'sbbbbbbbbbb', at: 1, value: rec('sabcdefghij', 1) }, // sid mismatch
+    { sid: 'scccccccccc', at: -5, value: rec('scccccccccc', 1) },
+    { sid: 'sdddddddddd', at: 1, value: JSON.parse('{"__proto__":{"x":1},"v":1}') },
+    { sid: 'seeeeeeeeee', at: 1, value: rec('seeeeeeeeee', 1) },
+    { sid: 'seeeeeeeeee', at: 2, value: rec('seeeeeeeeee', 2) }, // duplicate sid
+    null, 5, 'x'
+  ];
+  const clean = S.sanitizeReceived(evil);
+  assert.deepEqual(clean.map((e) => e.sid), ['seeeeeeeeee']);
+  const many = Array.from({ length: S.MAX_RECEIVED + 10 }, (_, n) => ({ sid: 's' + String(n).padStart(10, 'a'), at: n, value: rec('s' + String(n).padStart(10, 'a'), 1) }));
+  assert.equal(S.sanitizeReceived(many).length, S.MAX_RECEIVED);
+  assert.deepEqual(S.removeReceived(clean, 'seeeeeeeeee'), []);
+  assert.deepEqual(S.sanitizeReceived({}), []);
 });

@@ -1104,3 +1104,123 @@
 1104|Hummus
 1105|Pak Choi
 1106|Misopaste
+1107|Start {v}
+1108|Jetzt {v}
+1109|Filter «{name}» vorübergehend pausieren
+1110|Filter «{name}» ist pausiert. Antippen, um ihn wieder einzuschalten
+1111|Filter «{name}» entfernen
+1112|Platz bereits belegt
+1113|{when}, {slot}: In deinem Plan steht schon {name}.
+1114|{from} schlägt {name} vor.
+1115|Möchtest du den bestehenden Eintrag überschreiben oder behalten?
+1116|Überschreiben
+1117|Bestehendes behalten
+1118|Dein Eintrag bleibt.
+1119|Heute
+1120|Gestern
+1121|Morgen
+1122|MAG ICH NICHT
+1123|Ohne {name}
+1124|Koriander
+1125|Pilze
+1126|Zwiebeln
+1127|Fleisch
+1128|Filter
+1129|VON
+1130|Noch nichts geteilt bekommen.
+1131|Hier gibt es nur den Filter nach Absender.
+1132|Fertig
+1133|Filter öffnen
+1134|Filter öffnen, {n, plural, one {# Filter gewählt} other {# Filter gewählt}}
+1135|Start {start} kg · jetzt {now} kg · {delta} kg seit 6. Okt.
+1136|Fortschritt
+1137|Fortschritt öffnen
+1138|Von {name}
+1139|Von (ohne Namen)
+1140|Jemand
+1141|Über einen geteilten Link geöffnet
+1142|Nur der Filter «{name}» ist aktiv. So siehst du das geteilte Rezept zuerst.
+1143|Nur der Filter «{name}» ist aktiv. Geteilte Tage sind nur zur Ansicht, bis du einzelne Gerichte übernimmst.
+1144|Nur der Filter «{name}» ist aktiv. Die geteilte Liste kommt erst nach deiner Bestätigung auf deine Liste.
+1145|Der Filter «{name}» ist pausiert, du siehst alle Rezepte. Tippe auf den Filter, um ihn wieder einzuschalten.
+1146|Der Filter «{name}» ist pausiert, du siehst deinen ganzen Plan. Tippe auf den Filter, um ihn wieder einzuschalten.
+1147|Der Filter «{name}» ist pausiert, du siehst deine ganze Liste. Tippe auf den Filter, um ihn wieder einzuschalten.
+1148|Sprache der App: {name}
+1149|Sprache der App
+1150|Zweitsprache für Lebensmittel: {name}
+1151|Zweitsprache für Lebensmittel: aus
+1152|Nur für Namen von Lebensmitteln
+1153|Keine Zweitsprache
+1154|Zweitsprache für Lebensmittel
+1155|Zeigt Zutaten und Einkaufsposten zusätzlich in dieser Sprache, zum Beispiel Brokkoli / Brócolis. Rezepttitel, Schritte und die übrige App bleiben in der Sprache der App.
+1156|Der Umschalter oben rechts erscheint nur dort, wo die Zweitsprache sichtbar ist: Rezepte, Rezept-Detail und Einkaufsliste.
+1157|Geteilte Einkaufsliste
+1158|In die Einkaufsliste übernehmen
+1159|Liste entfernen
+1160|{n, plural, =0 {Nichts geändert.} one {# Position übernommen.} other {# Positionen übernommen.}}
+1161|{n, plural, one {# unbekannte Zutat übersprungen.} other {# unbekannte Zutaten übersprungen.}}
+1162|Liste teilen
+1163|Deine Liste ist leer, es gibt nichts zu teilen.
+1164|{from} hat etwas mit dir geteilt
+1165|Es ist auf diesem Gerät gespeichert. Nach der Einrichtung öffnen wir es direkt.
+1166|Plan
+1167|Tag für Tag, ab heute. Nach oben scrollen für frühere Tage.
+1168|Noch nichts geplant
+1169|Frühere Tage laden
+1170|Weitere Tage laden
+1171|Nur Ansicht
+1172|Übernehmen
+1173|{name} ({slot}) in deinen Plan übernehmen
+1174|Übernommen
+1175|Bei dir: {name}
+1176|Tag entfernen
+1177|Teilen
+1178|Plan ab {when} teilen
+1179|Plan teilen
+1180|Ab {when}
+1181|WIE VIELE TAGE?
+1182|Nur heute
+1183|1 Tag
+1184|{n} Tage
+1185|{n, plural, =0 {Keine Gerichte an diesem Tag.} one {# Gericht} other {# Gerichte}}
+1186|{a} bis {b} · {n, plural, =0 {keine Gerichte} one {# Gericht} other {# Gerichte}}
+1187|In diesem Zeitraum ist nichts geplant.
+1188|Weiter
+1189|In die Einkaufsliste übernehmen?
+1190|Deine Liste hat bereits {mine} {name}, die geteilte Liste ({from}) hat {theirs}
+1191|{amt} {name} behalten
+1192|Es wird nichts addiert.
+1193|Zusätzlich, {amt} {name}
+1194|Zusammen {sum}, mit {theirs} aus der geteilten Liste
+1195|Ohne Rückfrage dazu: {names}.
+1196|Übernehmen
+1197|Keine geteilten Rezepte, die zu den Filtern passen.
+1198|Keine geteilten Tage von diesem Absender.
+1199|Keine geteilten Listen von diesem Absender.
+1200|Du hast schon eine neuere Fassung. Es wurde nichts geändert.
+1201|Neue Fassung gespeichert.
+1202|Entfernen
+1203|Wirklich entfernen?
+1204|Möchtest du {what} ({from}) wirklich entfernen?
+1205|Nur auf diesem Gerät. Was du schon übernommen hast, bleibt.
+1206|das Rezept «{name}»
+1207|die Einkaufsliste
+1208|den geteilten Tag {when}
+1209|Entfernt.
+1210|Rezept
+1211|Zutaten für {portions}
+1212|Zubereitungsschritte sind im Prototyp nicht hinterlegt.
+1213|Dieses Rezept gibt es in dieser Version nicht.
+1214|Plan für {n} Tage teilen
+1215|Einkaufsliste · {n, plural, one {# Position} other {# Positionen}}
+1216|Einkaufsliste teilen
+1217|Einkaufsliste:
+1218|In den Plan übernehmen
+1219|TAG
+1220|MAHLZEIT
+1221|belegt
+1222|Übernehmen
+1223|{name}: {when}, {slot}.
+1224|Letztes Foto
+1225|Plan
+1226|Einkaufsliste teilen
