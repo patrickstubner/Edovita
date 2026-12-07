@@ -1,3 +1,19 @@
+# Sicherheitsprüfung v5.6-e (7. Dezember 2026, America/Fortaleza) – Variante E: Empfang ohne Inbox (Prototyp, Draft-PR #125, nicht deployt)
+
+**Basis:** `main` `f4d4522`. **Umfang:** neu `receive-e.js`, `receive-e.css`; geändert `share-core.js` (Typ `list`, Empfangsspeicher, Bereich 2..7 Tage), `share-ui.js`, `app.js`, `index.html`, `build-worker.py`, Sprachdateien. **Methode:** Code-Review, 18 Node-Tests, Headless-Chrome-Läufe (Links für Rezept, Plan, Liste; Pausieren, Übernehmen, Entfernen), statische Suche nach `innerHTML`/`eval`/Inline-Styles.
+
+| # | Befund | Schwere | Status |
+|---|--------|---------|--------|
+| 1 | Absendername nicht geprüft; ohne Inbox fehlte der Hinweis. | Mittel (Produktrisiko) | Gemildert: eine kurze Zeile `sh.rx.unverified` im Banner des geteilten Links. |
+| 2 | Link wird jetzt sofort gespeichert (für das Onboarding). | Niedrig | OK: nur nach voller Prüfung; Speicher max. 30 Einträge, bei jedem Laden neu geprüft; Payload wird per `history.replaceState` aus der Adresse entfernt. Nichts wird ohne Bestätigung in Plan oder Liste geschrieben. |
+| 3 | Neuer Typ `list` (Einkaufsliste). | Niedrig | OK: nur Schlüssel `i,a,u`; Zutat-ID per Muster, Einheit nur g/ml/pc, Menge > 0, eine Nachkommastelle, ≤ 100000; max. 40 Zeilen, keine Doppelten. Unbekannte Zutaten werden beim Übernehmen übersprungen. |
+| 4 | Plan-Bereich: `week` akzeptierte 1..7 Tage (Zwischenstand). | Niedrig | Behoben: `week` nur 2..7 Tage, einzelner Tag als `day`; Tests ergänzt. |
+| 5 | Eigener Plan (`edovita.plan.v2`) aus localStorage. | Niedrig | OK: max. 400 Tage, ISO-Datum, bekannte Rezepte, Portionen 1–8, sonst Demo-Plan. |
+| 6 | `#/rezept?r=` aus der Adresse. | Niedrig | OK: nur `[a-z0-9_]{1,40}` und im Katalog vorhanden. |
+| 7 | DOM/CSP. | – | OK: kein `innerHTML`/`eval`, keine Inline-Styles, keine Netzwerkaufrufe, CSP unverändert. |
+
+**Rest:** Alles liegt unverschlüsselt im localStorage des Geräts (nur Demo-Daten). Signierte Absender bleiben eine offene Produktentscheidung.
+
 # Sicherheitsprüfung v5.5-share (28. November 2026, Europe/Zurich) – Teilen von Rezepten und Plänen (Prototyp, lokal, nicht deployt)
 
 **Basis:** `main` `ae06d69e`.

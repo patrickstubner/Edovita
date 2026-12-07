@@ -1,6 +1,19 @@
 # Edovita – Klick-Prototyp v5
 Statischer, mobile-first Klick-Prototyp (HTML/CSS/Vanilla-JS, keine Laufzeit-Abhängigkeiten, keine echten Daten). Einstieg: **`index.html`** (Startbildschirm `#/start`). Für Töne über einen lokalen Server öffnen (z. B. `python3 -m http.server`), per Doppelklick geht alles ausser Audio je nach Browser.
 
+## v5.6-e – Variante E: Empfang ohne Inbox (7.12.2026, Branch `proto/variant-e-receive-filters`, Draft-PR #125, nicht deployt)
+
+**Basis:** `main` `f4d4522`.
+
+- **Kein Posteingang:** Empfangene Rezepte, Plantage und Einkaufslisten erscheinen in Rezepte, Plan und Einkaufsliste. Neue Dateien `receive-e.js`, `receive-e.css`.
+- **Filter-Symbol + Chips** (Rezepte: Mahlzeit, Eigenschaften, Mag ich nicht, Von …; Plan und Einkauf: nur Von …). Chip-Text antippen pausiert jeden Filtertyp (durchgestrichen), X entfernt ihn.
+- **Geteilter Link:** wird sofort auf dem Gerät gespeichert (übersteht das Onboarding) und öffnet das Geteilte mit nur dem Filter «Von <Name>». Das Banner hat einen eigenen Text, wenn dieser Filter pausiert ist, und eine kurze Zeile «Dieser Name ist nicht geprüft …».
+- **Übernehmen:** Rezept in den Plan (Tag + Mahlzeit); geteilter Plan Gericht für Gericht (Überschreiben / Bestehendes behalten); Einkaufsliste mit Mengenfrage (4 Eier behalten oder 8). Entfernen fragt «Wirklich entfernen?».
+- **Unendlicher Plan** als eigener Tab (Heute, Rezepte, Plan, Profil). Plan teilen: nur heute oder 2–7 Tage (`week`-Nutzlast nur 2..7 Tage).
+- **Fortschritt von Heute aus** (Karte auf Heute, zurück zu Heute, Tab Heute bleibt aktiv). **Ehrliche Daten:** «heute» ist das echte Datum, Start 6. Okt. (80.5 kg), Gewichtsänderung ab Start, Foto vom 3. Nov. heisst «Letztes Foto».
+- **Zweitsprache** nur für Lebensmittelnamen (Katalog, nie maschinell), Umschalter nur auf Rezepte, Rezept-Detail und Einkaufsliste; Einstellung auch unter Profil → Sprache.
+- Tests: `node --test tests/share-core.test.mjs` (18). Screenshots `screenshots/e-01` bis `e-20`.
+
 ## v5.5-share – Rezepte und Pläne teilen (28.11.2026, lokal auf Branch `proto/share-recipes-plans`, nicht deployt)
 
 **Basis:** `main` `ae06d69e`.

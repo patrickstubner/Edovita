@@ -22,3 +22,7 @@
 | `_headers`, `worker.tpl.mjs`, `build-worker.py` | Auslieferung als Cloudflare Worker (das erzeugte `worker.mjs` ist nicht eingecheckt) |
 
 Nicht eingecheckt: `worker.mjs` (Build-Artefakt, 2,2 MB) und `shots/` (alte Screenshots, 15 MB).
+
+## Variante E (Draft, Dezember 2026)
+
+Auf dem Branch `proto/variant-e-receive-filters` zeigt der Prototyp Variante E: Empfang ohne Inbox (Filter «Von <Name>», Übernehmen mit Rückfragen), unendlicher Plan als Tab, Fortschritt von Heute aus, Zweitsprache nur für Lebensmittel. Details in `ENTWICKLUNG.md` (v5.6-e) und `SECURITY.md`; neue Dateien `receive-e.js`, `receive-e.css`.
