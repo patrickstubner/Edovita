@@ -748,7 +748,7 @@
   function rlist() {
     var f = RECIPES.filter(function (r) {
       // Variant E: the Rezepte filters (meal, properties, "Mag ich nicht", "Von <Person>") live in receive-e.js.
-      if (window.EdoFilters && !window.EdoFilters.recipeOk({ id: r.id, meal: r.meal, min: r.min, p: r.p, has: r.has, saved: !!state.saved[r.id] })) return false;
+      if (window.EdoFilters && !window.EdoFilters.recipeOk({ id: r.id, meal: r.meal, min: r.min, p: r.p, kcal: r.kcal, cui: r.cui, has: r.has, saved: !!state.saved[r.id] })) return false;
       return allowed(r.has);
     }).sort(function (a, b) { return rscore(b) - rscore(a); });
     // Vielfalt: nie zweimal hintereinander dieselbe Küche, wenn eine Alternative da ist
@@ -823,7 +823,14 @@
       }
       box.appendChild(card);
     });
-    if (!ok.length) { var e = mk('div', 'card mint stack'); e.appendChild(mk('b', '', T('recipe.none.title'))); e.appendChild(mk('p', '', T('recipe.none.text'))); box.appendChild(e); }
+    if (!ok.length) {
+      // Variant E filters v2: when filters cause the empty list, say so and offer one reset button.
+      var byFilter = !!(window.EdoFilters && window.EdoFilters.anyActive && window.EdoFilters.anyActive());
+      var e = mk('div', 'card mint stack'); e.setAttribute('role', 'status');
+      e.appendChild(mk('b', '', T(byFilter ? 'ef.none.title' : 'recipe.none.title'))); e.appendChild(mk('p', '', T(byFilter ? 'ef.none.text' : 'recipe.none.text')));
+      if (byFilter) { var rb = mk('button', 'btn line', T('ef.none.reset')); rb.type = 'button'; rb.setAttribute('data-e-reset', 'rezepte'); e.appendChild(rb); }
+      box.appendChild(e);
+    }
     var info = $('#recipeInfo'), act = activePrefs(), hidden = RECIPES.length - RECIPES.filter(function (r) { return allowed(r.has); }).length;
     info.textContent = ''; info.classList.toggle('ok', act.length > 0);
     info.appendChild(icon(act.length ? 'check' : 'leaf'));

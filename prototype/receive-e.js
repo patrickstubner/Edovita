@@ -126,48 +126,76 @@
   window.EdoLang2 = { name: lang2Name, code: function () { return lang2; } };
 
   // ---------- filters ----------
-  var MEALS = ['all', 'breakfast', 'lunch', 'dinner', 'snack'];
-  var PROPS = ['fast', 'protein', 'saved'];
-  var DISLIKES = ['cilantro', 'mushrooms', 'onion', 'meat']; // same tags as the app's RecipesPage
-  var PROP_KEY = { fast: 'rezepte.schnell_bis_15_min', protein: 'rezepte.eiweissreich', saved: 'rezepte.gemerkt' };
-  var MEAL_KEY = { all: 'rezepte.alle', breakfast: 'heute.fruhstuck', lunch: 'heute.mittagessen', dinner: 'heute.abendessen', snack: 'meal.snack' };
-  function emptyFilters() { return { meal: 'all', props: {}, dis: {}, from: null, paused: {}, landing: null }; }
+  // Recipes: filter model v2 in filter-core.js (FILTERS-SPEC.md, refs #129). Plan and Shopping list: «From <name>» only.
+  var Core = window.EdoFilterCore, FACETS = window.EdoRecipeFacets || {};
+  var NO_FACETS = { f: [], d: [], a: [] };
+  var RF = 'rf|'; // chip-key prefix for recipe filters owned by filter-core.js
+  var EXCL_STORE = 'edovita.filters.exclusions.v1';
+  var EXCL_MAX = 2048; // bytes; the allow-listed payload is far smaller
+  function emptyFilters() { return { rf: Core.empty(), from: null, paused: {}, landing: null }; }
+  function loadExclusions() {
+    var raw = storage.getItem(EXCL_STORE);
+    if (!raw || raw.length > EXCL_MAX) { if (raw) storage.removeItem(EXCL_STORE); return Core.empty(); }
+    var parsed;
+    try { parsed = JSON.parse(raw); } catch (e) { storage.removeItem(EXCL_STORE); return Core.empty(); }
+    return Core.exclusionsOnly(Core.sanitize(parsed));
+  }
+  function saveExclusions() {
+    var s = Core.exclusionsOnly(F.rezepte.rf);
+    if (Core.isEmpty(s)) { storage.removeItem(EXCL_STORE); return; }
+    var json = JSON.stringify({ v: 1, tri: s.tri, allergen: s.allergen });
+    if (json.length > EXCL_MAX) return;
+    storage.setItem(EXCL_STORE, json);
+  }
   var F = { rezepte: emptyFilters(), plan: emptyFilters(), einkauf: emptyFilters() };
-  var isPaused = function (f, key) { return !!f.paused[key]; };
+  F.rezepte.rf = loadExclusions();
+  var isPaused = function (f, key) { return key.indexOf(RF) === 0 ? !!f.rf.paused[key.slice(RF.length)] : !!f.paused[key]; };
   var fromOn = function (f) { return f.from !== null && !isPaused(f, 'from'); };
-  // Chip list for one screen: { key, label }
+  var WITH_OWN = ['legumes'];
+  var MEAL_SHORT = function (m) { return T('ef.meal.short.' + m); };
+  function rfLabel(c) {
+    if (c.type === 'meal') return c.ids.map(MEAL_SHORT).join(' + ');
+    if (c.type === 'region') return c.ids.map(function (r) { return T('ef.region.' + r); }).join(' + ');
+    if (c.type === 'kcal') return T('ef.kcal.chip', { n: c.ids[0] });
+    if (c.type === 'time') return T('ef.time.chip', { n: c.ids[0] });
+    if (c.type === 'prop') return T('ef.prop.' + c.ids[0]);
+    var name = T(c.type === 'allergen' ? 'ef.alg.' + c.ids[0] : 'ef.item.' + c.ids[0]);
+    if (c.mode === 'in' && WITH_OWN.indexOf(c.ids[0]) !== -1) return T('ef.with.' + c.ids[0]); // German dative plural
+    return T(c.mode === 'out' ? 'ef.without' : 'ef.with', { name: name });
+  }
+  // Chip list for one screen: { key, label, mode }
   function chipsOf(screen) {
     var f = F[screen], out = [];
-    if (screen === 'rezepte') {
-      if (f.meal !== 'all') out.push({ key: 'meal', label: T(MEAL_KEY[f.meal]) });
-      PROPS.forEach(function (p) { if (f.props[p]) out.push({ key: 'prop:' + p, label: T(PROP_KEY[p]) }); });
-      DISLIKES.forEach(function (d) { if (f.dis[d]) out.push({ key: 'dis:' + d, label: T('e.dis.chip', { name: T('e.dis.' + d) }) }); });
-    }
-    if (f.from !== null) out.push({ key: 'from', label: senderLabel(f.from) });
+    if (screen === 'rezepte') Core.chips(f.rf).forEach(function (c) { out.push({ key: RF + c.key, label: rfLabel(c), mode: c.mode }); });
+    if (f.from !== null) out.push({ key: 'from', label: senderLabel(f.from), mode: 'in' });
     return out;
+  }
+  function togglePauseKey(screen, key) {
+    var f = F[screen];
+    if (key.indexOf(RF) === 0) Core.togglePause(f.rf, key.slice(RF.length));
+    else if (f.paused[key]) delete f.paused[key]; else f.paused[key] = true;
   }
   function removeFilter(screen, key) {
     var f = F[screen];
+    if (key.indexOf(RF) === 0) { Core.remove(f.rf, key.slice(RF.length)); if (screen === 'rezepte') saveExclusions(); return; }
     delete f.paused[key];
-    if (key === 'meal') f.meal = 'all';
-    else if (key.indexOf('prop:') === 0) delete f.props[key.slice(5)];
-    else if (key.indexOf('dis:') === 0) delete f.dis[key.slice(4)];
-    else if (key === 'from') { f.from = null; f.landing = null; }
+    if (key === 'from') { f.from = null; f.landing = null; }
+  }
+  function resetFilters(screen) { var f = F[screen]; f.rf = Core.empty(); f.from = null; f.landing = null; f.paused = {}; if (screen === 'rezepte') saveExclusions(); }
+  // r from app.js: { id, meal, min, p, kcal, cui, has, saved }; facets come from data/recipe-facets.js (app catalog).
+  function facetRecipe(r) {
+    var x = has(FACETS, r.id) ? FACETS[r.id] : NO_FACETS;
+    return { meal: r.meal, kcal: r.kcal, min: r.min, p: r.p, cui: r.cui, saved: !!r.saved, f: x.f, d: x.d, a: x.a };
   }
   // Recipe predicate used by app.js rlist(): paused filters are ignored, removed ones are gone.
-  function recipeOk(r) {
+  function recipeOk(r, state, from) {
     var f = F.rezepte;
-    if (f.meal !== 'all' && !isPaused(f, 'meal') && r.meal !== f.meal) return false;
-    if (f.props.fast && !isPaused(f, 'prop:fast') && r.min > 15) return false;
-    if (f.props.protein && !isPaused(f, 'prop:protein') && r.p < 30) return false;
-    if (f.props.saved && !isPaused(f, 'prop:saved') && !r.saved) return false;
-    for (var i = 0; i < DISLIKES.length; i++) {
-      var d = DISLIKES[i];
-      if (f.dis[d] && !isPaused(f, 'dis:' + d) && r.has.indexOf(d) !== -1) return false;
-    }
-    if (fromOn(f) && !receivedRecipeFrom(r.id, f.from)) return false;
+    if (!Core.matches(facetRecipe(r), state || f.rf)) return false;
+    var name = from === undefined ? (fromOn(f) ? f.from : null) : from;
+    if (name !== null && !receivedRecipeFrom(r.id, name)) return false;
     return true;
   }
+  function anyRecipeFilter() { return !Core.isEmpty(F.rezepte.rf) || F.rezepte.from !== null; }
   function receivedRecipeFrom(id, name) {
     return receivedOf(['recipe']).some(function (e) { return e.value.r === id && (name === null || senderOf(e) === name); });
   }
@@ -177,7 +205,7 @@
     var c = mk('span', 'chip sm e-from'); c.appendChild(icon('users', 's')); c.appendChild(document.createTextNode(' ' + senderLabel(senderOf(e))));
     return c;
   }
-  window.EdoFilters = { recipeOk: recipeOk, recipeBadge: recipeBadge };
+  window.EdoFilters = { recipeOk: function (r) { return recipeOk(r); }, recipeBadge: recipeBadge, anyActive: anyRecipeFilter };
 
   // ---------- dialogs (same pattern as share-ui.js: focus trap, Escape, #app inert) ----------
   var dlg = null;
@@ -238,6 +266,7 @@
     return out;
   }
   function openFilterSheet(screen, opener) {
+    if (screen === 'rezepte') { openRecipeSheet(opener); return; }
     var card = openDialog('eFilT', opener, true), f = F[screen];
     function chip(label, on, onClick) {
       var b = btn('fchip' + (on ? ' on' : ''), label); b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -252,21 +281,6 @@
     function draw() {
       card.textContent = '';
       var h = dialogHead(card, T('e.filter.title'), 'eFilT');
-      if (screen === 'rezepte') {
-        card.appendChild(group(T('rezepte.mahlzeit'), MEALS.map(function (m) {
-          return chip(T(MEAL_KEY[m]), f.meal === m && (m === 'all' || !isPaused(f, 'meal')), function () { f.meal = m; delete f.paused.meal; });
-        })));
-        card.appendChild(group(T('rezepte.eigenschaften_mehrere_moglich'), PROPS.map(function (p) {
-          return chip(T(PROP_KEY[p]), !!f.props[p] && !isPaused(f, 'prop:' + p), function () {
-            if (f.props[p] && !isPaused(f, 'prop:' + p)) removeFilter(screen, 'prop:' + p); else { f.props[p] = true; delete f.paused['prop:' + p]; }
-          });
-        })));
-        card.appendChild(group(T('e.dis.group'), DISLIKES.map(function (d) {
-          return chip(T('e.dis.' + d), !!f.dis[d] && !isPaused(f, 'dis:' + d), function () {
-            if (f.dis[d] && !isPaused(f, 'dis:' + d)) removeFilter(screen, 'dis:' + d); else { f.dis[d] = true; delete f.paused['dis:' + d]; }
-          });
-        })));
-      }
       var senders = sendersFor(screen);
       var fromNodes = senders.map(function (n) {
         return chip(senderLabel(n), f.from === n && !isPaused(f, 'from'), function () {
@@ -276,7 +290,7 @@
       var g = group(T('e.filter.from'), fromNodes);
       if (!senders.length) g.appendChild(mk('p', 'cap', T('e.filter.from.none')));
       card.appendChild(g);
-      if (screen !== 'rezepte') card.appendChild(mk('p', 'cap', T('e.filter.only.from')));
+      card.appendChild(mk('p', 'cap', T('e.filter.only.from')));
       var done = btn('btn', T('e.filter.done')); done.addEventListener('click', function () { closeDialog(); });
       card.appendChild(done);
       return h;
@@ -284,27 +298,136 @@
     draw().focus();
   }
 
+  // Recipes: full filter sheet. Edits go to a draft; «Show N recipes» applies, X / Escape / backdrop discard.
+  // Chips update in place (no re-render) so focus stays on the tapped chip.
+  function openRecipeSheet(opener) {
+    var f = F.rezepte, draft = Core.clone(f.rf), draftFrom = f.from, fromPaused = isPaused(f, 'from');
+    var card = openDialog('eFilT', opener, true);
+    card.classList.add('ef-sheet');
+    var refreshers = [], applyBtn, liveCount;
+    var all = A.recipes().filter(function (r) { return A.recipeAllowed(r.id); });
+    function countNow() {
+      var from = draftFrom !== null && !fromPaused ? draftFrom : null;
+      return all.filter(function (r) { r.saved = A.isSaved(r.id); return recipeOk(r, draft, from); }).length;
+    }
+    function refresh() {
+      refreshers.forEach(function (fn) { fn(); });
+      var n = countNow();
+      applyBtn.textContent = T('ef.apply', { n: n });
+      applyBtn.classList.toggle('ef-zero', n === 0);
+      liveCount.textContent = T('ef.live', { n: n });
+    }
+    // kind: 'toggle' (aria-pressed) or 'tri' (state in the accessible name and an icon)
+    function chip(label, kind, getState, onTap, pausedKey) {
+      var b = btn('fchip ef-chip'), ic = mk('span', 'ef-ic'), tx = mk('span', '', label);
+      b.appendChild(ic); b.appendChild(tx);
+      function upd() {
+        var st = getState(), paused = !!(pausedKey && st && draft.paused[pausedKey]);
+        b.classList.toggle('on', st === true || st === 'in');
+        b.classList.toggle('out', st === 'out');
+        b.classList.toggle('paused', paused);
+        ic.textContent = '';
+        if (st === 'in' || st === true) ic.appendChild(icon('check', 's'));
+        else if (st === 'out') ic.appendChild(icon('x', 's'));
+        var suffix = paused ? ' (' + T('ef.paused') + ')' : '';
+        if (kind === 'tri') { b.removeAttribute('aria-pressed'); b.setAttribute('aria-label', T('ef.tri.aria', { name: label, state: T('ef.tri.state.' + (st || 'none')) }) + suffix); }
+        else { b.setAttribute('aria-pressed', st ? 'true' : 'false'); if (suffix) b.setAttribute('aria-label', label + suffix); else b.removeAttribute('aria-label'); }
+      }
+      b.addEventListener('click', function () { onTap(); refresh(); });
+      refreshers.push(upd); upd();
+      return b;
+    }
+    function group(name, nodes, hint) {
+      var g = mk('section', 'e-fgroup'), id = 'efg' + (group.n = (group.n || 0) + 1), h = mk('h3', 'grph', name);
+      h.id = id; g.appendChild(h);
+      if (hint) g.appendChild(mk('p', 'cap ef-hint', hint));
+      var w = mk('div', 'filters'); w.setAttribute('role', 'group'); w.setAttribute('aria-labelledby', id);
+      nodes.forEach(function (n) { w.appendChild(n); }); g.appendChild(w); return g;
+    }
+    var head = dialogHead(card, T('e.filter.title'), 'eFilT');
+    liveCount = mk('p', 'ef-live'); liveCount.setAttribute('role', 'status'); liveCount.setAttribute('aria-live', 'polite');
+    var body = mk('div', 'ef-body');
+    body.appendChild(liveCount);
+    body.appendChild(group(T('ef.g.meal'), Core.MEALS.map(function (m) {
+      return chip(T('ef.meal.' + m), 'toggle', function () { return !!draft.meal[m]; }, function () { Core.toggleMeal(draft, m); }, 'meal');
+    }), T('ef.g.meal.hint')));
+    body.appendChild(group(T('ef.g.kcal'), Core.KCAL.map(function (n) {
+      return chip(T('ef.kcal.chip', { n: n }), 'toggle', function () { return draft.kcal === n; }, function () { Core.setKcal(draft, n); }, 'kcal');
+    })));
+    body.appendChild(group(T('ef.g.time'), Core.TIME.map(function (n) {
+      return chip(T('ef.time.chip', { n: n }), 'toggle', function () { return draft.time === n; }, function () { Core.setTime(draft, n); }, 'time');
+    })));
+    body.appendChild(group(T('ef.g.prop'), Core.PROPS.map(function (p) {
+      return chip(T('ef.prop.' + p), 'toggle', function () { return !!draft.prop[p]; }, function () { Core.toggleProp(draft, p); }, 'prop:' + p);
+    })));
+    Core.TRI_GROUPS.forEach(function (g, gi) {
+      body.appendChild(group(T('ef.g.' + g.id), g.items.map(function (i) {
+        return chip(T('ef.item.' + i), 'tri', function () { return draft.tri[i] || null; }, function () { Core.cycleTri(draft, i); }, 'tri:' + i);
+      }), gi === 0 ? T('ef.tri.hint') : null));
+    });
+    body.appendChild(group(T('ef.g.allergen'), Core.ALLERGENS.map(function (a) {
+      return chip(T('ef.alg.' + a), 'tri', function () { return draft.allergen[a] ? 'out' : null; }, function () { Core.toggleAllergen(draft, a); }, 'allergen:' + a);
+    }), T('ef.alg.hint')));
+    body.appendChild(group(T('ef.g.region'), Core.REGION_IDS.map(function (r) {
+      return chip(T('ef.region.' + r), 'toggle', function () { return !!draft.region[r]; }, function () { Core.toggleRegion(draft, r); }, 'region');
+    })));
+    var senders = sendersFor('rezepte');
+    var fg = group(T('e.filter.from'), senders.map(function (n) {
+      return chip(senderLabel(n), 'toggle', function () { return draftFrom === n && !fromPaused; }, function () {
+        if (draftFrom === n && !fromPaused) draftFrom = null; else { draftFrom = n; fromPaused = false; }
+      });
+    }));
+    if (!senders.length) fg.appendChild(mk('p', 'cap', T('e.filter.from.none')));
+    body.appendChild(fg);
+    card.appendChild(body);
+    var foot = mk('div', 'ef-foot'), reset = btn('btn line', T('ef.reset'));
+    applyBtn = btn('btn');
+    reset.addEventListener('click', function () { draft = Core.empty(); draftFrom = null; fromPaused = false; refresh(); });
+    applyBtn.addEventListener('click', function () {
+      f.rf = draft;
+      if (draftFrom !== f.from || (draftFrom !== null && !fromPaused && isPaused(f, 'from'))) {
+        if (draftFrom === null) removeFilter('rezepte', 'from'); else { f.from = draftFrom; delete f.paused.from; }
+      }
+      saveExclusions();
+      closeDialog(); renderAll();
+    });
+    foot.appendChild(reset); foot.appendChild(applyBtn); card.appendChild(foot);
+    refresh();
+    head.focus();
+  }
+
   // ---------- chips at the top of a screen ----------
+  var CHIP_MAX = 4; // more chips collapse into one «+N» button that opens the sheet
   function renderChips(screen) {
     var host = $('[data-e-chips="' + screen + '"]'); if (!host) return;
     host.textContent = '';
-    var f = F[screen];
-    chipsOf(screen).forEach(function (c) {
-      var paused = isPaused(f, c.key);
-      var w = mk('span', 'e-chip' + (paused ? ' paused' : ''));
+    var list = chipsOf(screen), shown = list.length > CHIP_MAX + 1 ? list.slice(0, CHIP_MAX) : list;
+    shown.forEach(function (c) {
+      var paused = isPaused(F[screen], c.key);
+      var w = mk('span', 'e-chip' + (paused ? ' paused' : '') + (c.mode === 'out' ? ' out' : ''));
       var t = btn('e-chip-t', c.label);
       t.setAttribute('aria-pressed', paused ? 'false' : 'true');
       t.setAttribute('aria-label', T(paused ? 'e.chip.resume' : 'e.chip.pause', { name: c.label }));
-      t.addEventListener('click', function () { if (f.paused[c.key]) delete f.paused[c.key]; else f.paused[c.key] = true; renderAll(); });
+      t.addEventListener('click', function () { togglePauseKey(screen, c.key); renderAll(); });
       var x = btn('e-chip-x'); x.setAttribute('aria-label', T('e.chip.remove', { name: c.label })); x.appendChild(icon('x', 's'));
       x.addEventListener('click', function () { removeFilter(screen, c.key); renderAll(); var fb = $('[data-e-filter="' + screen + '"]'); if (fb) fb.focus({ preventScroll: true }); });
       w.appendChild(t); w.appendChild(x); host.appendChild(w);
     });
-    var fb = $('[data-e-filter="' + screen + '"]');
+    if (shown.length < list.length) {
+      var more = btn('e-chip-more', T('ef.more', { n: list.length - shown.length }));
+      more.setAttribute('data-e-filter', screen);
+      more.setAttribute('aria-label', T('ef.more.aria', { n: list.length - shown.length }));
+      host.appendChild(more);
+    }
+    var fb = $('[data-e-filter="' + screen + '"].e-filterbtn');
     if (fb) {
-      var n = chipsOf(screen).length;
-      fb.setAttribute('aria-label', n ? T('e.filter.open.n', { n: n }) : T('e.filter.open'));
+      var n = list.filter(function (c) { return !isPaused(F[screen], c.key); }).length;
+      fb.setAttribute('aria-label', list.length ? T('e.filter.open.n', { n: n }) : T('e.filter.open'));
       fb.classList.toggle('on', n > 0);
+      var badge = fb.querySelector('.e-fbadge');
+      if (!badge) { badge = mk('span', 'e-fbadge'); badge.setAttribute('aria-hidden', 'true'); fb.appendChild(badge); }
+      badge.textContent = n ? String(n) : '';
+      badge.hidden = !n;
     }
   }
   // QR / share-link hint: reflects whether the sender filter is active, paused or gone.
@@ -350,7 +473,7 @@
     box.hidden = false;
     var list = receivedOf(['recipe']).filter(function (e) {
       var r = RECIPES[e.value.r];
-      return r && senderOf(e) === f.from && recipeOk({ id: r.id, meal: r.meal, min: r.min, p: r.p, has: r.has, saved: A.isSaved(r.id) });
+      return r && senderOf(e) === f.from && recipeOk({ id: r.id, meal: r.meal, min: r.min, p: r.p, kcal: r.kcal, cui: r.cui, has: r.has, saved: A.isSaved(r.id) });
     });
     if (f.landing) list.sort(function (a, b) { return (b.sid === f.landing) - (a.sid === f.landing); });
     list.forEach(function (e, i) { box.appendChild(recipeCard(e, i === 0)); });
@@ -957,9 +1080,10 @@
     renderLangCluster();
   }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-e-filter], #eShareList') : null;
+    var t = e.target.closest ? e.target.closest('[data-e-filter], [data-e-reset], #eShareList') : null;
     if (openMenu && !(e.target.closest && e.target.closest('#eLang'))) { openMenu = null; renderLangCluster(); }
     if (!t) return;
+    if (t.hasAttribute('data-e-reset')) { var rs = t.getAttribute('data-e-reset'); if (has(F, rs)) { resetFilters(rs); renderAll(); var fb0 = $('[data-e-filter="' + rs + '"].e-filterbtn'); if (fb0) fb0.focus({ preventScroll: true }); } return; }
     if (t.hasAttribute('data-e-filter')) { var sc = t.getAttribute('data-e-filter'); if (has(F, sc)) openFilterSheet(sc, t); return; }
     if (t.id === 'eShareList') {
       var tg = listTarget();

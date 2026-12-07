@@ -1,6 +1,17 @@
 # Edovita – Klick-Prototyp v5
 Statischer, mobile-first Klick-Prototyp (HTML/CSS/Vanilla-JS, keine Laufzeit-Abhängigkeiten, keine echten Daten). Einstieg: **`index.html`** (Startbildschirm `#/start`). Für Töne über einen lokalen Server öffnen (z. B. `python3 -m http.server`), per Doppelklick geht alles ausser Audio je nach Browser.
 
+## v5.6-e-filters – Recipe filters v2 (7 Dec 2026, branch `proto/recipe-filters-v2`, draft, not deployed)
+
+**Base:** `main` (this branch). **Refs:** [#129](https://github.com/patrickstubner/Edovita/issues/129). **Spec:** `FILTERS-SPEC.md`. **UI stays German.**
+
+- **Filter icon + badge + compact chips** above the recipe list. The icon opens a nearly full-height bottom sheet with all groups. Selected filters show as small chips (include green, exclude red). Tapping the chip text pauses it (struck through); X removes it. From a sixth chip onwards the bar shows four chips plus «+N».
+- **More filters, include or exclude.** Meal is multi-select (lunch and dinner can be on together). Calories (up to 300 / 400 / 500 / 600 kcal) and time (up to 15 / 30 min) are single-choice upper limits. Properties (vegetarian, vegan, high protein, saved) are AND. Ingredient groups are tri-state (neutral / with / without): meat–fish–protein, sides, taste (onions kept). Allergens are exclude-only and strict (`allergensToCheck` counts as present). Cuisine uses four regions.
+- **Combinatorics:** OR within a group, AND across groups; excludes always remove. Pure model in `filter-core.js` with 14 Node tests. Facets for the 15 prototype recipes are generated from the 200-recipe app catalog (`tools/build-recipe-facets.py`).
+- **Empty result** has its own copy and a «Reset all filters» button. The sheet footer shows the match count («Show N recipes» or «No matches – apply anyway»). Close, Escape and the backdrop discard a draft; Apply commits it.
+- **Persistence (default):** only exclusions (allergies and «Ohne …») are stored on the device in `edovita.filters.exclusions.v1`, through `sanitize` + `exclusionsOnly`. Meal, calories, time, includes, cuisine, sender and paused flags stay in the session.
+- **Unchanged:** sender filter on Recipes, Plan and Shopping list; no `src/` changes; CSP, no new dependencies, no `innerHTML`, no inline styles.
+
 ## v5.6-e – Variant E: receive shares in place (7 Dec 2026, branch `proto/variant-e-receive-filters`, draft PR #125, not deployed)
 
 **Base:** `main` `f4d4522`.

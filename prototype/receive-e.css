@@ -110,3 +110,28 @@
 .e-landing .e-unverified{display:block;margin-top:4px;font-size:13px;line-height:1.35;color:var(--t2)}
 /* Topbar screens with both switchers (Einkauf, Rezept-Detail): the title row starts below the switchers instead of being squeezed */
 #app.e-has-lang2 .screen.active > .screen-body > .topbar:first-child,#app.e-has-lang2 .screen.active > .topbar:first-child{padding-right:0;padding-top:50px}
+
+/* Recipe filters v2 (refs #129, FILTERS-SPEC.md): count badge, «+N» overflow, exclude chips, full-height sheet */
+.e-fbadge{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--p);color:var(--on-p);font-size:12px;font-weight:800;line-height:20px;text-align:center}
+.e-fbadge[hidden]{display:none}
+.e-chip.out:not(.paused){background:var(--bad-bg);color:var(--bad-t);border-color:var(--bad-t)}
+.e-chip.out:not(.paused) .e-chip-x{border-left-color:rgba(122,31,26,.25)}
+.e-chip-more{min-width:44px;min-height:44px;padding:0 12px;border-radius:22px;background:var(--w);border:1.5px solid var(--b);font-weight:800;font-size:14px;color:var(--t2);flex:none}
+.sh-card.ef-sheet{height:94dvh;padding-bottom:0;display:flex;flex-direction:column}
+.ef-sheet>*+*{margin-top:0}
+.ef-sheet .sh-head{flex:none;padding-bottom:8px;border-bottom:1px solid var(--b)}
+.ef-body{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:12px 2px 16px}
+.ef-body .e-fgroup + .e-fgroup{margin-top:18px}
+.ef-body .grph{margin:0;text-transform:uppercase}
+.ef-sheet .sh-share{min-width:44px;min-height:44px}
+.ef-body .filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ef-hint{margin-top:2px;font-size:14px}
+.ef-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.ef-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px}
+.ef-chip .ef-ic:empty{display:none}
+.ef-chip .ef-ic{display:inline-flex}
+.fchip.ef-chip.out{background:var(--bad-bg);border-color:var(--bad-t);color:var(--bad-t);text-decoration:line-through;text-decoration-thickness:2px}
+.fchip.ef-chip.paused{border-style:dashed;opacity:.75}
+.ef-foot{flex:none;display:grid;grid-template-columns:1fr 1.6fr;gap:10px;padding:12px 0 calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--b);background:var(--w)}
+.ef-foot .btn{margin:0;min-height:52px;font-size:16px;padding:0 12px;width:auto}
+.ef-foot .btn.ef-zero{background:var(--w);color:var(--t2);border-color:var(--b)}
