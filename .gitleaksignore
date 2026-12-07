@@ -1,0 +1,4 @@
+# False positives: localStorage key names (not secrets) in the first variant E commit; variables renamed in the next commit.
+aef82030111017571464170cd70da92b8d08551a:prototype/share-core.js:generic-api-key:327
+aef82030111017571464170cd70da92b8d08551a:prototype/receive-e.js:generic-api-key:63
+aef82030111017571464170cd70da92b8d08551a:prototype/receive-e.js:generic-api-key:110

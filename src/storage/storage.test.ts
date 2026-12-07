@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from '@rstest/core';
+import { afterEach, describe, expect, it, rstest } from '@rstest/core';
 import {
   DEFAULT_PROFILE,
   WEIGHT_LOG_MAX_ENTRIES,
@@ -54,6 +54,9 @@ function nextDbName(prefix: string): string {
 }
 
 afterEach(async () => {
+  if (rstest.isFakeTimers()) {
+    rstest.useRealTimers();
+  }
   window.localStorage.clear();
   while (createdDbs.length > 0) {
     const db = createdDbs.pop()!;
@@ -1601,192 +1604,201 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
   });
 
   it('L2: wipeAll clears all 8 tables atomically and rolls back completely on failure without clearing localStorage', async () => {
-    const dbName = nextDbName('e17b_l2_atomic_wipe');
-    const storage = createDexieStorage(dbName);
-    createdDbs.push(storage.db);
-
-    const today = todayLocalIso(fixedNow);
-    const seedSettings: Settings = {
-      uiLang: 'de',
-      secondLang: 'ja',
-      theme: 'dark',
-      sound: false,
-      hymn: 'H5',
-    };
-    const seedItem: ShoppingItem = {
-      id: 'oats__g',
-      food: asFoodId('oats'),
-      amount: 200,
-      unit: 'g',
-      qtyPlan: 200,
-      qtyExtra: 0,
-      qtyHave: 50,
-      state: 'open',
-      fromRecipes: [asRecipeId('birchermuesli')],
-      recipesPlan: [asRecipeId('birchermuesli')],
-      recipesExtra: [],
-      addedAt: fixedNow.toISOString(),
-    };
-    const seedPlan = {
-      days: 5,
-      items: [
-        {
-          id: 'pwipe01',
-          date: today,
-          slot: 'breakfast' as const,
-          recipeId: asRecipeId('birchermuesli'),
-          portions: 2,
-        },
-      ],
-    };
-
-    await storage.settings.set(seedSettings);
-    await storage.profile.set(sampleProfile, fixedNow);
-    await storage.journal.putWeight({ date: today, kg: 71.5 }, fixedNow);
-    await storage.shopping.upsert(seedItem);
-    await storage.ratings.setRating('birchermuesli', 5);
-    await storage.ratings.setSaved('birchermuesli', true);
-    await storage.plan.set(seedPlan, fixedNow);
-    const seededShare = await storage.shareHistory.recordShare({
-      kind: 'recipe',
-      tk: 'birchermuesli',
-      label: 'Person A',
-      from: 'Person X',
-      h: 'ab',
-      now: fixedNow.getTime(),
-    });
-    const seededSid = seededShare.entry?.sid ?? '';
-    window.localStorage.setItem('edovita.lang', 'de');
-    window.localStorage.setItem('unrelated.keep', 'yes');
-
-    // 1. Force error on the final table (plan.clear) inside wipeAll(storage, { db })
-    const origPlanClear = storage.db.plan.clear.bind(storage.db.plan);
-    storage.db.plan.clear = (() => {
-      throw new Error('SECRET_WIPE_PAYLOAD_LEAK');
-    }) as typeof storage.db.plan.clear;
-
+    // MemoryStorage.wipeAll snapshots via plan.get() without an injected now.
+    // Freeze only Date so coercePlan keeps seed items once the real calendar
+    // has moved past fixedNow (2026-11-29); leave async timers real for Dexie.
+    rstest.useFakeTimers({ toFake: ['Date'] });
+    rstest.setSystemTime(fixedNow);
     try {
-      await expect(wipeAll(storage, { db: storage.db })).rejects.toMatchObject({
-        code: 'storage.error.write',
-        message: 'storage.error.write',
+      const dbName = nextDbName('e17b_l2_atomic_wipe');
+      const storage = createDexieStorage(dbName);
+      createdDbs.push(storage.db);
+
+      const today = todayLocalIso(fixedNow);
+      const seedSettings: Settings = {
+        uiLang: 'de',
+        secondLang: 'ja',
+        theme: 'dark',
+        sound: false,
+        hymn: 'H5',
+      };
+      const seedItem: ShoppingItem = {
+        id: 'oats__g',
+        food: asFoodId('oats'),
+        amount: 200,
+        unit: 'g',
+        qtyPlan: 200,
+        qtyExtra: 0,
+        qtyHave: 50,
+        state: 'open',
+        fromRecipes: [asRecipeId('birchermuesli')],
+        recipesPlan: [asRecipeId('birchermuesli')],
+        recipesExtra: [],
+        addedAt: fixedNow.toISOString(),
+      };
+      const seedPlan = {
+        days: 5,
+        items: [
+          {
+            id: 'pwipe01',
+            date: today,
+            slot: 'breakfast' as const,
+            recipeId: asRecipeId('birchermuesli'),
+            portions: 2,
+          },
+        ],
+      };
+
+      await storage.settings.set(seedSettings);
+      await storage.profile.set(sampleProfile, fixedNow);
+      await storage.journal.putWeight({ date: today, kg: 71.5 }, fixedNow);
+      await storage.shopping.upsert(seedItem);
+      await storage.ratings.setRating('birchermuesli', 5);
+      await storage.ratings.setSaved('birchermuesli', true);
+      await storage.plan.set(seedPlan, fixedNow);
+      const seededShare = await storage.shareHistory.recordShare({
+        kind: 'recipe',
+        tk: 'birchermuesli',
+        label: 'Person A',
+        from: 'Person X',
+        h: 'ab',
+        now: fixedNow.getTime(),
       });
-      // 2. Also verify storage.wipeAll() path (no options.db) rolls back atomically
-      await expect(wipeAll(storage)).rejects.toMatchObject({
-        code: 'storage.error.write',
-        message: 'storage.error.write',
-      });
-    } finally {
-      storage.db.plan.clear = origPlanClear;
-    }
+      const seededSid = seededShare.entry?.sid ?? '';
+      window.localStorage.setItem('edovita.lang', 'de');
+      window.localStorage.setItem('unrelated.keep', 'yes');
 
-    // All 8 tables AND localStorage remain untouched after rollback
-    expect(await storage.settings.get()).toEqual(seedSettings);
-    expect(await storage.profile.getStored(fixedNow)).toEqual(sampleProfile);
-    expect(await storage.journal.listWeights(fixedNow)).toEqual([
-      { date: today, kg: 71.5 },
-    ]);
-    expect(await storage.shopping.list()).toEqual([seedItem]);
-    expect(await storage.ratings.listRatings()).toEqual({ birchermuesli: 5 });
-    expect(await storage.ratings.listSaved()).toEqual(['birchermuesli']);
-    expect(await storage.plan.get(fixedNow)).toEqual(seedPlan);
-    expect((await storage.shareHistory.get()).hist[0]?.sid).toBe(seededSid);
-    expect(window.localStorage.getItem('edovita.lang')).toBe('de');
+      // 1. Force error on the final table (plan.clear) inside wipeAll(storage, { db })
+      const origPlanClear = storage.db.plan.clear.bind(storage.db.plan);
+      storage.db.plan.clear = (() => {
+        throw new Error('SECRET_WIPE_PAYLOAD_LEAK');
+      }) as typeof storage.db.plan.clear;
 
-    // Without error, wipeAll(storage) clears all 8 tables and edovita.* localStorage
-    await wipeAll(storage);
-    expect(await storage.settings.get()).toEqual({
-      uiLang: 'en',
-      secondLang: null,
-      theme: 'system',
-      sound: true,
-      hymn: 'H1',
-    });
-    expect(await storage.profile.getStored(fixedNow)).toBeNull();
-    expect(await storage.journal.listWeights(fixedNow)).toEqual([]);
-    expect(await storage.shopping.list()).toEqual([]);
-    expect(await storage.ratings.listRatings()).toEqual({});
-    expect(await storage.ratings.listSaved()).toEqual([]);
-    expect(await storage.plan.get(fixedNow)).toEqual({ days: 5, items: [] });
-    expect(await storage.shareHistory.get()).toEqual(emptyShareHistory());
-    expect(window.localStorage.getItem('edovita.lang')).toBeNull();
-    expect(window.localStorage.getItem('unrelated.keep')).toBe('yes');
-
-    // 3. MemoryStorageBundle wipeAll atomic rollback & success parity
-    const mem = createMemoryStorage();
-    await mem.settings.set(seedSettings);
-    await mem.profile.set(sampleProfile, fixedNow);
-    await mem.journal.putWeight({ date: today, kg: 71.5 }, fixedNow);
-    await mem.shopping.upsert(seedItem);
-    await mem.ratings.setRating('birchermuesli', 5);
-    await mem.ratings.setSaved('birchermuesli', true);
-    await mem.plan.set(seedPlan, fixedNow);
-    const memShare = await mem.shareHistory.recordShare({
-      kind: 'recipe',
-      tk: 'birchermuesli',
-      label: 'Person A',
-      from: 'Person X',
-      h: 'ab',
-      now: fixedNow.getTime(),
-    });
-    const memSid = memShare.entry?.sid ?? '';
-    window.localStorage.setItem('edovita.theme', 'dark');
-
-    const origMemPlanClear = mem.plan.clear.bind(mem.plan);
-    let failMemOnce = true;
-    mem.plan.clear = async () => {
-      if (failMemOnce) {
-        failMemOnce = false;
-        throw new Error('Simulated memory wipe failure');
+      try {
+        await expect(wipeAll(storage, { db: storage.db })).rejects.toMatchObject({
+          code: 'storage.error.write',
+          message: 'storage.error.write',
+        });
+        // 2. Also verify storage.wipeAll() path (no options.db) rolls back atomically
+        await expect(wipeAll(storage)).rejects.toMatchObject({
+          code: 'storage.error.write',
+          message: 'storage.error.write',
+        });
+      } finally {
+        storage.db.plan.clear = origPlanClear;
       }
-      return origMemPlanClear();
-    };
-    await expect(wipeAll(mem)).rejects.toMatchObject({
-      code: 'storage.error.write',
-      message: 'storage.error.write',
-    });
-    expect(await mem.settings.get()).toEqual(seedSettings);
-    expect(await mem.profile.getStored(fixedNow)).toEqual(sampleProfile);
-    expect(await mem.journal.listWeights(fixedNow)).toEqual([
-      { date: today, kg: 71.5 },
-    ]);
-    expect(await mem.shopping.list()).toEqual([seedItem]);
-    expect(await mem.ratings.listRatings()).toEqual({ birchermuesli: 5 });
-    expect(await mem.ratings.listSaved()).toEqual(['birchermuesli']);
-    expect(await mem.plan.get(fixedNow)).toEqual(seedPlan);
-    expect((await mem.shareHistory.get()).hist[0]?.sid).toBe(memSid);
-    expect(window.localStorage.getItem('edovita.theme')).toBe('dark');
 
-    // Memory rollback when settings and profile were previously null
-    await mem.settings.clear();
-    await mem.profile.clear();
-    failMemOnce = true;
-    await expect(wipeAll(mem)).rejects.toMatchObject({
-      code: 'storage.error.write',
-    });
-    expect(await mem.profile.getStored(fixedNow)).toBeNull();
-    expect(await mem.shopping.list()).toEqual([seedItem]);
+      // All 8 tables AND localStorage remain untouched after rollback
+      expect(await storage.settings.get()).toEqual(seedSettings);
+      expect(await storage.profile.getStored(fixedNow)).toEqual(sampleProfile);
+      expect(await storage.journal.listWeights(fixedNow)).toEqual([
+        { date: today, kg: 71.5 },
+      ]);
+      expect(await storage.shopping.list()).toEqual([seedItem]);
+      expect(await storage.ratings.listRatings()).toEqual({ birchermuesli: 5 });
+      expect(await storage.ratings.listSaved()).toEqual(['birchermuesli']);
+      expect(await storage.plan.get(fixedNow)).toEqual(seedPlan);
+      expect((await storage.shareHistory.get()).hist[0]?.sid).toBe(seededSid);
+      expect(window.localStorage.getItem('edovita.lang')).toBe('de');
 
-    // Clean memory wipeAll succeeds
-    await wipeAll(mem);
-    expect(await mem.shopping.list()).toEqual([]);
-    expect(await mem.shareHistory.get()).toEqual(emptyShareHistory());
-    expect(window.localStorage.getItem('edovita.theme')).toBeNull();
+      // Without error, wipeAll(storage) clears all 8 tables and edovita.* localStorage
+      await wipeAll(storage);
+      expect(await storage.settings.get()).toEqual({
+        uiLang: 'en',
+        secondLang: null,
+        theme: 'system',
+        sound: true,
+        hymn: 'H1',
+      });
+      expect(await storage.profile.getStored(fixedNow)).toBeNull();
+      expect(await storage.journal.listWeights(fixedNow)).toEqual([]);
+      expect(await storage.shopping.list()).toEqual([]);
+      expect(await storage.ratings.listRatings()).toEqual({});
+      expect(await storage.ratings.listSaved()).toEqual([]);
+      expect(await storage.plan.get(fixedNow)).toEqual({ days: 5, items: [] });
+      expect(await storage.shareHistory.get()).toEqual(emptyShareHistory());
+      expect(window.localStorage.getItem('edovita.lang')).toBeNull();
+      expect(window.localStorage.getItem('unrelated.keep')).toBe('yes');
 
-    // 4. Fallback custom bundle without wipeAll / db
-    const memFallback = createMemoryStorage();
-    await memFallback.profile.set(sampleProfile, fixedNow);
-    const plainBundle: StorageBundle = {
-      settings: memFallback.settings,
-      profile: memFallback.profile,
-      journal: memFallback.journal,
-      shopping: memFallback.shopping,
-      ratings: memFallback.ratings,
-      plan: memFallback.plan,
-      shareHistory: memFallback.shareHistory,
-      confirmReceivedShare: (input) => memFallback.confirmReceivedShare(input),
-    };
-    await wipeAll(plainBundle);
-    expect(await plainBundle.profile.getStored(fixedNow)).toBeNull();
+      // 3. MemoryStorageBundle wipeAll atomic rollback & success parity
+      const mem = createMemoryStorage();
+      await mem.settings.set(seedSettings);
+      await mem.profile.set(sampleProfile, fixedNow);
+      await mem.journal.putWeight({ date: today, kg: 71.5 }, fixedNow);
+      await mem.shopping.upsert(seedItem);
+      await mem.ratings.setRating('birchermuesli', 5);
+      await mem.ratings.setSaved('birchermuesli', true);
+      await mem.plan.set(seedPlan, fixedNow);
+      const memShare = await mem.shareHistory.recordShare({
+        kind: 'recipe',
+        tk: 'birchermuesli',
+        label: 'Person A',
+        from: 'Person X',
+        h: 'ab',
+        now: fixedNow.getTime(),
+      });
+      const memSid = memShare.entry?.sid ?? '';
+      window.localStorage.setItem('edovita.theme', 'dark');
+
+      const origMemPlanClear = mem.plan.clear.bind(mem.plan);
+      let failMemOnce = true;
+      mem.plan.clear = async () => {
+        if (failMemOnce) {
+          failMemOnce = false;
+          throw new Error('Simulated memory wipe failure');
+        }
+        return origMemPlanClear();
+      };
+      await expect(wipeAll(mem)).rejects.toMatchObject({
+        code: 'storage.error.write',
+        message: 'storage.error.write',
+      });
+      expect(await mem.settings.get()).toEqual(seedSettings);
+      expect(await mem.profile.getStored(fixedNow)).toEqual(sampleProfile);
+      expect(await mem.journal.listWeights(fixedNow)).toEqual([
+        { date: today, kg: 71.5 },
+      ]);
+      expect(await mem.shopping.list()).toEqual([seedItem]);
+      expect(await mem.ratings.listRatings()).toEqual({ birchermuesli: 5 });
+      expect(await mem.ratings.listSaved()).toEqual(['birchermuesli']);
+      expect(await mem.plan.get(fixedNow)).toEqual(seedPlan);
+      expect((await mem.shareHistory.get()).hist[0]?.sid).toBe(memSid);
+      expect(window.localStorage.getItem('edovita.theme')).toBe('dark');
+
+      // Memory rollback when settings and profile were previously null
+      await mem.settings.clear();
+      await mem.profile.clear();
+      failMemOnce = true;
+      await expect(wipeAll(mem)).rejects.toMatchObject({
+        code: 'storage.error.write',
+      });
+      expect(await mem.profile.getStored(fixedNow)).toBeNull();
+      expect(await mem.shopping.list()).toEqual([seedItem]);
+
+      // Clean memory wipeAll succeeds
+      await wipeAll(mem);
+      expect(await mem.shopping.list()).toEqual([]);
+      expect(await mem.shareHistory.get()).toEqual(emptyShareHistory());
+      expect(window.localStorage.getItem('edovita.theme')).toBeNull();
+
+      // 4. Fallback custom bundle without wipeAll / db
+      const memFallback = createMemoryStorage();
+      await memFallback.profile.set(sampleProfile, fixedNow);
+      const plainBundle: StorageBundle = {
+        settings: memFallback.settings,
+        profile: memFallback.profile,
+        journal: memFallback.journal,
+        shopping: memFallback.shopping,
+        ratings: memFallback.ratings,
+        plan: memFallback.plan,
+        shareHistory: memFallback.shareHistory,
+        confirmReceivedShare: (input) => memFallback.confirmReceivedShare(input),
+      };
+      await wipeAll(plainBundle);
+      expect(await plainBundle.profile.getStored(fixedNow)).toBeNull();
+    } finally {
+      rstest.useRealTimers();
+    }
   });
 
   it('L3: exportAll uses safeParse and throws a generic StorageOperationError without raw ZodError or leaked values', async () => {

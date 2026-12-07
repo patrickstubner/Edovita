@@ -21,6 +21,25 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: unblock CI (cross-spawn pin and gitleaks ignore)
+
+Reviewed against base `main` `f4d4522c16256bdc17c5fc8bbf45a15839e4c1d0`. No app code, workflow, or `prototype/` changes. No new runtime dependency.
+
+`pnpm` 12 ignores `package.json#pnpm.overrides`, so the pin is in `pnpm-workspace.yaml` `overrides` (the same file already holds `minimumReleaseAge`). Transitive `cross-spawn` in the eslint dev chain is pinned from 7.0.6 to 7.1.2. GHSA-ghv9-86vm-4v8m (critical) and GHSA-m6qr-m48x-3xhh (high) are patched in 7.1.0; GHSA-w3gc-668g-rf8f (high) is patched in 7.1.1. 7.1.2 was published 29.11.2026 and is older than the 4-day `minimumReleaseAge`; there is no `minimumReleaseAgeExclude`. The lockfile integrity hash matches the npm registry (`sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==`). `pnpm audit --audit-level=high` reports no high or critical findings.
+
+One remaining **low** finding is not pinned: `minimatch` GHSA-3924-r96c-gp9w (`>=11.0.6 <=11.0.9`, patched `>=11.0.10`) via `typescript-eslint`.
+
+Root `.gitleaksignore` adds exactly the three fingerprints from PR #125 for commit `aef82030111017571464170cd70da92b8d08551a`: `prototype/share-core.js:327` and `prototype/receive-e.js:63,110`, rule `generic-api-key` (false positives on localStorage key names, not secrets). `gitleaks 8.30.1 git` on a full-history clone that includes that branch reports 0 leaks.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | No app or prototype code changed. | no finding | None. |
+| 2 | Secrets and personal data | The new ignore file only lists three already-known false-positive fingerprints. No secrets, tokens, or personal data were added. | no finding | Keep the ignore entries scoped to that commit and those lines. |
+| 3 | Access control | Unchanged. Health data stays on the device. | no finding | None. |
+| 4 | Dependencies | `cross-spawn` 7.1.2 is a dev-chain pin only (eslint). Integrity checked against the registry. `pnpm audit --audit-level=high` is clean. Remaining `minimatch` GHSA-3924-r96c-gp9w is low and was not overridden. | low (known, not pinned) | Revisit `minimatch` if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
+| 5 | Error messages | Unchanged. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, or workflow. The override does not change runtime code. Gitleaks still scans full history; only the three documented false positives are ignored. | no finding | None. |
+
 ## Security review: share follow-ups
 
 Reviewed against base `main` `6e5af55ccae557ae17baf6d55d7e9ab8d7e09f6e`. No new dependencies. No new route. No network calls. CSP unchanged. Share input is still validated before any write. Viewing a link still writes nothing. New copy is plain text with no HTML.
