@@ -281,6 +281,23 @@ export {
 } from './shareHistory.ts';
 
 export {
+  RECEIVED_AT_MAX,
+  RECEIVED_MAX,
+  acceptReceived,
+  emptyReceivedDocument,
+  persistedReceived,
+  receivedPayloadUsable,
+  sanitizeReceivedDocument,
+  screenForReceivedKind,
+  type ReceivedAcceptResult,
+  type ReceivedDocument,
+  type ReceivedEntry,
+  type ReceivedScreen,
+  type ReceivedUpsertStatus,
+  type SenderFilterIntent,
+} from './receivedShare.ts';
+
+export {
   buildDayShare,
   buildRecipeShare,
   buildWeekShare,

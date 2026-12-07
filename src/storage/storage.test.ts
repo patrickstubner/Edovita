@@ -6,7 +6,10 @@ import {
   asRecipeId,
   coerceQtyHave,
   coerceShoppingItem,
+  SHARE_IMPORT_ROUTE,
+  emptyReceivedDocument,
   emptyShareHistory,
+  encodeShareImport,
   parsePlanExportBundle,
   parseShopImport,
   todayLocalIso,
@@ -1192,6 +1195,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
       ratings: memBase.ratings,
       plan: memBase.plan,
       shareHistory: memBase.shareHistory,
+      receivedShares: memBase.receivedShares,
       confirmReceivedShare: (input) => memBase.confirmReceivedShare(input),
     };
     const fallbackOk = await importAll(
@@ -1603,7 +1607,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
     }
   });
 
-  it('L2: wipeAll clears all 8 tables atomically and rolls back completely on failure without clearing localStorage', async () => {
+  it('L2: wipeAll clears all 9 tables atomically and rolls back completely on failure without clearing localStorage', async () => {
     // MemoryStorage.wipeAll snapshots via plan.get() without an injected now.
     // Freeze only Date so coercePlan keeps seed items once the real calendar
     // has moved past fixedNow (2026-11-29); leave async timers real for Dexie.
@@ -1688,7 +1692,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
         storage.db.plan.clear = origPlanClear;
       }
 
-      // All 8 tables AND localStorage remain untouched after rollback
+      // All 9 tables AND localStorage remain untouched after rollback
       expect(await storage.settings.get()).toEqual(seedSettings);
       expect(await storage.profile.getStored(fixedNow)).toEqual(sampleProfile);
       expect(await storage.journal.listWeights(fixedNow)).toEqual([
@@ -1701,7 +1705,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
       expect((await storage.shareHistory.get()).hist[0]?.sid).toBe(seededSid);
       expect(window.localStorage.getItem('edovita.lang')).toBe('de');
 
-      // Without error, wipeAll(storage) clears all 8 tables and edovita.* localStorage
+      // Without error, wipeAll(storage) clears all 9 tables and edovita.* localStorage
       await wipeAll(storage);
       expect(await storage.settings.get()).toEqual({
         uiLang: 'en',
@@ -1792,6 +1796,7 @@ describe('E17b: Profile & weight journal storage, v4 -> v5 migration, G1/G2 safe
         ratings: memFallback.ratings,
         plan: memFallback.plan,
         shareHistory: memFallback.shareHistory,
+        receivedShares: memFallback.receivedShares,
         confirmReceivedShare: (input) => memFallback.confirmReceivedShare(input),
       };
       await wipeAll(plainBundle);
@@ -1886,7 +1891,10 @@ describe('E15c: device-only share history', () => {
     const upgraded = createDexieStorage(dbName);
     createdDbs.push(upgraded.db);
     expect(upgraded.db.verno).toBe(CURRENT_DB_VERSION);
-    expect(upgraded.db.verno).toBe(6);
+    expect(await upgraded.receivedShares.get()).toEqual({
+      entries: [],
+      landingSid: null,
+    });
     expect(await upgraded.profile.getStored(fixedNow)).toEqual(sampleProfile);
     expect(await upgraded.journal.listWeights(fixedNow)).toEqual([
       { date: '2026-11-27', kg: 71.5 },
@@ -2184,5 +2192,126 @@ describe('E17f weight day commits (M1, L1)', () => {
     expect(dexieBlocked.profile.currentWeightKg).toBe(80);
     expect(dexieBlocked.profile.goal).toBe('lose');
     expect(dexieBlocked.profile.goalBeforeLoseBlock).toBeUndefined();
+  });
+});
+
+describe('received shares (schema v7)', () => {
+  const now = 1_700_000_000_000;
+
+  function recipeToken(sid: string, rev: number): string {
+    const encoded = encodeShareImport({
+      v: 1,
+      kind: 'recipe',
+      sid,
+      rev,
+      from: 'Kitchen',
+      r: 'oven_salmon',
+      p: 2,
+    });
+    if (!encoded.ok) {
+      throw new Error(encoded.error);
+    }
+    return encoded.value.fragment.slice(SHARE_IMPORT_ROUTE.length);
+  }
+
+  it('migrates v6 to v7 without touching share history and starts received shares empty', async () => {
+    const dbName = nextDbName('mig_v6_v7');
+    const v6 = new EdovitaDb(
+      dbName,
+      EDOVITA_MIGRATIONS.filter((migration) => migration.version <= 6),
+    );
+    await v6.shareHistory.put({
+      key: 'current',
+      value: {
+        from: 'Kitchen',
+        labels: ['Kitchen'],
+        hist: [],
+        rx: [{ sid: 'sreceive01', rev: 1 }],
+      },
+    });
+    await v6.settings.put({
+      key: 'current',
+      value: {
+        uiLang: 'de',
+        secondLang: null,
+        theme: 'light',
+        sound: true,
+        hymn: 'H1',
+      },
+    });
+    v6.close();
+
+    const upgraded = createDexieStorage(dbName);
+    createdDbs.push(upgraded.db);
+    expect(upgraded.db.verno).toBe(7);
+    expect(await upgraded.receivedShares.get()).toEqual(emptyReceivedDocument());
+    expect((await upgraded.shareHistory.get()).rx).toEqual([{ sid: 'sreceive01', rev: 1 }]);
+    expect((await upgraded.shareHistory.get()).from).toBe('Kitchen');
+    const exported = await exportAll(upgraded);
+    expect(JSON.stringify(exported)).not.toContain('sreceive01');
+    expect(JSON.stringify(exported)).not.toContain('receivedShares');
+  });
+
+  it('re-validates on load, replaces a newer revision, ignores an older one, and stays out of the shopping list', async () => {
+    const dbName = nextDbName('received_reload');
+    const storage = createDexieStorage(dbName);
+    createdDbs.push(storage.db);
+    const token = recipeToken('sreceive01', 1);
+    const first = await storage.receivedShares.accept(token, now);
+    expect(first.ok).toBe(true);
+    if (!first.ok) {
+      return;
+    }
+    expect(first.status).toBe('new');
+    expect(await storage.shopping.list()).toEqual([]);
+
+    await storage.db.receivedShares.put({
+      key: 'current',
+      value: {
+        entries: [
+          { sid: 'sreceive01', at: now, token },
+          { sid: 'sbadtoken', at: now, token: '<script>' },
+          { sid: 'sreceive01', at: now, token, constructor: 'nope' },
+        ],
+        landingSid: 'missing01',
+      },
+    });
+    const reloaded = await storage.receivedShares.get();
+    expect(reloaded.entries.map((entry) => entry.sid)).toEqual(['sreceive01']);
+    expect(reloaded.landingSid).toBeNull();
+    expect(reloaded.entries[0]?.value.from).toBe('Kitchen');
+
+    const older = await storage.receivedShares.accept(recipeToken('sreceive01', 1), now + 5);
+    expect(older.ok).toBe(true);
+    if (!older.ok) {
+      return;
+    }
+    expect(older.status).toBe('same');
+
+    const replaced = await storage.receivedShares.accept(recipeToken('sreceive01', 2), now + 10);
+    expect(replaced.ok).toBe(true);
+    if (!replaced.ok) {
+      return;
+    }
+    expect(replaced.status).toBe('updated');
+    expect(replaced.document.entries[0]?.value.rev).toBe(2);
+    const ignored = await storage.receivedShares.accept(recipeToken('sreceive01', 1), now + 20);
+    expect(ignored.ok).toBe(true);
+    if (!ignored.ok) {
+      return;
+    }
+    expect(ignored.status).toBe('older');
+    expect((await storage.receivedShares.get()).entries[0]?.value.rev).toBe(2);
+    expect(await storage.shopping.list()).toEqual([]);
+    expect((await storage.plan.get()).items).toEqual([]);
+
+    const memory = createMemoryStorage();
+    const memFirst = await memory.receivedShares.accept(token, now);
+    expect(memFirst.ok).toBe(true);
+    await memory.receivedShares.replace({
+      entries: [{ sid: 'sreceive01', at: now, token: '%%%' }],
+      landingSid: 'sreceive01',
+    });
+    expect(await memory.receivedShares.get()).toEqual(emptyReceivedDocument());
   });
 });

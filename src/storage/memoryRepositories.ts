@@ -27,6 +27,7 @@ import type {
   StorageSnapshotPatch,
 } from './repositories.ts';
 import { confirmReceivedShareMemory } from './receiveConfirm.ts';
+import { MemoryReceivedShareRepository } from './receivedShareRepository.ts';
 import { MemoryShareHistoryRepository } from './shareHistoryRepository.ts';
 import {
   applyWeightDayChange,
@@ -267,6 +268,7 @@ export function createMemoryStorage(
   const ratings = new MemoryRatingsRepository();
   const plan = new MemoryPlanRepository(undefined, knownRecipeIds);
   const shareHistory = new MemoryShareHistoryRepository();
+  const receivedShares = new MemoryReceivedShareRepository();
 
   return {
     settings,
@@ -276,6 +278,7 @@ export function createMemoryStorage(
     ratings,
     plan,
     shareHistory,
+    receivedShares,
     applyImport: async (
       patch: StorageSnapshotPatch,
       now?: Date,
@@ -365,6 +368,7 @@ export function createMemoryStorage(
       const prevSaved = await ratings.listSaved();
       const prevPlan = await plan.get();
       const prevShare = await shareHistory.get();
+      const prevReceived = await receivedShares.get();
 
       try {
         await settings.clear();
@@ -373,6 +377,7 @@ export function createMemoryStorage(
         await shopping.clear();
         await ratings.clear();
         await shareHistory.clear();
+        await receivedShares.clear();
         await plan.clear();
       } catch (err) {
         if (prevSettings === null) {
@@ -396,6 +401,7 @@ export function createMemoryStorage(
         }
         await plan.set(prevPlan);
         await shareHistory.replace(prevShare);
+        await receivedShares.replace(prevReceived);
         throw err;
       }
     },
