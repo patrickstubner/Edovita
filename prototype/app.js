@@ -4,7 +4,7 @@
   // Alle Texte kommen aus locales/<code>/*.json (über i18n.js) und werden nur per textContent/setAttribute gesetzt.
   var I = window.EdoI18n;
   var T = function (k, v) { return I.t(k, v); };
-  var SCREENS = ['start','onboarding','onboarding2','onboarding3','onboarding4','daten','ziel','vorlieben','erinnerungen','hilfe','heute','details','erfassen','rezepte','einkauf','restaurant','woche','kraft','fortschritt','koerper','profil','partner','arzt','sprache','toene','datenschutz','rechtliches','reste','saison','eintipp','portionen','bardb','fenster','aktivitaet','qrshop','reise','marken','plan','geteilt'];
+  var SCREENS = ['start','onboarding','onboarding2','onboarding3','onboarding4','daten','ziel','vorlieben','erinnerungen','hilfe','heute','details','erfassen','rezepte','einkauf','restaurant','woche','kraft','fortschritt','koerper','profil','partner','arzt','sprache','toene','datenschutz','rechtliches','reste','saison','eintipp','portionen','bardb','fenster','aktivitaet','qrshop','reise','marken','plan','geteilt','rezept'];
   var GOALS = { lose: 1, gain: 1, keep: 1 };
   var gname = function (g) { return T('goal.' + g); };
   var state = { goal: 'lose', goalKcal: 1900, eaten: 720, protein: 48, target: 110, dinnerSaved: false,
@@ -124,7 +124,11 @@
     var r = paceInfo().eff, adj = state.goal === 'lose' ? -r * 1100 : state.goal === 'gain' ? r * 1100 : 0;
     return Math.max(kcalFloor(), Math.round((kcalNeed() + adj) / 50) * 50);
   }
-  var TODAY = new Date(2026, 10, 4);
+  // Variant E: "today" is the real local date (Heute, infinite plan). The demo health journey starts on a fixed date.
+  var TODAY = (function () { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); })();
+  var JOURNEY_START = new Date(2026, 9, 6); // 6 Oct 2026, demo start weight 80.5 kg
+  var START_AGO = Math.max(29, Math.round((TODAY - JOURNEY_START) / 86400000));
+  function isoOf(d) { var p2 = function (x) { return (x < 10 ? '0' : '') + x; }; return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
   function dayPlus(n) { return new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() + n); }
   function longDate(d) { return I.date(d, { day: 'numeric', month: 'long', year: 'numeric' }); }
   function projection() {
@@ -191,10 +195,14 @@
     }
     return d > keys[0][0] ? keys[0][1] : keys[keys.length - 1][1];
   }
-  var W_KEYS = [[540, 91.5], [365, 88.0], [270, 85.6], [180, 83.2], [120, 81.9], [60, 80.9], [29, 80.5], [15, 79.6], [0, 78.4]];
-  var F_KEYS = [[270, 28.0], [180, 27.0], [90, 26.0], [29, 25.6], [0, 24.5]];
-  var M_KEYS = [[270, 40.6], [180, 40.8], [90, 41.0], [29, 41.0], [0, 41.2]];
-  function noise(d, amp) { return amp * (Math.sin(d * 1.7) * 0.6 + Math.sin(d * 0.43) * 0.4) * (d === 0 || d === 15 || d === 29 ? 0 : 1); }
+  // Demo series in "days before today". Every key except "now" is shifted so the start (80.5 kg) stays on JOURNEY_START
+  // and week 2 (79.6 kg) on 20 Oct, whatever the real date is.
+  var SHIFT = START_AGO - 29;
+  var shiftKeys = function (keys) { return keys.map(function (k) { return [k[0] ? k[0] + SHIFT : 0, k[1]]; }); };
+  var W_KEYS = shiftKeys([[540, 91.5], [365, 88.0], [270, 85.6], [180, 83.2], [120, 81.9], [60, 80.9], [29, 80.5], [15, 79.6], [0, 78.4]]);
+  var F_KEYS = shiftKeys([[270, 28.0], [180, 27.0], [90, 26.0], [29, 25.6], [0, 24.5]]);
+  var M_KEYS = shiftKeys([[270, 40.6], [180, 40.8], [90, 41.0], [29, 41.0], [0, 41.2]]);
+  function noise(d, amp) { return amp * (Math.sin(d * 1.7) * 0.6 + Math.sin(d * 0.43) * 0.4) * (d === 0 || d === 15 + SHIFT || d === START_AGO ? 0 : 1); }
   function wAt(d) { var b = interp(W_KEYS, d); return (state.goal === 'gain' ? state.weight * (2 - b / BASE_WEIGHT) : b + (state.weight - BASE_WEIGHT)) + noise(d, 0.28); }
   function fAt(d) { return interp(F_KEYS, d) + noise(d, 0.18); }
   function mAt(d) { return interp(M_KEYS, d) + noise(d, 0.12); }
@@ -251,7 +259,13 @@
     var path = o.pts.map(function (p, i) { return (i ? 'L' : 'M') + xOf(p.d).toFixed(1) + ' ' + yOf(p.v).toFixed(1); }).join(' ');
     se('path', { d: path, fill: 'none', stroke: o.color || '#0F9D84', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
     var last = o.pts[o.pts.length - 1];
+    if (o.start && o.start.d <= o.days) {
+      var sx = xOf(o.start.d), sy = yOf(o.start.v);
+      se('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: 6.5, fill: '#5B8DEF', stroke: '#fff', 'stroke-width': 2.5 }, svg);
+      se('text', { x: (sx + 9).toFixed(1), y: (sy - 9).toFixed(1), 'font-size': 12.5, 'font-weight': 800, fill: '#2F5FBF', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, svg, o.start.label);
+    }
     se('circle', { cx: xOf(last.d).toFixed(1), cy: yOf(last.v).toFixed(1), r: 7, class: 'c-dot', stroke: o.color || '#0F9D84', 'stroke-width': 3.5 }, svg);
+    if (o.nowLabel) se('text', { x: (xOf(last.d) - 10).toFixed(1), y: (yOf(last.v) - 12).toFixed(1), 'text-anchor': 'end', 'font-size': 12.5, 'font-weight': 800, class: 'c-tgt-t', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }, svg, o.nowLabel);
     [0, 1 / 3, 2 / 3, 1].forEach(function (f, i) {
       var d = Math.round(o.days * (1 - f));
       se('text', { x: (x0 + f * (x1 - x0)).toFixed(1), y: 232, 'text-anchor': i === 0 ? 'start' : i === 3 ? 'end' : 'middle', 'font-size': 13, class: 'c-axis' }, svg, dateLabel(d, o.days <= 100));
@@ -274,6 +288,7 @@
     var edges = [18.5, 25, 30, 35, 40].map(function (b) { return { v: kgOf(b), label: b % 1 ? f1(b) : fmt(b) }; });
     var bandsKg = BANDS.map(function (b) { return { lo: kgOf(b.lo), hi: b.hi > 100 ? 999 : kgOf(b.hi), col: b.col }; });
     drawChart($('#wChart'), { pts: wp, days: wd[0], lo: lo, hi: hi, bands: bandsKg, rightAxis: edges,
+      start: { d: START_AGO, v: wAt(START_AGO), label: T('e.chart.start', { v: f1(wAt(START_AGO)) }) }, nowLabel: T('e.chart.now', { v: f1(wAt(0)) }),
       target: state.tweight, targetLabel: T('chart.target', { v: f1(state.tweight) }), unit: 'kg',
       aria: T('chart.w.aria', { w: f1(state.weight), b: f1(bmiOf(state.weight)) }) });
     var lg = $('#wLegend'); lg.textContent = '';
@@ -288,6 +303,7 @@
     var flo = Math.max(0, Math.min.apply(null, fv.concat([fatRef().lo])) - 2), fhi = Math.max.apply(null, fv.concat([fatRef().hi + 5])) + 1.5;
     var sexN = T('sex.' + state.sex);
     drawChart($('#fChart'), { pts: fp, days: fd[0], lo: flo, hi: fhi, bands: fb, unit: '%', color: '#C9762A',
+      start: { d: START_AGO, v: fAt(START_AGO), label: T('e.chart.start', { v: f1(fAt(START_AGO)) }) }, nowLabel: T('e.chart.now', { v: f1(fAt(0)) }),
       aria: T('chart.f.aria', { sex: sexN, age: state.age, v: f1(fAt(0)) }) });
     var fl = $('#fLegend'); fl.textContent = '';
     var fcur = fb.filter(function (b) { return fAt(0) >= b.lo && fAt(0) < b.hi; })[0];
@@ -731,10 +747,8 @@
   function rscore(r) { var s = state.ratings[r.id]; return (s ? s * 2 : 5) + r.pop / 2 + (state.saved[r.id] ? 1 : 0); }
   function rlist() {
     var f = RECIPES.filter(function (r) {
-      if (state.rmeal !== 'all' && r.meal !== state.rmeal) return false;
-      if (state.rprops.fast && r.min > 15) return false;
-      if (state.rprops.protein && r.p < 30) return false;
-      if (state.rprops.saved && !state.saved[r.id]) return false;
+      // Variant E: the Rezepte filters (meal, properties, "Mag ich nicht", "Von <Person>") live in receive-e.js.
+      if (window.EdoFilters && !window.EdoFilters.recipeOk({ id: r.id, meal: r.meal, min: r.min, p: r.p, has: r.has, saved: !!state.saved[r.id] })) return false;
       return allowed(r.has);
     }).sort(function (a, b) { return rscore(b) - rscore(a); });
     // Vielfalt: nie zweimal hintereinander dieselbe Küche, wenn eine Alternative da ist
@@ -776,6 +790,15 @@
     var c = window.EdoShareUI && window.EdoShareUI.recipeCaption(r.id);
     if (c) parent.appendChild(c);
   }
+  // Variant E: the recipe title opens the recipe detail screen (#/rezept?r=<id>).
+  function recipeTitleEl(tag, cls, r) {
+    var h = mk(tag, cls), b = mk('button', 'e-titlelink', rget('recipes', r.id));
+    b.type = 'button'; b.setAttribute('data-go', 'rezept?r=' + r.id); h.appendChild(b); return h;
+  }
+  function appendRecvBadge(parent, r) {
+    var c = window.EdoFilters && window.EdoFilters.recipeBadge(r.id);
+    if (c) parent.appendChild(c);
+  }
   function renderRecipes() {
     var box = $('#recipeList'); box.textContent = '';
     var ok = rlist();
@@ -784,8 +807,8 @@
       var cui = mk('span', 'cui', rget('cuisines', r.cui));
       if (i === 0) {
         card = mk('div', 'card hcard recipe feat'); img.appendChild(cui); card.appendChild(img);
-        var body = mk('div', 'body stack'), top = mk('div', 'row top sp'); top.appendChild(mk('h2', 'grow', rget('recipes', r.id))); top.appendChild(saveBtn(r)); appendShareBtn(top, r);
-        body.appendChild(top);
+        var body = mk('div', 'body stack'), top = mk('div', 'row top sp'); top.appendChild(recipeTitleEl('h2', 'grow', r)); top.appendChild(saveBtn(r)); appendShareBtn(top, r);
+        body.appendChild(top); appendRecvBadge(body, r);
         var tr = mk('div', 'row sp'); tr.appendChild(mk('span', 'chip', T('recipe.top'))); tr.appendChild(stars(r)); body.appendChild(tr);
         body.appendChild(recipeMeta(r)); appendShareCap(body, r);
         var bd = recipeBadges(); if (bd) body.appendChild(bd);
@@ -795,7 +818,7 @@
         card = mk('div', 'card recipe sm'); card.appendChild(img);
         var g = mk('div', 'grow'), tg = mk('div', 'row sp');
         tg.appendChild(mk('div', 'tg', T('meal.' + r.meal) + ' · ' + rget('cuisines', r.cui))); tg.appendChild(saveBtn(r)); appendShareBtn(tg, r);
-        g.appendChild(tg); g.appendChild(mk('h3', '', rget('recipes', r.id))); g.appendChild(recipeMeta(r)); g.appendChild(stars(r)); appendShareCap(g, r);
+        g.appendChild(tg); g.appendChild(recipeTitleEl('h3', '', r)); appendRecvBadge(g, r); g.appendChild(recipeMeta(r)); g.appendChild(stars(r)); appendShareCap(g, r);
         card.appendChild(g);
       }
       box.appendChild(card);
@@ -818,7 +841,7 @@
     { id: 'broccoli', grp: 'veg', base: { amt: 500, unit: 'g' }, has: [] },
     { id: 'berries', grp: 'veg', base: { amt: 250, unit: 'g' }, has: [] },
     { id: 'yogurt', grp: 'dairy', base: { amt: 500, unit: 'g' }, has: ['dairy'] },
-    { id: 'eggs', grp: 'dairy', base: { amt: 6, unit: 'pc' }, has: ['egg'] },
+    { id: 'eggs', grp: 'dairy', base: { amt: 4, unit: 'pc' }, has: ['egg'] },
     { id: 'chickpeas', grp: 'pantry', base: { amt: 400, unit: 'g' }, has: [] },
     { id: 'quinoa', grp: 'pantry', base: { amt: 500, unit: 'g' }, has: [] },
     { id: 'nuts', grp: 'pantry', base: { amt: 200, unit: 'g' }, has: ['nuts'] },
@@ -849,18 +872,24 @@
   }
   function ingName(id) { var v = rget('ingredients', id); return v && v !== id ? v : T('ing.' + id); }
   var SHOP_ST = { open: 1, cart: 1, home: 1 };
+  // Variant E: second language for food names only (catalog names, never machine-made); see receive-e.js.
+  function appendSecondName(parent, id) {
+    var s = window.EdoLang2 ? window.EdoLang2.name(id) : '';
+    if (s) { var el = mk('small', 'e-second', s); el.setAttribute('lang', window.EdoLang2.code()); parent.appendChild(el); }
+  }
   function shopRow(it, st) {
     var row = mk('div', 'shoprow' + (st === 'cart' ? ' incart' : st === 'home' ? ' athome' : '')), nm = ingName(it.id);
     if (st === 'home') {
       var c0 = mk('span', 'circ sm'); c0.appendChild(icon('home', 's')); row.appendChild(c0);
-      var g0 = mk('span', 'grow'); g0.appendChild(mk('span', 'nm', nm)); g0.appendChild(mk('small', 'cap', ' ' + shopQ(it))); row.appendChild(g0);
+      var g0 = mk('span', 'grow'); g0.appendChild(mk('span', 'nm', nm)); appendSecondName(g0, it.id); g0.appendChild(mk('small', 'cap', ' ' + shopQ(it))); row.appendChild(g0);
       var u = mk('button', 'havebtn', T('shop.undo')); u.setAttribute('data-shop', it.id + ':open'); row.appendChild(u); return row;
     }
     var b = mk('button', 'chk grow' + (st === 'cart' ? ' on' : ''));
     b.setAttribute('data-shop', it.id + ':' + (st === 'cart' ? 'open' : 'cart')); b.setAttribute('aria-pressed', st === 'cart' ? 'true' : 'false');
     b.setAttribute('aria-label', T(st === 'cart' ? 'shop.fromcart' : 'shop.tocart', { name: nm }));
     var cb = mk('span', 'cb'); cb.appendChild(icon('check')); b.appendChild(cb);
-    b.appendChild(mk('span', 'nm grow', nm)); b.appendChild(mk('span', 'cap', shopQ(it))); row.appendChild(b);
+    var nmBox = mk('span', 'grow e-nmbox'); nmBox.appendChild(mk('span', 'nm', nm)); appendSecondName(nmBox, it.id);
+    b.appendChild(nmBox); b.appendChild(mk('span', 'cap', shopQ(it))); row.appendChild(b);
     if (st !== 'cart') { var h = mk('button', 'havebtn', T('shop.have')); h.setAttribute('data-shop', it.id + ':home'); row.appendChild(h); }
     return row;
   }
@@ -1008,8 +1037,9 @@
     bind('remainTitle', toN > 0.04 ? T('remain.title', { n: f1(toN) }) : T('remain.in'));
     var tdiff = state.weight - state.tweight;
     bind('remainText', T('remain.text', { lo: f1(loKg), hi: f1(upKg) }) + ' ' + (Math.abs(tdiff) < 0.05 ? T('remain.reached') : tdiff > 0 ? T('remain.lose', { n: f1(tdiff), t: f1(state.tweight) }) : T('remain.gain', { n: f1(-tdiff), t: f1(state.tweight) })));
-    var dl = state.weight - wAt(29);
-    $('#wDelta span').textContent = T('wdelta', { sign: dl <= 0 ? '–' : '+', n: f1(Math.abs(dl)), date: I.date(dayPlus(-29), { day: 'numeric', month: 'short' }) });
+    // Variant E: the change is measured from the journey start (6 Oct, same as the Heute entry), not from "29 days ago".
+    var dl = state.weight - wAt(START_AGO);
+    $('#wDelta span').textContent = T('wdelta', { sign: dl <= 0 ? '–' : '+', n: f1(Math.abs(dl)), date: I.date(JOURNEY_START, { day: 'numeric', month: 'short' }) });
     var wu = $('#wDelta use'); if (wu) wu.setAttribute('href', dl <= 0 ? '#i-down' : '#i-up');
     $('#wRemain').classList.toggle('ok', toN <= 0.04);
     renderForms();
@@ -1476,7 +1506,21 @@
     },
     // Used by share-ui.js (recipes, plan, shopping list)
     refreshRecipes: function () { renderRecipes(); },
-    recipes: function () { return RECIPES.map(function (r) { return { id: r.id, meal: r.meal, has: r.has.slice() }; }); },
+    recipes: function () { return RECIPES.map(function (r) { return { id: r.id, meal: r.meal, has: r.has.slice(), min: r.min, p: r.p, kcal: r.kcal, cui: r.cui }; }); },
+    isSaved: function (id) { return !!state.saved[id]; },
+    todayIso: function () { return isoOf(TODAY); },
+    weightStart: function () { return Math.round(wAt(START_AGO) * 10) / 10; },
+    // Own open and in-cart lines in shareable units only (g, ml, pc); used for list sharing and the quantity conflict check.
+    shopLines: function () {
+      var out = [];
+      shopAll().filter(function (it) { return allowed(it.has) && (state.shop[it.id] || 'open') !== 'home'; }).forEach(function (it) {
+        var parts = it.base ? [{ amt: it.base.amt, unit: it.base.unit }] : [];
+        var add = Object.prototype.hasOwnProperty.call(state.shopAdd, it.id) ? state.shopAdd[it.id] : null;
+        if (add) add.parts.forEach(function (x) { var hit = parts.filter(function (y) { return y.unit === x.unit; })[0]; if (hit) hit.amt = Math.round((hit.amt + x.amt) * 10) / 10; else parts.push({ amt: x.amt, unit: x.unit }); });
+        parts.forEach(function (x) { if (['g', 'ml', 'pc'].indexOf(x.unit) !== -1) out.push({ id: it.id, amt: x.amt, unit: x.unit }); });
+      });
+      return out;
+    },
     recipeTitle: function (id) { return rget('recipes', id); },
     recipeAllowed: function (id) { var r = RECIPES.filter(function (x) { return x.id === id; })[0]; return !!r && allowed(r.has); },
     ingredientName: ingName,

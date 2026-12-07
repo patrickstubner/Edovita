@@ -1,3 +1,26 @@
+# Security review v5.6-e (7 December 2026, America/Fortaleza) – Variant E: receive shares in place (prototype, draft PR #125, not deployed)
+
+**Base:** `main` `f4d4522`. **Scope:** new `receive-e.js`, `receive-e.css`; changed `share-core.js` (`list` kind, received-store, range 2..7 days), `share-ui.js`, `app.js`, `index.html`, `build-worker.py`, locale files. **Method:** code review, 18 Node tests, headless Chrome runs (recipe, plan and list links; pause, take-over, remove), static search for `innerHTML` / `eval` / inline styles.
+
+| # | Finding | Severity | Status |
+|---|---------|----------|--------|
+| 1 | Sender name is not verified; without an inbox the hint was missing. | Medium (product risk) | Mitigated: one short `sh.rx.unverified` line inside the shared-link banner. |
+| 2 | The link is now stored immediately (so it survives onboarding). | Low | OK: only after full validation; store capped at 30 entries and re-checked on every load; the payload is stripped from the URL with `history.replaceState`. Nothing is written into the plan or shopping list without confirmation. |
+| 3 | New `list` kind (shopping list). | Low | OK: keys `i,a,u` only; ingredient id by pattern; unit g/ml/pc only; amount > 0, one decimal, ≤ 100000; max 40 lines, no duplicates. Unknown ingredients are skipped on take-over. |
+| 4 | Plan range: `week` briefly accepted 1..7 days. | Low | Fixed: `week` is only 2..7 days; a single day is a `day` payload; tests added. |
+| 5 | Own plan (`edovita.plan.v2`) from localStorage. | Low | OK: max 400 days, ISO dates, known recipes, portions 1–8, otherwise the demo plan. |
+| 6 | `#/rezept?r=` from the URL. | Low | OK: only `[a-z0-9_]{1,40}` and only if the id is in the catalog. |
+| 7 | DOM / CSP. | – | OK: no `innerHTML` / `eval`, no inline styles, no network calls, CSP unchanged. |
+| 8 | New `dates` kind («Alle geplanten Tage»). | Low | OK: explicit list of unique, valid, sorted ISO dates instead of a range; each date has at least one meal; `i` indexes that list; cap `MAX_DATES = 12`. Measured 12 days × 4 meals, longest catalog id (16), 40-char from-name: json=2705, b64=3714 (caps 3000 / 4000). 13 days exceeds b64. A worst-case 40-char recipe id at 12 days is refused with `size`, never truncated. Default share is today and later only; past days are included only when the sender ticks «Auch vergangene Tage teilen». An optional «Ab» date (`type=date`, max = today) is validated strictly (ISO, real calendar date, not after today); invalid or future values are treated as empty and a hint is shown. The checkbox and date stay off the payload: kind `dates` is unchanged. The cap always fills today and the next days first, then the most recent past days; left-out days are named in one line. |
+
+**Remainder:** Everything is stored unencrypted in the device's localStorage (demo data only). Signed senders stay an open product decision.
+
+### Follow-up (layout polish and plan-share dropdown, 7 December 2026)
+`receive-e.css` / `receive-e.js` / `share-core.js`: compact wrapping filter chips; status/topbar/plan head pinned above `.screen-body` with a solid `background: var(--bg)` so language flags do not sit over scrolled content; plan-share length is a native `<select>` (options built with `textContent`). No new network calls or dependencies. Rechecked: no `innerHTML` / `eval` / inline styles; prototype tests 21/21.
+
+### Follow-up («Ab» start date and named omitted days, 7 December 2026)
+Optional native `<input type=date>` «Ab» (max = today, min = 2000-01-01) is shown only while «Auch vergangene Tage teilen» is checked; unchecking hides and ignores it. `sanitizeShareFromDate` accepts only a real ISO calendar date on or before today; empty is allowed; invalid or future values are treated as empty and a hint is shown. The date never enters the payload (kind `dates` unchanged). Left-out days after the 12-day cap are listed with short labels (e.g. «Mo 1.12.») via `textContent`. The closed select uses CSS `text-align` / `text-align-last: center`. No new network calls or dependencies. Rechecked: no `innerHTML` / `eval` / inline styles; no new packages; prototype tests 21/21.
+
 # Sicherheitsprüfung v5.5-share (28. November 2026, Europe/Zurich) – Teilen von Rezepten und Plänen (Prototyp, lokal, nicht deployt)
 
 **Basis:** `main` `ae06d69e`.

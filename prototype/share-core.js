@@ -15,7 +15,19 @@
   var MAX_HIST = 60;
   var MAX_LABELS = 8;
   var MAX_RX = 100;
-  var KINDS = ['recipe', 'day', 'week'];
+  // A plan share is one day ('day'), 2 to 7 consecutive days ('week'), or an explicit list of ISO dates ('dates',
+  // used for «Alle geplanten Tage»). 'list' is a shopping list. Range payloads outside 2..7 days are rejected.
+  var KINDS = ['recipe', 'day', 'week', 'list', 'dates'];
+  var MIN_RANGE_DAYS = 2;
+  var MAX_RANGE_DAYS = 7;
+  // Hard cap for kind 'dates'. Measured (12 days × 4 meals, longest catalog id 16 chars, 40-char from-name):
+  // json=2705, b64=3714, under the 3000 / 4000 caps. 13 days exceeds b64 (4004). A worst-case 40-char recipe id
+  // only fits 9 days; encode/parse still refuse those on size, they are never truncated.
+  var MAX_DATES = 12;
+  var LIST_UNITS = ['g', 'ml', 'pc'];
+  var MAX_LIST = 40;
+  var MAX_AMOUNT = 100000;
+  var MAX_RECEIVED = 30;
   var SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'];
   var ID_RE = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
   var SID_RE = /^s[a-z0-9]{8,16}$/;
@@ -42,6 +54,40 @@
     if (y < 2000 || y > 2100) return false;
     var t = new Date(Date.UTC(y, m - 1, d));
     return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  }
+  function diffDays(a, b) {
+    var ta = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10));
+    var tb = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
+    return Math.round((tb - ta) / 86400000);
+  }
+  // Empty, invalid or future values are ignored (treated as no start date).
+  function sanitizeShareFromDate(raw, today) {
+    if (raw === undefined || raw === null) return { ok: true, value: null };
+    var s = String(raw).trim();
+    if (s === '') return { ok: true, value: null };
+    if (!isIsoDate(s)) return { ok: false, reason: 'invalid', value: null };
+    if (diffDays(today, s) > 0) return { ok: false, reason: 'future', value: null };
+    return { ok: true, value: s };
+  }
+  // Keep up to `cap` dates. Today and later days come first, then the most recent past days (if includePast).
+  // fromDate (only when includePast): keep days on/after that date; empty/invalid/future is treated as no start date.
+  // omitted is the sorted list of planned days that did not fit the cap.
+  function pickNearestDates(dates, today, cap, includePast, fromDate) {
+    var limit = cap === undefined ? MAX_DATES : cap;
+    var from = includePast ? sanitizeShareFromDate(fromDate, today).value : null;
+    var list = Array.isArray(dates) ? dates.filter(isIsoDate) : [];
+    var seen = {}, future = [], past = [];
+    list.forEach(function (d) {
+      if (has(seen, d)) return;
+      seen[d] = true;
+      if (!includePast && diffDays(today, d) < 0) return;
+      if (includePast && from && diffDays(from, d) < 0) return;
+      if (diffDays(today, d) >= 0) future.push(d); else past.push(d);
+    });
+    future.sort();
+    past.sort(function (a, b) { return Math.abs(diffDays(today, a)) - Math.abs(diffDays(today, b)) || (a < b ? -1 : a > b ? 1 : 0); });
+    var ranked = includePast ? future.concat(past) : future;
+    return { dates: ranked.slice(0, limit).sort(), omitted: ranked.slice(limit).sort() };
   }
   function addDays(iso, n) {
     var t = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n));
@@ -93,13 +139,22 @@
     return null;
   }
 
+  // One shopping-list line: catalog ingredient id, positive amount (at most one decimal), whitelisted unit.
+  function checkLine(x) {
+    if (!isObj(x) || !onlyKeys(x, ['i', 'a', 'u'])) return 'schema';
+    if (!has(x, 'i') || typeof x.i !== 'string' || x.i.length > 30 || !ID_RE.test(x.i) || FORBIDDEN.indexOf(x.i) !== -1) return 'id';
+    if (!has(x, 'u') || LIST_UNITS.indexOf(x.u) === -1) return 'schema';
+    if (!has(x, 'a') || typeof x.a !== 'number' || !isFinite(x.a) || x.a <= 0 || x.a > MAX_AMOUNT || Math.round(x.a * 10) !== x.a * 10) return 'schema';
+    return null;
+  }
+
   function validate(d) {
     if (!isObj(d)) return fail('schema');
     if (!has(d, 'v') || d.v !== 1) return fail('schema');
     if (!has(d, 'kind') || KINDS.indexOf(d.kind) === -1) return fail('schema');
     var kind = d.kind;
     var common = ['v', 'kind', 'sid', 'rev', 'from'];
-    var extra = kind === 'recipe' ? ['r', 'p'] : kind === 'day' ? ['date', 'items'] : ['start', 'days', 'items'];
+    var extra = kind === 'recipe' ? ['r', 'p'] : kind === 'day' ? ['date', 'items'] : kind === 'list' ? ['items'] : kind === 'dates' ? ['dates', 'items'] : ['start', 'days', 'items'];
     if (!onlyKeys(d, common.concat(extra))) return fail('schema');
     if (!has(d, 'sid') || typeof d.sid !== 'string' || !SID_RE.test(d.sid)) return fail('id');
     if (!has(d, 'rev') || !isInt(d.rev, 1, MAX_REV)) return fail('schema');
@@ -116,6 +171,19 @@
       return { ok: true, value: out };
     }
     if (!has(d, 'items') || !Array.isArray(d.items)) return fail('schema');
+    if (kind === 'list') {
+      if (d.items.length < 1 || d.items.length > MAX_LIST) return fail('count');
+      var seenLine = {};
+      for (i = 0; i < d.items.length; i++) {
+        err = checkLine(d.items[i]);
+        if (err) return fail(err);
+        var lk = d.items[i].i + '|' + d.items[i].u;
+        if (has(seenLine, lk)) return fail('schema');
+        seenLine[lk] = true;
+      }
+      out.items = d.items.map(function (x) { return { i: x.i, a: x.a, u: x.u }; });
+      return { ok: true, value: out };
+    }
     if (kind === 'day') {
       if (!has(d, 'date') || !isIsoDate(d.date)) return fail('schema');
       if (d.items.length < 1 || d.items.length > SLOTS.length) return fail('count');
@@ -130,8 +198,31 @@
       out.items = d.items.map(function (x) { return { s: x.s, r: x.r, p: x.p }; });
       return { ok: true, value: out };
     }
+    if (kind === 'dates') {
+      if (!has(d, 'dates') || !Array.isArray(d.dates) || d.dates.length < 1 || d.dates.length > MAX_DATES) return fail('count');
+      var seenDate = {};
+      for (i = 0; i < d.dates.length; i++) {
+        if (!isIsoDate(d.dates[i]) || has(seenDate, d.dates[i])) return fail('schema');
+        if (i > 0 && d.dates[i] <= d.dates[i - 1]) return fail('schema');
+        seenDate[d.dates[i]] = true;
+      }
+      if (d.items.length < 1 || d.items.length > d.dates.length * SLOTS.length) return fail('count');
+      var seenIdx = {}, usedDate = {};
+      for (i = 0; i < d.items.length; i++) {
+        err = checkMeal(d.items[i], true, d.dates.length);
+        if (err) return fail(err);
+        var dk = d.items[i].i + ':' + d.items[i].s;
+        if (has(seenIdx, dk)) return fail('schema');
+        seenIdx[dk] = true;
+        usedDate[d.items[i].i] = true;
+      }
+      for (i = 0; i < d.dates.length; i++) if (!usedDate[i]) return fail('schema');
+      out.dates = d.dates.slice();
+      out.items = d.items.map(function (x) { return { i: x.i, s: x.s, r: x.r, p: x.p }; });
+      return { ok: true, value: out };
+    }
     if (!has(d, 'start') || !isIsoDate(d.start)) return fail('schema');
-    if (!has(d, 'days') || !isInt(d.days, 3, 7)) return fail('schema');
+    if (!has(d, 'days') || !isInt(d.days, MIN_RANGE_DAYS, MAX_RANGE_DAYS)) return fail('schema');
     if (d.items.length < 1 || d.items.length > d.days * SLOTS.length) return fail('count');
     var seenDay = {};
     for (i = 0; i < d.items.length; i++) {
@@ -177,8 +268,10 @@
       if (isKnownRecipe(r)) meals.push({ date: date, day: day, s: s, r: r, p: p }); else skipped++;
     };
     var i;
+    if (value.kind === 'list') return { meals: [], skipped: 0 };
     if (value.kind === 'recipe') push(null, 0, 'dinner', value.r, value.p);
     else if (value.kind === 'day') for (i = 0; i < value.items.length; i++) push(value.date, 0, value.items[i].s, value.items[i].r, value.items[i].p);
+    else if (value.kind === 'dates') for (i = 0; i < value.items.length; i++) push(value.dates[value.items[i].i], value.items[i].i, value.items[i].s, value.items[i].r, value.items[i].p);
     else for (i = 0; i < value.items.length; i++) push(addDays(value.start, value.items[i].i), value.items[i].i, value.items[i].s, value.items[i].r, value.items[i].p);
     meals.sort(function (a, b) { return a.day - b.day || order(a.s) - order(b.s); });
     return { meals: meals, skipped: skipped };
@@ -191,16 +284,20 @@
     return ('00000000' + h.toString(16)).slice(-8);
   }
   var itemSort = function (a, b) { return (a.i || 0) - (b.i || 0) || SLOTS.indexOf(a.s) - SLOTS.indexOf(b.s); };
-  // spec: { r, p } | { date, items } | { start, days, items }
+  // spec: { r, p } | { date, items } | { start, days, items } | { dates, items }
   function targetKey(kind, spec) {
     if (kind === 'recipe') return spec.r;
     if (kind === 'day') return spec.date;
+    if (kind === 'list') return 'list';
+    if (kind === 'dates') return 'dates';
     return spec.start + '+' + spec.days;
   }
   // Hash of what is actually shared (not the label, not the sender name).
   function contentHash(kind, spec) {
     var core;
     if (kind === 'recipe') core = { r: spec.r, p: spec.p };
+    else if (kind === 'list') core = spec.items.map(function (x) { return [x.i, x.a, x.u]; }).sort();
+    else if (kind === 'dates') core = { dates: (spec.dates || []).slice(), it: spec.items.slice().sort(itemSort).map(function (x) { return [x.i || 0, x.s, x.r, x.p]; }) };
     else core = { t: targetKey(kind, spec), it: spec.items.slice().sort(itemSort).map(function (x) { return [x.i || 0, x.s, x.r, x.p]; }) };
     return fnv1a(kind + JSON.stringify(core));
   }
@@ -288,6 +385,44 @@
     return { from: store.from, labels: store.labels, hist: store.hist, rx: rx.slice(0, MAX_RX) };
   }
 
+  // ---------- received shares (variant E: no inbox, items live where they belong) ----------
+  // Persisted right after a link is opened, so it survives onboarding. Every entry is re-validated on load.
+  var RECEIVED_STORE = 'edovita.received.v1';
+  var LANDING_STORE = 'edovita.landing.v1';
+  var isSid = function (s) { return typeof s === 'string' && SID_RE.test(s); };
+  function sanitizeReceived(raw) {
+    var out = [], seen = {};
+    if (!Array.isArray(raw)) return out;
+    for (var i = 0; i < raw.length && out.length < MAX_RECEIVED; i++) {
+      var e = raw[i];
+      if (!isObj(e) || !isSid(e.sid) || has(seen, e.sid)) continue;
+      if (typeof e.at !== 'number' || !isFinite(e.at) || e.at < 0 || e.at > 4102444800000) continue;
+      if (hasForbiddenKey(e.value)) continue;
+      var chk = validate(e.value);
+      if (!chk.ok || chk.value.sid !== e.sid) continue;
+      seen[e.sid] = true;
+      out.push({ sid: e.sid, at: Math.floor(e.at), value: chk.value });
+    }
+    return out;
+  }
+  // Returns the new list and what happened: 'new', 'updated' (higher rev replaces), 'same' or 'older' (nothing written).
+  function upsertReceived(list, value, now) {
+    var cur = null;
+    for (var i = 0; i < list.length; i++) if (list[i].sid === value.sid) cur = list[i];
+    if (cur && value.rev === cur.value.rev) return { list: list, status: 'same' };
+    if (cur && value.rev < cur.value.rev) return { list: list, status: 'older' };
+    var rest = list.filter(function (e) { return e.sid !== value.sid; });
+    rest.unshift({ sid: value.sid, at: now, value: value });
+    return { list: rest.slice(0, MAX_RECEIVED), status: cur ? 'updated' : 'new' };
+  }
+  function removeReceived(list, sid) { return list.filter(function (e) { return e.sid !== sid; }); }
+  function loadReceived(storage) {
+    try { return sanitizeReceived(JSON.parse(storage.getItem(RECEIVED_STORE))); } catch (e) { return []; }
+  }
+  function saveReceived(storage, list) {
+    try { storage.setItem(RECEIVED_STORE, JSON.stringify(sanitizeReceived(list))); return true; } catch (e) { return false; }
+  }
+
   // ---------- local demo plan ----------
   var PLAN_STORAGE_NAME = 'edovita.plan.v1';
   function sanitizePlan(raw, isKnownRecipe, fallback) {
@@ -307,12 +442,16 @@
   var api = {
     ROUTE: ROUTE, SLOTS: SLOTS, KINDS: KINDS, MAX_B64: MAX_B64, MAX_JSON: MAX_JSON, MAX_NAME: MAX_NAME,
     STORE_KEY: STORE_KEY, PLAN_STORAGE_NAME: PLAN_STORAGE_NAME,
-    cleanName: cleanName, isIsoDate: isIsoDate, addDays: addDays, toB64Url: toB64Url, fromB64Url: fromB64Url,
+    cleanName: cleanName, isIsoDate: isIsoDate, addDays: addDays, diffDays: diffDays, sanitizeShareFromDate: sanitizeShareFromDate, pickNearestDates: pickNearestDates, toB64Url: toB64Url, fromB64Url: fromB64Url,
     validate: validate, encode: encode, parse: parse, resolve: resolve,
     targetKey: targetKey, contentHash: contentHash, fnv1a: fnv1a, newSid: newSid, aggregate: aggregate,
     emptyStore: emptyStore, sanitizeStore: sanitizeStore, loadStore: loadStore, saveStore: saveStore,
     historyFor: historyFor, findEntry: findEntry, recordShare: recordShare, entryStatus: entryStatus,
-    rxKnown: rxKnown, rxRecord: rxRecord, sanitizePlan: sanitizePlan
+    rxKnown: rxKnown, rxRecord: rxRecord, sanitizePlan: sanitizePlan,
+    MIN_RANGE_DAYS: MIN_RANGE_DAYS, MAX_RANGE_DAYS: MAX_RANGE_DAYS, MAX_DATES: MAX_DATES, LIST_UNITS: LIST_UNITS, MAX_LIST: MAX_LIST, MAX_RECEIVED: MAX_RECEIVED,
+    RECEIVED_STORE: RECEIVED_STORE, LANDING_STORE: LANDING_STORE, isSid: isSid, checkLine: checkLine,
+    sanitizeReceived: sanitizeReceived, upsertReceived: upsertReceived, removeReceived: removeReceived,
+    loadReceived: loadReceived, saveReceived: saveReceived
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EdoShare = api;

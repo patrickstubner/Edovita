@@ -1,0 +1,112 @@
+/* Edovita prototype, variant E: filters + chips, received items in place, infinite plan, language switchers.
+   Uses the tokens from styles.css; works in light and dark mode. */
+.tabbar{grid-template-columns:repeat(4,1fr)}
+
+/* Header language switchers: rightmost = app language, second from the right = food names */
+.e-lang{position:absolute;top:8px;right:12px;z-index:30;display:flex;gap:6px;align-items:flex-start}
+.e-lang[hidden],.e-langsw[hidden]{display:none}
+.e-langsw{position:relative}
+.e-langbtn{min-width:44px;min-height:44px;padding:0 9px 0 7px;display:inline-flex;align-items:center;gap:5px;border-radius:22px;background:var(--w);box-shadow:var(--sh);font-size:12px;font-weight:800;letter-spacing:.4px;color:var(--t)}
+.e-flag{width:22px;height:16px;border-radius:2px;overflow:hidden;flex:none;display:inline-block;box-shadow:0 0 0 1px rgba(20,33,31,.18)}
+.e-flag svg{width:100%;height:100%;display:block}
+.e-langmenu{position:absolute;top:50px;right:0;min-width:210px;background:var(--w);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:8px;z-index:31}
+.e-langmenu .cap{padding:4px 8px 6px;font-size:13px}
+.e-langopt{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 10px;border-radius:12px;font-weight:600}
+.e-langopt.on{background:var(--ps);color:var(--pd);font-weight:800}
+#app.e-has-lang .screen.active > .status,#app.e-has-lang .screen.active > .topbar:first-child{padding-right:62px}
+#app.e-has-lang2 .screen.active > .status,#app.e-has-lang2 .screen.active > .topbar:first-child{padding-right:122px}
+#app.e-has-lang .screen.active > .screen-body > .topbar:first-child,#app.e-has-lang .screen.active > .screen-body > .status:first-child{padding-right:62px}
+#app.e-has-lang2 .screen.active > .screen-body > .topbar:first-child,#app.e-has-lang2 .screen.active > .screen-body > .status:first-child{padding-right:122px}
+
+/* Second-language names: stacked on the shopping list, inline on recipe ingredients */
+.e-nmbox{display:flex;flex-direction:column;min-width:0}
+.e-second{display:block;font-size:14px;font-weight:600;color:var(--t2)}
+.e-second-inline{font-size:14px;font-weight:600;color:var(--t2)}
+
+/* Filter icon + selected chips: chips wrap inline next to and under the top-aligned filter button */
+.e-filterbar{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap}
+.e-filterbtn{width:48px;height:48px;border-radius:24px;background:var(--w);box-shadow:var(--sh);display:grid;place-items:center;flex:none;position:relative}
+.e-filterbtn.on{background:var(--ps);color:var(--pd)}
+.e-chips{display:contents}
+.e-chip{display:inline-flex;align-items:stretch;border-radius:22px;background:var(--ps);color:var(--pd);border:1.5px solid var(--p);overflow:hidden;max-width:100%;flex:none}
+.e-chip-t{min-height:44px;padding:0 4px 0 10px;font-weight:700;font-size:14px;color:inherit;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.e-chip-x{min-width:44px;min-height:44px;display:grid;place-items:center;border-left:1px solid rgba(11,127,107,.25);color:inherit}
+.e-chip.paused{background:var(--w);border-color:var(--b);border-style:dashed;color:var(--t2)}
+.e-chip.paused .e-chip-t{text-decoration:line-through;text-decoration-thickness:2px}
+.e-sheet .e-fgroup + .e-fgroup{margin-top:16px}
+.e-sheet .filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+
+/* Share-link hint */
+.e-landing{display:flex;gap:12px;align-items:flex-start;background:var(--ps);color:var(--pd);border-radius:16px;padding:12px 14px}
+.e-landing[hidden]{display:none}
+.e-landing b{display:block}
+.e-landing span span{display:block;color:var(--t);font-size:15px}
+.e-landing.paused{background:var(--warn);color:var(--warnt)}
+.e-pending{display:flex;gap:12px;align-items:flex-start;background:var(--ps);border-radius:16px;padding:12px 14px;margin-top:14px}
+.e-pending[hidden]{display:none}
+.e-pending b{display:block;color:var(--pd)}
+
+/* Received cards */
+.e-from{white-space:nowrap}
+.e-recv.e-feat{border:2px solid var(--p)}
+.e-actions{display:flex;flex-wrap:wrap;gap:8px}
+.e-titlelink{font:inherit;font-weight:inherit;color:inherit;text-align:start;padding:0;min-height:0;text-decoration:underline;text-decoration-color:var(--b);text-underline-offset:3px}
+.btn.e-danger{background:#B3261E;border-color:#B3261E;color:#fff}
+.e-line,.e-ing{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0}
+.e-line + .e-line,.e-ing + .e-ing{border-top:1px solid var(--b)}
+.e-line .nm{font-weight:700;display:block}
+.e-line .kc,.e-ing .kc{font-weight:700;flex:none}
+
+/* Infinite plan */
+#ePlanList{display:flex;flex-direction:column;gap:14px}
+.e-day{padding:14px 16px}
+.e-day.today{border:2px solid var(--p)}
+.e-dayhead{margin-bottom:6px;gap:8px}
+.e-dayhead h2{font-size:18px}
+.e-sharebtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:22px;background:var(--ps);color:var(--pd);font-weight:700;font-size:14px;flex:none}
+.e-meal{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0;flex-wrap:wrap}
+.e-meal .grow{display:flex;flex-direction:column}
+.e-meal .tg{font-size:13px;color:var(--t2);font-weight:600}
+.e-meal.empty .nm{color:var(--t2);font-weight:600}
+.e-meal > .ic{color:var(--p)}
+.e-ownnote{flex-basis:100%;padding-left:36px;color:var(--warnt);font-weight:600;font-size:13px}
+.e-shared{margin-top:10px;background:var(--ps);border-radius:16px;padding:10px 12px}
+.e-shared > * + *{margin-top:4px}
+.e-takeone{min-height:44px}
+.e-more{align-self:center}
+
+/* Take-over pickers */
+.e-days{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.e-daypick{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;border:1.5px solid var(--b);border-radius:14px;background:var(--w);padding:6px 4px;font-size:14px}
+.e-daypick small{font-size:12px;color:var(--t2)}
+.e-daypick.on{border-color:var(--p);background:var(--ps);color:var(--pd)}
+.e-daypick .e-taken{color:var(--warnt)}
+.e-durselect{display:block;width:100%;min-height:48px;padding:0 12px;border:1.5px solid var(--b);border-radius:14px;background:var(--w);color:var(--t);font:inherit;font-weight:700;text-align:center;text-align-last:center}
+.e-pastcheck{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
+.e-pastcheck input{width:22px;height:22px;flex:none;accent-color:var(--p)}
+.e-fromdate{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px}
+.e-fromdate label{font-weight:700;flex:none}
+.e-fromdate input[type=date]{min-height:48px;min-width:11.5em;padding:0 12px;border:1.5px solid var(--b);border-radius:14px;background:var(--w);color:var(--t);font:inherit;font-weight:700;text-align:center;text-align-last:center}
+.e-qty + .e-qty{border-top:1px solid var(--b);padding-top:12px}
+.e-qtyopts{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.e-opt{display:flex;flex-direction:column;gap:2px;text-align:start;border:1.5px solid var(--b);border-radius:16px;padding:12px 14px;min-height:56px}
+.e-opt small{color:var(--t2);font-size:14px}
+.e-opt.on{border-color:var(--p);background:var(--ps)}
+
+/* Heute: Fortschritt entry */
+.e-fortcard{display:flex;align-items:center;gap:12px;width:100%;text-align:start}
+.e-fortcard b{display:block;font-size:18px}
+
+/* Status, topbar and plan head stay above the scrolling body, with a solid background so language flags never sit over scrolled content */
+.screen > .status,
+.screen > .topbar,
+.screen > .e-planhead{flex:none;background:var(--bg);position:relative;z-index:29}
+.screen > .status{min-height:36px}
+/* Plan header: title, filter icon and chips stay fixed above the scrolling day list */
+.e-planhead{flex:none;display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.e-planhead h1{margin:0}
+
+/* Sender name is not verified: one short line inside the shared-link banner */
+.e-landing .e-unverified{display:block;margin-top:4px;font-size:13px;line-height:1.35;color:var(--t2)}
+/* Topbar screens with both switchers (Einkauf, Rezept-Detail): the title row starts below the switchers instead of being squeezed */
+#app.e-has-lang2 .screen.active > .screen-body > .topbar:first-child,#app.e-has-lang2 .screen.active > .topbar:first-child{padding-right:0;padding-top:50px}

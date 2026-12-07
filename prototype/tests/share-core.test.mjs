@@ -87,7 +87,15 @@ test('day and week constraints', () => {
   assert.equal(S.parse(frag(week([it('lunch', 0)], 5))).ok, true);
   assert.equal(S.parse(frag(week([it('lunch', 5)], 5))).ok, false); // index out of range
   assert.equal(S.parse(frag(week([it('lunch', -1)], 5))).ok, false);
-  assert.equal(S.parse(frag(week([it('lunch', 0)], 2))).ok, false);
+  // A range is 2 to 7 consecutive days; a single day is sent as a 'day' payload instead.
+  assert.equal(S.MIN_RANGE_DAYS, 2);
+  assert.equal(S.MAX_RANGE_DAYS, 7);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 1))).ok, false);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 7))).ok, true);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], '3'))).ok, false);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 2))).ok, true);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 0))).ok, false);
+  assert.equal(S.parse(frag(week([it('lunch', 0)], 1.5))).ok, false);
   assert.equal(S.parse(frag(week([it('lunch', 0)], 8))).ok, false);
   assert.equal(S.parse(frag(week([it('lunch', 0), it('lunch', 0)], 5))).ok, false);
   assert.equal(S.parse(frag(week([], 5))).err, 'count');
@@ -177,3 +185,163 @@ test('plan sanitising', () => {
   const p = S.sanitizePlan({ start: '2026-11-30', days: 5, items: [{ i: 0, s: 'lunch', r: firstId, p: 2 }, { i: 9, s: 'lunch', r: firstId, p: 2 }, { i: 0, s: 'lunch', r: 'nope', p: 2 }, { i: 0, s: 'lunch', r: firstId, p: 2 }] }, known, fb);
   assert.equal(p.items.length, 1);
 });
+
+test('shopping list payload is strictly validated', () => {
+  const list = (items) => ({ v: 1, kind: 'list', sid: 'sabcdefghij', rev: 1, from: 'Person A', items });
+  const ok = list([{ i: 'eggs', a: 4, u: 'pc' }, { i: 'broccoli', a: 150, u: 'g' }, { i: 'olive_oil', a: 10.5, u: 'ml' }]);
+  const enc = S.encode(ok);
+  assert.equal(enc.ok, true);
+  assert.deepEqual(S.parse(enc.fragment).value, ok);
+  assert.equal(S.parse(frag(list([]))).err, 'count');
+  assert.equal(S.parse(frag(list(Array.from({ length: S.MAX_LIST + 1 }, (_, n) => ({ i: 'x' + n, a: 1, u: 'g' }))))).ok, false);
+  for (const bad of [
+    { i: 'eggs', a: 0, u: 'pc' }, { i: 'eggs', a: -1, u: 'pc' }, { i: 'eggs', a: 1.25, u: 'pc' }, { i: 'eggs', a: 100001, u: 'pc' },
+    { i: 'eggs', a: 1, u: 'kg' }, { i: 'Eggs', a: 1, u: 'pc' }, { i: '__proto__', a: 1, u: 'pc' }, { i: '<b>', a: 1, u: 'pc' },
+    { i: 'eggs', a: '4', u: 'pc' }, { i: 'eggs', a: 4, u: 'pc', x: 1 }, null, 'eggs'
+  ]) assert.equal(S.parse(frag(list([bad]))).ok, false, JSON.stringify(bad));
+  assert.equal(S.parse(frag(list([{ i: 'eggs', a: 4, u: 'pc' }, { i: 'eggs', a: 2, u: 'pc' }]))).ok, false); // duplicate line
+  assert.equal(S.parse(frag(Object.assign(list([{ i: 'eggs', a: 4, u: 'pc' }]), { r: 'oven_salmon' }))).ok, false); // foreign key
+  assert.deepEqual(S.resolve(ok, known), { meals: [], skipped: 0 });
+});
+
+test('received store: re-validated on load, capped, newer revision replaces, older is ignored', () => {
+  const rec = (sid, rev, extra) => Object.assign({ v: 1, kind: 'recipe', sid, rev, r: firstId, p: 2, from: 'Person A' }, extra || {});
+  let r = S.upsertReceived([], rec('sabcdefghij', 1), 1000);
+  assert.equal(r.status, 'new');
+  r = S.upsertReceived(r.list, rec('sabcdefghij', 1), 2000);
+  assert.equal(r.status, 'same');
+  r = S.upsertReceived(r.list, rec('sabcdefghij', 3), 3000);
+  assert.equal(r.status, 'updated');
+  assert.equal(r.list.length, 1);
+  assert.equal(r.list[0].value.rev, 3);
+  assert.equal(S.upsertReceived(r.list, rec('sabcdefghij', 2), 4000).status, 'older');
+  const evil = [
+    { sid: 'sabcdefghij', at: 1, value: rec('sabcdefghij', 1, { from: '<img src=x onerror=alert(1)>' }) },
+    { sid: 'sbbbbbbbbbb', at: 1, value: rec('sabcdefghij', 1) }, // sid mismatch
+    { sid: 'scccccccccc', at: -5, value: rec('scccccccccc', 1) },
+    { sid: 'sdddddddddd', at: 1, value: JSON.parse('{"__proto__":{"x":1},"v":1}') },
+    { sid: 'seeeeeeeeee', at: 1, value: rec('seeeeeeeeee', 1) },
+    { sid: 'seeeeeeeeee', at: 2, value: rec('seeeeeeeeee', 2) }, // duplicate sid
+    null, 5, 'x'
+  ];
+  const clean = S.sanitizeReceived(evil);
+  assert.deepEqual(clean.map((e) => e.sid), ['seeeeeeeeee']);
+  const many = Array.from({ length: S.MAX_RECEIVED + 10 }, (_, n) => ({ sid: 's' + String(n).padStart(10, 'a'), at: n, value: rec('s' + String(n).padStart(10, 'a'), 1) }));
+  assert.equal(S.sanitizeReceived(many).length, S.MAX_RECEIVED);
+  assert.deepEqual(S.removeReceived(clean, 'seeeeeeeeee'), []);
+  assert.deepEqual(S.sanitizeReceived({}), []);
+});
+
+test('dates kind: unique sorted ISO dates, cap, empty plan, future-first', () => {
+  const it = (s, i) => Object.assign({ s, r: firstId, p: 2 }, i === undefined ? {} : { i });
+  const datesP = (dates, items) => ({ v: 1, kind: 'dates', sid: 'sabcdefghij', rev: 1, from: 'Person A', dates, items });
+  const d2 = ['2026-12-01', '2026-12-03'];
+  const items2 = [it('lunch', 0), it('dinner', 1)];
+  const enc = S.encode(datesP(d2, items2));
+  assert.equal(enc.ok, true);
+  const parsed = S.parse(enc.fragment);
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.value.dates, d2);
+  const meals = S.resolve(parsed.value, known).meals;
+  assert.deepEqual(meals.map((m) => m.date + m.s), ['2026-12-01lunch', '2026-12-03dinner']);
+
+  assert.equal(S.parse(frag(datesP(['2026-12-03', '2026-12-01'], items2))).ok, false); // not sorted
+  assert.equal(S.parse(frag(datesP(['2026-12-01', '2026-12-01'], items2))).ok, false); // duplicate
+  assert.equal(S.parse(frag(datesP(['2026-02-30', '2026-12-01'], [it('lunch', 0)]))).ok, false); // bad date
+  assert.equal(S.parse(frag(datesP(['not-a-date'], [it('lunch', 0)]))).ok, false);
+  assert.equal(S.parse(frag(datesP([], [it('lunch', 0)]))).ok, false);
+  assert.equal(S.parse(frag(datesP(d2, []))).err, 'count');
+  assert.equal(S.parse(frag(datesP(d2, [it('lunch', 0)]))).ok, false); // unused date
+  assert.equal(S.parse(frag(datesP(d2, [it('lunch', 2)]))).ok, false); // index out of range
+
+  assert.equal(S.MAX_DATES, 12);
+  const tooMany = Array.from({ length: S.MAX_DATES + 1 }, (_, i) => S.addDays('2026-01-01', i));
+  const manyItems = tooMany.map((_, i) => it('lunch', i));
+  assert.equal(S.parse(frag(datesP(tooMany, manyItems))).ok, false);
+
+  const today = '2026-12-07';
+  assert.deepEqual(S.pickNearestDates([], today, 12, false), { dates: [], omitted: [] });
+  const future = Array.from({ length: 15 }, (_, i) => S.addDays(today, i));
+  const past = Array.from({ length: 10 }, (_, i) => S.addDays(today, -(i + 1)));
+  const all = future.concat(past);
+  const onlyFuture = S.pickNearestDates(all, today, 12, false);
+  assert.deepEqual(onlyFuture.dates, future.slice(0, 12));
+  assert.equal(onlyFuture.omitted.length, 3);
+  assert.ok(onlyFuture.dates.every((d) => d >= today));
+  const withPast = S.pickNearestDates(all, today, 12, true);
+  assert.deepEqual(withPast.dates, future.slice(0, 12)); // future fills the cap, past wait
+  assert.equal(withPast.omitted.length, 13); // 3 future + 10 past
+  const fewFuture = [today, S.addDays(today, 1), S.addDays(today, 2), S.addDays(today, 3), S.addDays(today, 4)];
+  const mixed = S.pickNearestDates(fewFuture.concat(past), today, 12, true);
+  assert.deepEqual(mixed.dates, past.slice(0, 7).sort().concat(fewFuture));
+  assert.equal(mixed.omitted.length, 3);
+  const noPast = S.pickNearestDates(fewFuture.concat(past), today, 12, false);
+  assert.deepEqual(noPast.dates, fewFuture);
+  assert.equal(noPast.omitted.length, 0);
+});
+
+test('worst-case dates payload fits the caps with catalog ids', () => {
+  const ids = Object.keys(D.RECIPE_ING).sort((a, b) => b.length - a.length);
+  const dates = Array.from({ length: S.MAX_DATES }, (_, i) => S.addDays('2026-01-01', i));
+  const items = [];
+  dates.forEach((_, i) => { for (const s of S.SLOTS) items.push({ i, s, r: ids[0], p: 8 }); });
+  const w = { v: 1, kind: 'dates', sid: 'sabcdefghijklmnop', rev: 9999, from: '字'.repeat(40), dates, items };
+  const enc = S.encode(w);
+  console.log('worst-case dates (catalog id, %d days): json=%d b64=%d (caps %d/%d) ok=%s err=%s', S.MAX_DATES, enc.jsonLength, enc.fragment && enc.fragment.length - S.ROUTE.length, S.MAX_JSON, S.MAX_B64, enc.ok, enc.err);
+  assert.equal(enc.ok, true);
+  assert.equal(S.parse(enc.fragment).ok, true);
+  const long = Object.assign({}, w, { items: items.map((x) => Object.assign({}, x, { r: 'x'.repeat(40) })) });
+  const longEnc = S.encode(long);
+  console.log('worst-case dates (40-char id, %d days): json=%s b64 ok=%s err=%s', S.MAX_DATES, longEnc.jsonLength, longEnc.ok, longEnc.err);
+  assert.equal(longEnc.ok, false);
+  assert.equal(longEnc.err, 'size');
+});
+
+test('dates selection: from-date, empty, cap ordering, invalid input', () => {
+  const today = '2026-12-07';
+  const future = Array.from({ length: 5 }, (_, i) => S.addDays(today, i)); // today .. +4
+  const past = Array.from({ length: 10 }, (_, i) => S.addDays(today, -(i + 1))); // -1 .. -10
+  const all = future.concat(past);
+
+  assert.deepEqual(S.sanitizeShareFromDate('', today), { ok: true, value: null });
+  assert.deepEqual(S.sanitizeShareFromDate('   ', today), { ok: true, value: null });
+  assert.deepEqual(S.sanitizeShareFromDate(null, today), { ok: true, value: null });
+  assert.equal(S.sanitizeShareFromDate('2026-02-30', today).ok, false);
+  assert.equal(S.sanitizeShareFromDate('2026-02-30', today).reason, 'invalid');
+  assert.equal(S.sanitizeShareFromDate('not-a-date', today).ok, false);
+  assert.equal(S.sanitizeShareFromDate('2026-12-08', today).ok, false);
+  assert.equal(S.sanitizeShareFromDate('2026-12-08', today).reason, 'future');
+  assert.deepEqual(S.sanitizeShareFromDate('2026-12-07', today), { ok: true, value: today });
+  assert.deepEqual(S.sanitizeShareFromDate('2026-12-01', today), { ok: true, value: '2026-12-01' });
+
+  // empty / invalid / future from-date = all past + future (current includePast behaviour)
+  const emptyFrom = S.pickNearestDates(all, today, 12, true, '');
+  const noFrom = S.pickNearestDates(all, today, 12, true);
+  assert.deepEqual(emptyFrom, noFrom);
+  assert.deepEqual(S.pickNearestDates(all, today, 12, true, 'nope'), noFrom);
+  assert.deepEqual(S.pickNearestDates(all, today, 12, true, '2026-12-08'), noFrom);
+
+  // from 1 Dec: only days on/after that date (1-6 Dec past + today and later)
+  const from1 = S.pickNearestDates(all, today, 12, true, '2026-12-01');
+  const expectedFrom = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'].concat(future);
+  assert.deepEqual(from1.dates, expectedFrom); // 6 past + 5 future = 11, under cap
+  assert.deepEqual(from1.omitted, []);
+  assert.ok(from1.dates.every((d) => d >= '2026-12-01'));
+  assert.ok(!from1.dates.includes('2026-11-30') && !from1.dates.includes('2026-11-27'));
+
+  // cap: today and future first, then most recent past; name omitted as leftover past
+  const manyFuture = Array.from({ length: 15 }, (_, i) => S.addDays(today, i));
+  const capped = S.pickNearestDates(manyFuture.concat(past), today, 12, true, '');
+  assert.deepEqual(capped.dates, manyFuture.slice(0, 12));
+  assert.deepEqual(capped.omitted, manyFuture.slice(12).concat(past).sort());
+  const few = S.pickNearestDates(future.concat(past), today, 12, true, '');
+  // 5 future + 7 most recent past (Dec 6 down to Nov 30), 3 oldest past left out
+  assert.deepEqual(few.dates, past.slice(0, 7).sort().concat(future));
+  assert.deepEqual(few.omitted, past.slice(7).sort());
+
+  // from-date is ignored when includePast is false
+  const futureOnly = S.pickNearestDates(all, today, 12, false, '2026-12-01');
+  assert.deepEqual(futureOnly.dates, future);
+  assert.deepEqual(futureOnly.omitted, []);
+});
+

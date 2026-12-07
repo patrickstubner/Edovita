@@ -1,6 +1,19 @@
 # Edovita – Klick-Prototyp v5
 Statischer, mobile-first Klick-Prototyp (HTML/CSS/Vanilla-JS, keine Laufzeit-Abhängigkeiten, keine echten Daten). Einstieg: **`index.html`** (Startbildschirm `#/start`). Für Töne über einen lokalen Server öffnen (z. B. `python3 -m http.server`), per Doppelklick geht alles ausser Audio je nach Browser.
 
+## v5.6-e – Variant E: receive shares in place (7 Dec 2026, branch `proto/variant-e-receive-filters`, draft PR #125, not deployed)
+
+**Base:** `main` `f4d4522`.
+
+- **No inbox:** Received recipes, plan days and shopping lists appear on Recipes, Plan and the Shopping list. New files: `receive-e.js`, `receive-e.css`.
+- **Filter icon + chips** (Recipes: meal, properties, «Mag ich nicht», From …; Plan and Shopping list: From … only). Tapping the chip text pauses any filter type (struck through); X removes it. Chips wrap inline next to the top-aligned filter button.
+- **Shared link:** stored on the device right away (survives onboarding) and opens the shared items with only the «From <name>» filter on. The banner has its own copy when that filter is paused, plus a short line «This name has not been verified …».
+- **Take-over:** a recipe into the plan (day + meal); a shared plan meal by meal (Overwrite / Keep existing); a shopping list with a quantity question (keep 4 eggs or make it 8). Removal asks «Really remove?».
+- **Infinite plan** as its own tab (Today, Recipes, Plan, Profile). Plan share length is a dropdown (closed value centred): «Alle geplanten Tage» (default; today and future days with dishes, empty days skipped), «Nur heute», or 2–7 days. A checkbox «Auch vergangene Tage teilen» (off by default) appears only for «Alle geplanten Tage». When it is on, an optional «Ab» date field (native `input type=date`, max = today) can limit the start; if it is empty, all past days with dishes plus today and the future are shared. Invalid or future values are ignored, with a hint. The cap is 12 days, always filling today and the next days first, then the most recent past days; left-out days are named in one line (e.g. «Mo 1.12.»). A `dates` payload lists unique, sorted ISO dates (not a range). If no day has a dish, Teilen is disabled with a hint.
+- **Progress from Today** (card on Today, back to Today, Today tab stays active). **Honest dates:** «today» is the real date, start is 6 Oct (80.5 kg), the weight change is counted from the start, the photo from 3 Nov is labelled «Latest photo».
+- **Second language** only for food names (catalog, never machine-translated). The switcher appears only on Recipes, Recipe detail and the Shopping list; the setting is also under Profile → Language. Status, topbar and the plan head stay above the scrolling body with a solid background, so the language flags do not sit over scrolled content.
+- Tests: `node --test tests/share-core.test.mjs` (21). Screenshots `screenshots/e-01` to `e-21`.
+
 ## v5.5-share – Rezepte und Pläne teilen (28.11.2026, lokal auf Branch `proto/share-recipes-plans`, nicht deployt)
 
 **Basis:** `main` `ae06d69e`.
