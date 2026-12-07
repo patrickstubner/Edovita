@@ -323,8 +323,8 @@
 
   // ---------- received shares (variant E: no inbox, items live where they belong) ----------
   // Persisted right after a link is opened, so it survives onboarding. Every entry is re-validated on load.
-  var RECEIVED_KEY = 'edovita.received.v1';
-  var LANDING_KEY = 'edovita.landing.v1';
+  var RECEIVED_STORE = 'edovita.received.v1';
+  var LANDING_STORE = 'edovita.landing.v1';
   var isSid = function (s) { return typeof s === 'string' && SID_RE.test(s); };
   function sanitizeReceived(raw) {
     var out = [], seen = {};
@@ -353,10 +353,10 @@
   }
   function removeReceived(list, sid) { return list.filter(function (e) { return e.sid !== sid; }); }
   function loadReceived(storage) {
-    try { return sanitizeReceived(JSON.parse(storage.getItem(RECEIVED_KEY))); } catch (e) { return []; }
+    try { return sanitizeReceived(JSON.parse(storage.getItem(RECEIVED_STORE))); } catch (e) { return []; }
   }
   function saveReceived(storage, list) {
-    try { storage.setItem(RECEIVED_KEY, JSON.stringify(sanitizeReceived(list))); return true; } catch (e) { return false; }
+    try { storage.setItem(RECEIVED_STORE, JSON.stringify(sanitizeReceived(list))); return true; } catch (e) { return false; }
   }
 
   // ---------- local demo plan ----------
@@ -385,7 +385,7 @@
     historyFor: historyFor, findEntry: findEntry, recordShare: recordShare, entryStatus: entryStatus,
     rxKnown: rxKnown, rxRecord: rxRecord, sanitizePlan: sanitizePlan,
     MIN_RANGE_DAYS: MIN_RANGE_DAYS, MAX_RANGE_DAYS: MAX_RANGE_DAYS, LIST_UNITS: LIST_UNITS, MAX_LIST: MAX_LIST, MAX_RECEIVED: MAX_RECEIVED,
-    RECEIVED_KEY: RECEIVED_KEY, LANDING_KEY: LANDING_KEY, isSid: isSid, checkLine: checkLine,
+    RECEIVED_STORE: RECEIVED_STORE, LANDING_STORE: LANDING_STORE, isSid: isSid, checkLine: checkLine,
     sanitizeReceived: sanitizeReceived, upsertReceived: upsertReceived, removeReceived: removeReceived,
     loadReceived: loadReceived, saveReceived: saveReceived
   };

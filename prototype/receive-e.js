@@ -60,7 +60,7 @@
 
   // ---------- own plan, keyed by date ----------
   // { 'YYYY-MM-DD': { slot: { r, p } } }. Seeded from the demo plan, rebased so it starts two days before today.
-  var OWN_PLAN_KEY = 'edovita.plan.v2';
+  var OWN_PLAN_STORE = 'edovita.plan.v2';
   var MAX_PLAN_DAYS = 400;
   function sanitizeOwnPlan(raw) {
     var out = {}, n = 0;
@@ -88,10 +88,10 @@
   }
   var ownPlan = (function () {
     var raw = null;
-    try { raw = JSON.parse(storage.getItem(OWN_PLAN_KEY)); } catch (e) { raw = null; }
+    try { raw = JSON.parse(storage.getItem(OWN_PLAN_STORE)); } catch (e) { raw = null; }
     return sanitizeOwnPlan(raw) || demoPlan();
   })();
-  function saveOwnPlan() { try { storage.setItem(OWN_PLAN_KEY, JSON.stringify(ownPlan)); } catch (e) { /* memory only */ } }
+  function saveOwnPlan() { try { storage.setItem(OWN_PLAN_STORE, JSON.stringify(ownPlan)); } catch (e) { /* memory only */ } }
   var ownAt = function (date, slot) { return has(ownPlan, date) && has(ownPlan[date], slot) ? ownPlan[date][slot] : null; };
   function setOwn(date, slot, r, p) { (ownPlan[date] = ownPlan[date] || {})[slot] = { r: r, p: p }; saveOwnPlan(); }
 
@@ -107,10 +107,10 @@
   }
 
   // ---------- second language (food names only) ----------
-  var LANG2_KEY = 'edovita.lang2';
+  var LANG2_STORE = 'edovita.lang2';
   function catalogLangs() { return I.active().filter(function (c) { var r = I.res(c); return !!(r && r.recipes && r.recipes.ingredients); }); }
   // Prototype default: Portuguese, so the catalog pair Brokkoli / Brócolis is visible. "none" switches it off.
-  var lang2 = (function () { var v = storage.getItem(LANG2_KEY); return v === 'none' || catalogLangs().indexOf(v) !== -1 ? v : 'pt'; })();
+  var lang2 = (function () { var v = storage.getItem(LANG2_STORE); return v === 'none' || catalogLangs().indexOf(v) !== -1 ? v : 'pt'; })();
   function lang2Active() { return lang2 !== 'none' && lang2 !== I.lang(); }
   // Only catalog names (recipes.ingredients or the ing.<id> UI key of that language). Nothing is machine translated.
   function lang2Name(id) {
@@ -705,8 +705,8 @@
   }
 
   // ---------- receiving a link ----------
-  var ONBOARDED_KEY = 'edovita.onboarded';
-  var onboarded = function () { return storage.getItem(ONBOARDED_KEY) === 'yes'; };
+  var ONBOARDED_STORE = 'edovita.onboarded';
+  var onboarded = function () { return storage.getItem(ONBOARDED_STORE) === 'yes'; };
   var lastScreen = '';
   function screenOfHash() { var h = (location.hash || '').replace(/^#\/?/, '') || 'start'; return h.split('#')[0].split('?')[0].split('&')[0]; }
   function inOnboarding(s) { return s === 'start' || s.indexOf('onboarding') === 0; }
@@ -727,7 +727,7 @@
     if ((v.kind === 'recipe' && !isKnown(v.r)) || ((v.kind === 'day' || v.kind === 'week') && !S.resolve(v, isKnown).meals.length)) { showError('id'); return true; }
     var up = S.upsertReceived(received, v, Date.now());
     received = up.list; saveReceived(); // persisted before anything else, so onboarding cannot lose it
-    storage.setItem(S.LANDING_KEY, v.sid);
+    storage.setItem(S.LANDING_STORE, v.sid);
     if (up.status === 'older') toast(T('e.recv.older'));
     else if (up.status === 'updated') toast(T('e.recv.updated'));
     if (!onboarded()) { location.replace('#/start'); return true; }
@@ -736,8 +736,8 @@
   }
   // Opens the shared item with only the sender filter active.
   function landPending() {
-    var sid = storage.getItem(S.LANDING_KEY);
-    storage.removeItem(S.LANDING_KEY);
+    var sid = storage.getItem(S.LANDING_STORE);
+    storage.removeItem(S.LANDING_STORE);
     if (!S.isSid(sid)) return false;
     var e = received.filter(function (x) { return x.sid === sid; })[0];
     if (!e) return false;
@@ -750,7 +750,7 @@
   }
   function renderPendingBanner() {
     var box = $('#ePending'); if (!box) return;
-    var sid = storage.getItem(S.LANDING_KEY), e = S.isSid(sid) ? received.filter(function (x) { return x.sid === sid; })[0] : null;
+    var sid = storage.getItem(S.LANDING_STORE), e = S.isSid(sid) ? received.filter(function (x) { return x.sid === sid; })[0] : null;
     box.hidden = !e; box.textContent = '';
     if (!e) return;
     box.appendChild(icon('users'));
@@ -821,7 +821,7 @@
       host.appendChild(menu);
     });
   }
-  function setLang2(c) { lang2 = c; storage.setItem(LANG2_KEY, c); renderAll(); }
+  function setLang2(c) { lang2 = c; storage.setItem(LANG2_STORE, c); renderAll(); }
   // Profil -> Sprache: the second-language setting stays here.
   function renderLang2Setting() {
     var box = $('#eLang2Setting'); if (!box) return;
@@ -857,7 +857,7 @@
     if (acceptLink()) return;
     if (!inOnboarding(s) && s !== 'geteilt') {
       var fromOnb = inOnboarding(lastScreen);
-      storage.setItem(ONBOARDED_KEY, 'yes');
+      storage.setItem(ONBOARDED_STORE, 'yes');
       if (fromOnb && landPending()) { lastScreen = s; return; }
     }
     if (s === 'rezept') renderDetail();
