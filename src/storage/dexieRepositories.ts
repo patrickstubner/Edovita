@@ -23,6 +23,7 @@ import {
 } from './dexieHealthRepositories.ts';
 import { toGenericStorageError } from './errors.ts';
 import { confirmReceivedShareDexie } from './receiveConfirm.ts';
+import { DexieReceivedShareRepository } from './receivedShareRepository.ts';
 import { DexieShareHistoryRepository } from './shareHistoryRepository.ts';
 import {
   applyWeightDayChange,
@@ -293,6 +294,7 @@ export function createDexieStorage(
     ratings: new DexieRatingsRepository(db),
     plan: new DexiePlanRepository(db, knownRecipeIds),
     shareHistory: new DexieShareHistoryRepository(db),
+    receivedShares: new DexieReceivedShareRepository(db),
     applyImport: async (
       patch: StorageSnapshotPatch,
       now?: Date,
@@ -402,6 +404,7 @@ export function createDexieStorage(
             db.saved,
             db.plan,
             db.shareHistory,
+            db.receivedShares,
           ],
           async () => {
             await db.settings.clear();
@@ -412,6 +415,7 @@ export function createDexieStorage(
             await db.saved.clear();
             await db.plan.clear();
             await db.shareHistory.clear();
+            await db.receivedShares.clear();
           },
         );
       } catch (err) {

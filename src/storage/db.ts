@@ -10,7 +10,7 @@ import {
 } from '../domain/index.ts';
 
 export const DEFAULT_DB_NAME = 'edovita';
-export const CURRENT_DB_VERSION = 6;
+export const CURRENT_DB_VERSION = 7;
 
 export interface StoredSettingsRow {
   key: 'current';
@@ -31,6 +31,12 @@ export interface StoredProfileRow {
 export interface StoredShareHistoryRow {
   key: 'current';
   value: ShareHistoryStore;
+}
+
+/** Single device-only document for received shares. Not a health record. The value is re-validated on read. */
+export interface StoredReceivedRow {
+  key: 'current';
+  value: unknown;
 }
 
 export interface StoredRatingRow {
@@ -77,6 +83,12 @@ export const EDOVITA_SCHEMA_V5: Readonly<Record<string, string>> = {
 export const EDOVITA_SCHEMA_V6: Readonly<Record<string, string>> = {
   ...EDOVITA_SCHEMA_V5,
   shareHistory: 'key',
+};
+
+/** Schema v7: device-only received shares. Not included in plan transfer, backup export, or localStorage. */
+export const EDOVITA_SCHEMA_V7: Readonly<Record<string, string>> = {
+  ...EDOVITA_SCHEMA_V6,
+  receivedShares: 'key',
 };
 
 export const EDOVITA_MIGRATIONS: readonly SchemaMigration[] = [
@@ -160,6 +172,14 @@ export const EDOVITA_MIGRATIONS: readonly SchemaMigration[] = [
       await tx.table('shareHistory').count();
     },
   },
+  {
+    version: 7,
+    stores: { ...EDOVITA_SCHEMA_V7 },
+    upgrade: async (tx) => {
+      // Received shares start empty. Share history and every older table stay as they are.
+      await tx.table('receivedShares').count();
+    },
+  },
 ];
 
 export function applyMigrations(
@@ -183,6 +203,7 @@ export class EdovitaDb extends Dexie {
   profile!: EntityTable<StoredProfileRow, 'key'>;
   weightLog!: EntityTable<WeightEntry, 'date'>;
   shareHistory!: EntityTable<StoredShareHistoryRow, 'key'>;
+  receivedShares!: EntityTable<StoredReceivedRow, 'key'>;
 
   constructor(
     name: string = DEFAULT_DB_NAME,

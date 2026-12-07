@@ -9,6 +9,7 @@ export {
 } from './usePlanShopping.ts';
 export { useProfile, type UseProfileResult } from './useProfile.ts';
 export { useRatings } from './useRatings.ts';
+export { useReceivedShares } from './useReceivedShares.ts';
 export { useRecipe, type UseRecipeResult } from './useRecipe.ts';
 export {
   useRecipes,

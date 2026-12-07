@@ -17,11 +17,12 @@ import {
   isProfileComplete,
   minTargetWeight,
   sanitizeProfileName,
+  screenForReceivedKind,
   type Goal,
   type PreferenceTag,
   type Profile,
 } from '../domain/index.ts';
-import { useI18n, useJournal, useProfile, useTodayDate } from '../hooks/index.ts';
+import { useI18n, useJournal, useProfile, useReceivedShares, useTodayDate } from '../hooks/index.ts';
 import { PREFERENCE_TAG_LABEL_KEYS } from '../i18n/index.ts';
 import { BodyDataSection } from './BodyDataSection.tsx';
 import { GoalCardsSection } from './GoalCardsSection.tsx';
@@ -95,6 +96,7 @@ function OnboardingWizard({
 }: OnboardingWizardProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const { openPending } = useReceivedShares();
 
   const [step, setStep] = useState<OnboardingStep>(1);
   const [draft, setDraft] = useState<Profile>(initialProfile);
@@ -278,7 +280,9 @@ function OnboardingWizard({
       }
       const saved = await onPersist(candidate);
       if (saved) {
-        void navigate('/heute');
+        const pending = await openPending();
+        const screen = pending ? screenForReceivedKind(pending.value.kind) : null;
+        void navigate(screen ? `/${screen}` : '/heute');
       }
     } finally {
       setSaving(false);

@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: receive shares in place (issue #128)
+
+Reviewed against base `main` `35923e2f3a19bc1b4c3116a1ab8d39f7dfa5e46c`. No new dependencies. No new network calls. CSP unchanged. `#/geteilt` stores a validated share token on the device and does not write the meal plan or the shopping list. Sender names stay unverified.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Incoming `#/geteilt` payloads still go through `parseShareImport` (allow-listed keys, size caps, reserved keys, name rules). The on-device row stores only the base64url token, share id, and timestamp. Every load re-parses the token and drops mismatches, forbidden keys, bad clocks, and over-cap rows (30). An unknown catalog recipe is not stored. Names and errors are React text. Rejection codes are fixed strings and do not echo the payload. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the hostile-token and cap tests. |
+| 2 | Secrets and personal data | The received store is device-only IndexedDB. It is omitted from `exportAll`, plan transfer, shopping share, QR, and `localStorage`. `wipeAll` clears it. The start-screen notice shows the sender name as text together with `sh.rx.unverified`. The landing marker stores the share id and screen, not a verified flag and not the name. No secrets, personal data, or local paths were added. | no finding | Do not treat the display name as checked. |
+| 3 | Access control | Opening a link does not write the meal plan or the shopping list. An older revision does not replace the stored token. Onboarding does not drop the stored share. Health data stays on the device. | no finding | Keep the plan and shopping assertions. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. One remaining **low** finding is pre-existing and was not introduced here: `minimatch` GHSA-3924-r96c-gp9w (`>=11.0.6 <=11.0.9`, patched `>=11.0.10`) via `typescript-eslint`. `pnpm peers check`: 0 issues. | low (known, not introduced) | Do not override `minimatch` in this change. Revisit it if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
+| 5 | Error messages | Invalid links use the existing `sh.rx.err` code. Storage failures use the existing generic write code. Toasts are fixed sentences. None of them echo the payload, a stack, or a raw name beyond the already-validated display name on the start screen. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect target, or cache rule. The service worker still ignores `#import=` fragments. Dexie gains schema v7 (`receivedShares` only). A tampered row loads as an empty or partial document and does not throw. `list` and `dates` are not accepted until `parseShareImport` returns them. | no finding | None. |
+
 ## Security review: unblock CI (cross-spawn pin and gitleaks ignore)
 
 Reviewed against base `main` `f4d4522c16256bdc17c5fc8bbf45a15839e4c1d0`. No app code, workflow, or `prototype/` changes. No new runtime dependency.

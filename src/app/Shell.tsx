@@ -25,6 +25,8 @@ import {
   defaultPwaUpdateController,
   type PwaUpdateState,
 } from '../pwa/index.ts';
+import { screenForReceivedKind } from '../domain/index.ts';
+import { setHoldingHomeRedirect } from './receivedLanding.ts';
 import {
   VISIBLE_NAV_TABS,
   isOnboardingPath,
@@ -36,6 +38,7 @@ import { PlanContext } from './PlanProvider.tsx';
 import { ProfileContext } from './ProfileProvider.tsx';
 import { RatingsContext } from './RatingsProvider.tsx';
 import { SettingsContext } from './SettingsProvider.tsx';
+import { ReceivedShareContext } from './ReceivedShareProvider.tsx';
 import { ShareHistoryContext } from './ShareHistoryProvider.tsx';
 import { ShoppingContext } from './ShoppingProvider.tsx';
 import type { StorageErrorCode } from './storageError.ts';
@@ -72,6 +75,7 @@ export function Shell() {
   const ratingsCtx = useContext(RatingsContext);
   const planCtx = useContext(PlanContext);
   const shareCtx = useContext(ShareHistoryContext);
+  const receivedCtx = useContext(ReceivedShareContext);
 
   const [activeMenu, setActiveMenu] = useState<OpenHeaderMenu>(null);
   const [sameToast, setSameToast] = useState<string | null>(null);
@@ -98,6 +102,7 @@ export function Shell() {
     ratingsCtx?.error ??
     planCtx?.error ??
     shareCtx?.error ??
+    receivedCtx?.error ??
     null;
 
   const dismissAllErrors = () => {
@@ -107,7 +112,42 @@ export function Shell() {
     ratingsCtx?.clearError();
     planCtx?.clearError();
     shareCtx?.clearError();
+    receivedCtx?.clearError();
   };
+
+  const landingSid = receivedCtx?.doc.landingSid ?? null;
+  const receivedLoading = receivedCtx?.loading ?? true;
+  const profileReady = profileCtx !== null && !profileCtx.loading;
+  const onboarded = profileReady && profileCtx.profile.onboardingComplete;
+  const openPending = receivedCtx?.openPending;
+  useEffect(() => {
+    if (!openPending || receivedLoading || !onboarded || !landingSid) {
+      return;
+    }
+    if (location.pathname !== '/') {
+      return;
+    }
+    const sid = landingSid;
+    setHoldingHomeRedirect(true);
+    void openPending().then((entry) => {
+      if (!entry || entry.sid !== sid) {
+        setHoldingHomeRedirect(false);
+        return;
+      }
+      const screen = screenForReceivedKind(entry.value.kind);
+      if (!screen) {
+        setHoldingHomeRedirect(false);
+        return;
+      }
+      void navigate(`/${screen}`, { replace: true });
+    });
+  }, [landingSid, location.pathname, navigate, onboarded, openPending, receivedLoading]);
+
+  useEffect(() => {
+    if (location.pathname !== '/') {
+      setHoldingHomeRedirect(false);
+    }
+  }, [location.pathname]);
 
   const hideTabBar = isOnboardingPath(location.pathname);
   const activeNavTab = resolveActiveNavTab(location.pathname);
@@ -255,6 +295,13 @@ export function Shell() {
           ? 'edo-app-shell has-lang-switch'
           : 'edo-app-shell has-lang-switch has-tab'
       }
+      {...(receivedCtx?.intent
+        ? {
+            'data-received-screen': receivedCtx.intent.screen,
+            'data-received-sid': receivedCtx.intent.sid,
+            'data-received-sender-only': 'true',
+          }
+        : {})}
     >
       <IconSprite />
       {activeError ? (
@@ -322,7 +369,11 @@ export function Shell() {
         hideBackdrop
         onSelect={setLang}
       />
-      <Toast message={sameToast} />
+      <Toast
+        message={
+          receivedCtx?.noticeKey ? t(receivedCtx.noticeKey) : sameToast
+        }
+      />
     </main>
   );
 }

@@ -2,9 +2,12 @@ import type {
   MealPlan,
   Profile,
   RecipeId,
-  Settings,
+  ReceivedAcceptResult,
+  ReceivedDocument,
+  ReceivedEntry,
   ReceivedShareConfirm,
   ReceivedShareConfirmResult,
+  Settings,
   ShareHistoryStore,
   ShareRecordInput,
   ShareRecordResult,
@@ -102,6 +105,22 @@ export interface PlanRepository {
  * Device-only share history (E15c). Not part of plan transfer or full backup export.
  * `rxRecord` is for the receive UI to call on confirm.
  */
+export interface ReceivedShareRepository {
+  /** Sanitized document. Tampered or unreadable data becomes an empty document. */
+  get(): Promise<ReceivedDocument>;
+  /**
+   * Validates and stores a share token. A newer revision replaces that sid.
+   * An older or equal revision does not change the stored token.
+   * Does not write the meal plan or the shopping list.
+   */
+  accept(token: string, now: number): Promise<ReceivedAcceptResult>;
+  /** Clears the pending landing sid and returns that entry, if it still validates. */
+  openPending(): Promise<ReceivedEntry | null>;
+  /** Writes a sanitized document. Does not echo the payload on failure. */
+  replace(raw: unknown): Promise<void>;
+  clear(): Promise<void>;
+}
+
 export interface ShareHistoryRepository {
   /** Sanitized store. Tampered or unreadable data becomes an empty store. */
   get(): Promise<ShareHistoryStore>;
@@ -135,6 +154,8 @@ export interface StorageBundle {
   readonly ratings: RatingsRepository;
   readonly plan: PlanRepository;
   readonly shareHistory: ShareHistoryRepository;
+  /** Device-only received shares. Omitted from backup export and plan transfer. */
+  readonly receivedShares: ReceivedShareRepository;
   /** Ersetzt importierte Bereiche atomar in einer Transaktion (G2 / F1b). */
   applyImport?: (patch: StorageSnapshotPatch, now?: Date) => Promise<void>;
   /**

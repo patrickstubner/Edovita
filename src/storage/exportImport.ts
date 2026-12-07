@@ -373,9 +373,10 @@ export function clearEdovitaLocalStorage(): void {
 
 /**
  * "Delete all" per ADR-004: clears all repositories atomically in a single transaction
- * across all 8 tables (L2 / G2, including device-only health profile, weight log,
- * and share history), then removes all `edovita.*` keys in `localStorage`.
- * Share history is wiped here and is not part of `exportAll` or plan transfer.
+ * across all 9 tables (L2 / G2, including device-only health profile, weight log,
+ * share history, and received shares), then removes all `edovita.*` keys in
+ * `localStorage`. Share history and received shares are wiped here and are not
+ * part of `exportAll` or plan transfer.
  */
 export async function wipeAll(
   storage: StorageBundle,
@@ -398,6 +399,7 @@ export async function wipeAll(
           db.saved,
           db.plan,
           db.shareHistory,
+          db.receivedShares,
         ],
         async () => {
           await db.settings.clear();
@@ -408,6 +410,7 @@ export async function wipeAll(
           await db.saved.clear();
           await db.plan.clear();
           await db.shareHistory.clear();
+          await db.receivedShares.clear();
         },
       );
     } else if (storage.wipeAll) {
@@ -421,6 +424,7 @@ export async function wipeAll(
         storage.ratings.clear(),
         storage.plan.clear(),
         storage.shareHistory.clear(),
+        storage.receivedShares.clear(),
       ]);
     }
   } catch (err) {
