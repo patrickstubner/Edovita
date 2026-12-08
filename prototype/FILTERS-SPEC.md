@@ -38,7 +38,7 @@ The catalog has 54 lunch and 66 dinner recipes (plus 45 breakfast and 35 snacks)
 
 - **Tri-state chips** (ingredient groups): neutral → include («Mit …») → exclude («Ohne …») → neutral. One tap each.
 - **Allergens:** exclude-only («Ohne …»). Strict: an allergen that is still listed under `allergensToCheck` counts as present, so «without gluten» also hides recipes that still need a gluten check.
-- **Meal, calories, time, properties, cuisine:** include-only. Calories and time are a single upper limit (tap again to clear). Meal and cuisine are multi-select.
+- **Meal, calories, time, properties, cuisine:** include-only. Calories are a range (see below); time is a single upper limit (tap again to clear). Meal and cuisine are multi-select.
 - **Within a group, includes are OR** (any of the selected meals, any of the selected regions, any included item in the same ingredient group).
 - **Properties are AND** (vegetarian and high-protein must both match).
 - **Excludes always remove** a recipe that has the excluded item, even if another include in the same group would have kept it.
@@ -60,16 +60,38 @@ Counts are «how many recipes this filter hits». For allergens the number in br
 | Snack | 35 |
 | Lunch + dinner | 120 |
 
-### Calories per serving (single choice, upper limit)
+### Calories per serving (checkbox + range)
 
-Presets, not a free slider: the catalog runs from 141 to 800 kcal (median 446).
+Owner feedback (8 December 2026): replace the fixed caps (up to 300 / 400 / 500 / 600 kcal) with a checkbox «Kalorien eingrenzen» ("Limit calories"). When it is ticked, show «von» ("from") and «bis» ("to"), each with a slider **and** a number field, because a slider alone can be fiddly. The range follows the catalog.
 
-| Filter | Hits |
-|---|---:|
-| Up to 300 kcal | 28 |
-| Up to 400 kcal | 78 |
-| Up to 500 kcal | 127 |
-| Up to 600 kcal | 168 |
+**Data.** The catalog (200 recipes) runs from **141 to 800 kcal** per serving. The slider bounds are these values rounded outwards to a multiple of 50: **kcalMin = 100, kcalMax = 800**. `tools/build-recipe-facets.py` writes them to `data/recipe-facets.js` as `globalThis.EdoRecipeKcalBounds`; `filter-core.js` reads them (fallback 100 / 800 if the file is missing).
+
+**Behaviour.**
+- The checkbox is off by default; the two rows are hidden until it is ticked. Ticking shows both rows at the full bounds (100 and 800).
+- Each row has an `<input type=range>` (step 10) and an `<input type=number>` (any integer). They stay in sync: moving the slider updates the number field at once; a typed value is shown while typing and committed on **Enter, blur or change**. The slider and the count only change on commit.
+- Typed text is valid only if it is 1–6 digits (surrounding spaces allowed). Invalid or empty input reverts to the last valid value on commit. Valid values outside the bounds are clamped to the bounds (20 → 100, 5000 → 800).
+- Entering a number field (tap, click or Tab) selects its whole value, and so does pressing Enter, so typing replaces the old value instead of appending. Single digits can still be edited with the arrow keys.
+- **Crossing rule: push, not swap.** The end the user just moved wins and pushes the other end along: von 700 with bis 650 → 700–700; bis 300 with von 700 → 300–300. The value just entered never jumps to the other field.
+- Both ends are **inclusive**: 350–600 keeps a recipe with 350 or 600 kcal.
+- **No effect** when the checkbox is unticked, or when it is ticked but the range is still the full 100–800. In both cases there is no chip.
+- **Chip** above the list: «350–600 kcal». Tapping the label pauses it (struck through, ignored by the matcher, like the other chips). **X** removes it: the checkbox is unticked and the range resets to 100–800.
+- Changing a kcal value in the sheet resumes a paused kcal chip (same as the other filters).
+- **Not persisted.** Only exclusions are stored; `sanitize` ignores any `kcal` value in stored data (old preset numbers or range objects), so calories start off after a reload.
+- Off-step typed values (for example 275) are kept exactly in the model, the number field and the chip. The browser draws the slider thumb on the nearest step of 10; the next slider move snaps to the step grid.
+- Accessibility: the checkbox label, both sliders and both number fields have accessible names (de and en); sliders expose `aria-valuetext` («350 kcal»); the rows, sliders and number fields are at least 44 px high; the checkbox input is 26 px but sits inside a 346×44 px label. Keyboard: Tab reaches checkbox → von slider → von field → bis slider → bis field; arrow keys move the sliders; Enter commits the number field.
+
+| Example range (inclusive) | Catalog (200) | Prototype list (15) |
+|---|---:|---:|
+| 100–800 (full, no effect) | 200 | 15 |
+| 100–300 | 28 | 2 |
+| 200–400 | 72 | 4 |
+| 300–500 | 99 | 6 |
+| 350–600 | 121 | 9 |
+| 400–600 | 91 | 7 |
+| 500–700 | 68 | 5 |
+| 600–800 | 32 | 4 |
+
+**Prototype kcal values.** The 15 recipes in `app.js` had older demo kcal values (for example `oven_salmon` 480 instead of 721). They were adjusted once, by hand with a script, to `nutritionPerServing.values.kcal` from `content/recipes/<id>/recipe.json`, so the sheet count and the kcal on the recipe cards match the catalog. A Node test (`prototype recipe kcal values equal the app catalog`) fails if they drift apart. Time and protein in `app.js` still differ from the catalog in places; they were not part of this change.
 
 ### Cooking time (single choice, upper limit)
 
@@ -182,8 +204,8 @@ Unchanged from variant E: sender filter for received shares, Recipes / Plan / Sh
 | Path | Role |
 |---|---|
 | `filter-core.js` | Pure model: state, sanitize, exclusions, matcher. Loaded in the browser and in Node tests. |
-| `tests/filter-core.test.mjs` | 14 `node:test` cases (combinatorics, pause, sanitize, exclusions). |
-| `data/recipe-facets.js` | Generated facets for the 15 prototype recipe ids. |
+| `tests/filter-core.test.mjs` | 23 `node:test` cases (combinatorics, calorie range, pause, sanitize, exclusions, prototype kcal = catalog). |
+| `data/recipe-facets.js` | Generated facets for the 15 prototype recipe ids, plus `EdoRecipeKcalBounds` (kcalMin / kcalMax). |
 | `tools/build-recipe-facets.py` | Rebuilds the facets from `content/` (`--report` prints the 200-recipe counts). |
 | `receive-e.js` / `receive-e.css` | Sheet, chips, badge, persistence wiring. |
 | `app.js` | Passes `kcal` and `cui` into the matcher; empty-state reset button. |

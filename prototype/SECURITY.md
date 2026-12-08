@@ -1,3 +1,15 @@
+# Security review v5.6-e-filters-kcal (8 December 2026, America/Fortaleza) – Calorie range in recipe filters v2 (prototype, branch `proto/recipe-filters-v2`, not deployed)
+
+**Scope:** calorie checkbox + «von» / «bis» range (slider + number field) replacing the fixed kcal caps. Changed `filter-core.js`, `receive-e.js`, `receive-e.css`, `data/recipe-facets.js`, `tools/build-recipe-facets.py`, `tests/filter-core.test.mjs`, `app.js` (kcal of the 15 prototype recipes aligned with `content/`), locale files (8 new `ef.kcal.*` strings, de and en), `FILTERS-SPEC.md`, `ENTWICKLUNG.md`. **No `src/` changes, no new dependencies, no network.**
+
+| # | Finding | Severity | Status |
+|---|---------|----------|--------|
+| 1 | Typed input in the number fields. | – | OK: committed only on Enter / blur / change; accepted only if it is a string of 1–6 digits (`parseKcalInput`), otherwise the last valid value is restored. Values are clamped to the generated bounds in `setKcalEnd`; non-integers and unknown ends are ignored. Values are written with `.value` / `textContent`, never as HTML. |
+| 2 | Generated bounds `EdoRecipeKcalBounds` on `globalThis`. | – | OK: `kcalBounds()` accepts only finite integers with `0 <= kcalMin < kcalMax <= 20000`, otherwise the fallback 100 / 800. Static generated file, no user input. |
+| 3 | Persistence. | – | OK: calories stay session-only. `sanitize` no longer reads `kcal` at all, and `exclusionsOnly` writes only exclusions, so stored data cannot switch the calorie filter on. |
+| 4 | Select-all on entering a number field uses `setTimeout(…, 0)` and `preventDefault()` on the first `mouseup`. | Low (UX) | OK for security: no data leaves the page. Side effect: a second tap in a focused field also re-selects the whole value; single digits can be edited with the arrow keys. |
+| 5 | Sinks, CSP, secrets. | – | OK: no `innerHTML`, no inline styles, no `eval`; CSP unchanged. gitleaks on history and working tree: no leaks. |
+
 # Security review v5.6-e-filters (7 December 2026, America/Fortaleza) – Recipe filters v2 (prototype, branch `proto/recipe-filters-v2`, not deployed)
 
 **Base:** `main`. **Scope:** new `filter-core.js`, `data/recipe-facets.js`, `tools/build-recipe-facets.py`, `tests/filter-core.test.mjs`, `FILTERS-SPEC.md`; changed `receive-e.js`, `receive-e.css`, `app.js`, `index.html`, `build-worker.py`, locale files (`ef.*` keys). **No `src/` changes.** **Method:** code review, 14 Node tests (including `sanitize` / `__proto__` and `exclusionsOnly`), headless Chrome at 390×844 (apply, pause, reset, empty state, 0 console errors, all sheet buttons ≥ 44×44 with accessible names), static search for `innerHTML` / `eval` / inline styles / network, gitleaks on the diff.

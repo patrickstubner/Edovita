@@ -1244,70 +1244,78 @@
 1244|Meal (pick several)
 1245|Pick lunch and dinner together to see both.
 1246|Calories per serving
-1247|up to {n} kcal
-1248|Cooking time
-1249|up to {n} min
-1250|Properties (all must match)
-1251|Vegetarian
-1252|Vegan
-1253|High protein (30 g+)
-1254|Saved
-1255|Meat, fish and protein
-1256|Side
-1257|Ingredients and taste
-1258|Tap: with · again: without · again: any.
-1259|{name}: {state}
-1260|any
-1261|with
-1262|without
-1263|Meat
-1264|Chicken and turkey
-1265|Beef
-1266|Pork
-1267|Fish
-1268|Shrimp and mussels
-1269|Egg
-1270|Tofu and tempeh
-1271|Legumes
-1272|Cheese
-1273|Rice
-1274|Pasta and noodles
-1275|Potatoes
-1276|Bread and wraps
-1277|Onions
-1278|Garlic
-1279|Cilantro
-1280|Mushrooms
-1281|Spicy (chili)
-1282|With {name}
-1283|Without {name}
-1284|Allergies: without …
-1285|Strict: anything still to be checked counts as present.
-1286|Gluten
-1287|Milk
-1288|Eggs
-1289|Soy
-1290|Fish
-1291|Crustaceans
-1292|Molluscs
-1293|Tree nuts
-1294|Peanuts
-1295|Sesame
-1296|Mustard
-1297|Celery
-1298|Sulphites
-1299|Cuisine
-1300|Europe
-1301|Asia
-1302|Americas
-1303|Middle East and North Africa
-1304|paused
-1305|{n, plural, one {# recipe matches} other {# recipes match}}
-1306|{n, plural, =0 {No matches – apply anyway} one {Show # recipe} other {Show # recipes}}
-1307|Reset
-1308|+{n}
-1309|{n, plural, one {# more filter, open filters} other {# more filters, open filters}}
-1310|No recipes for these filters
-1311|Tap a filter above to pause it, or remove it with X.
-1312|Reset all filters
-1313|With legumes
+1247|{from}–{to} kcal
+1248|Limit calories
+1249|from
+1250|to
+1251|Calories from, slider
+1252|Calories from, input field in kcal
+1253|Calories to, slider
+1254|Calories to, input field in kcal
+1255|{n} kcal
+1256|Cooking time
+1257|up to {n} min
+1258|Properties (all must match)
+1259|Vegetarian
+1260|Vegan
+1261|High protein (30 g+)
+1262|Saved
+1263|Meat, fish and protein
+1264|Side
+1265|Ingredients and taste
+1266|Tap: with · again: without · again: any.
+1267|{name}: {state}
+1268|any
+1269|with
+1270|without
+1271|Meat
+1272|Chicken and turkey
+1273|Beef
+1274|Pork
+1275|Fish
+1276|Shrimp and mussels
+1277|Egg
+1278|Tofu and tempeh
+1279|Legumes
+1280|Cheese
+1281|Rice
+1282|Pasta and noodles
+1283|Potatoes
+1284|Bread and wraps
+1285|Onions
+1286|Garlic
+1287|Cilantro
+1288|Mushrooms
+1289|Spicy (chili)
+1290|With {name}
+1291|Without {name}
+1292|Allergies: without …
+1293|Strict: anything still to be checked counts as present.
+1294|Gluten
+1295|Milk
+1296|Eggs
+1297|Soy
+1298|Fish
+1299|Crustaceans
+1300|Molluscs
+1301|Tree nuts
+1302|Peanuts
+1303|Sesame
+1304|Mustard
+1305|Celery
+1306|Sulphites
+1307|Cuisine
+1308|Europe
+1309|Asia
+1310|Americas
+1311|Middle East and North Africa
+1312|paused
+1313|{n, plural, one {# recipe matches} other {# recipes match}}
+1314|{n, plural, =0 {No matches – apply anyway} one {Show # recipe} other {Show # recipes}}
+1315|Reset
+1316|+{n}
+1317|{n, plural, one {# more filter, open filters} other {# more filters, open filters}}
+1318|No recipes for these filters
+1319|Tap a filter above to pause it, or remove it with X.
+1320|Reset all filters
+1321|With legumes

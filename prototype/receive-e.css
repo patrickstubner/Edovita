@@ -135,3 +135,14 @@
 .ef-foot{flex:none;display:grid;grid-template-columns:1fr 1.6fr;gap:10px;padding:12px 0 calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--b);background:var(--w)}
 .ef-foot .btn{margin:0;min-height:52px;font-size:16px;padding:0 12px;width:auto}
 .ef-foot .btn.ef-zero{background:var(--w);color:var(--t2);border-color:var(--b)}
+/* Calories: checkbox «Kalorien eingrenzen» + «von» / «bis» rows (slider + number field) */
+.ef-kcal-check{margin-top:6px}
+.ef-kcal-check input{width:26px;height:26px}
+.ef-kcal-rows{display:grid;gap:6px;margin-top:4px}
+.ef-kcal-rows[hidden]{display:none}
+.ef-kcal-row{display:grid;grid-template-columns:3.2em minmax(0,1fr) 5.6em auto;align-items:center;gap:8px;min-height:48px}
+.ef-kcal-lbl{font-weight:700}
+.ef-kcal-row input[type=range]{min-width:0;min-height:44px}
+.ef-kcal-num{min-height:44px;padding:0 6px;text-align:center;font-weight:700;-moz-appearance:textfield;appearance:textfield}
+.ef-kcal-num::-webkit-outer-spin-button,.ef-kcal-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.ef-kcal-unit{color:var(--t2);font-size:15px}

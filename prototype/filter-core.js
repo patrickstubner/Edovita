@@ -1,5 +1,5 @@
 /* Edovita prototype: recipe filter model v2 (pure logic, no DOM). Refs #129, spec in FILTERS-SPEC.md.
-   - Meal, calories, time, properties, cuisine: include-only.
+   - Meal, calories (range from-to behind the checkbox "Limit calories"), time, properties, cuisine: include-only.
    - Ingredient groups: tri-state per item (neutral -> include -> exclude -> neutral).
    - Allergens: exclude-only ("without"), strict: "to check" counts as present.
    - Within a group, includes are OR (meal, cuisine, ingredient groups); properties are AND.
@@ -11,7 +11,17 @@
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
   var MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
-  var KCAL = [300, 400, 500, 600];          // "up to N kcal per serving", single choice
+  // Calorie range per serving. Bounds come from data/recipe-facets.js (all catalog recipes, rounded
+  // outwards to 50); the fallback is only used if that file is missing. Slider step 10, typed integers any value.
+  var KCAL_FALLBACK = { kcalMin: 100, kcalMax: 800 };
+  var KCAL_STEP = 10;
+  function kcalBounds() {
+    var b = root.EdoRecipeKcalBounds, ok = b && typeof b === 'object' &&
+      typeof b.kcalMin === 'number' && typeof b.kcalMax === 'number' &&
+      isFinite(b.kcalMin) && isFinite(b.kcalMax) && Math.floor(b.kcalMin) === b.kcalMin && Math.floor(b.kcalMax) === b.kcalMax &&
+      b.kcalMin >= 0 && b.kcalMin < b.kcalMax && b.kcalMax <= 20000;
+    return ok ? { min: b.kcalMin, max: b.kcalMax } : { min: KCAL_FALLBACK.kcalMin, max: KCAL_FALLBACK.kcalMax };
+  }
   var TIME = [15, 30];                      // "up to N minutes", single choice
   var PROPS = ['vegetarian', 'vegan', 'protein', 'saved'];
   var PROTEIN_MIN = 30;
@@ -32,11 +42,13 @@
   TRI_GROUPS.forEach(function (g) { g.items.forEach(function (i) { TRI_ITEMS.push(i); }); });
   function groupOf(item) { for (var i = 0; i < TRI_GROUPS.length; i++) if (TRI_GROUPS[i].items.indexOf(item) !== -1) return TRI_GROUPS[i]; return null; }
 
-  function empty() { return { meal: {}, kcal: 0, time: 0, prop: {}, tri: {}, allergen: {}, region: {}, paused: {} }; }
+  // kcal: { on, from, to }. "on" = checkbox «Kalorien eingrenzen». The filter only acts when on and the
+  // range is narrower than the full bounds (kcalNarrow).
+  function empty() { var b = kcalBounds(); return { meal: {}, kcal: { on: false, from: b.min, to: b.max }, time: 0, prop: {}, tri: {}, allergen: {}, region: {}, paused: {} }; }
   function clone(s) {
     var c = empty();
     ['meal', 'prop', 'tri', 'allergen', 'region', 'paused'].forEach(function (k) { Object.keys(s[k]).forEach(function (x) { c[k][x] = s[k][x]; }); });
-    c.kcal = s.kcal; c.time = s.time; return c;
+    c.kcal = { on: !!s.kcal.on, from: s.kcal.from, to: s.kcal.to }; c.time = s.time; return c;
   }
   // Allow-list rebuild for any state that comes from outside (later: device storage). Unknown keys are dropped.
   function sanitize(x) {
@@ -49,7 +61,7 @@
     s.tri = pick(x.tri, TRI_ITEMS, function (v) { return v === 'in' || v === 'out'; });
     s.allergen = pick(x.allergen, ALLERGENS, isTrue);
     s.region = pick(x.region, REGION_IDS, isTrue);
-    s.kcal = KCAL.indexOf(x.kcal) !== -1 ? x.kcal : 0;
+    // Calories are never restored from outside data (session only): kcal stays off with the full range.
     s.time = TIME.indexOf(x.time) !== -1 ? x.time : 0;
     var keys = chipKeys(s);
     s.paused = pick(x.paused, keys, isTrue);
@@ -61,7 +73,7 @@
   function chipKeys(s) {
     var out = [];
     if (MEALS.some(function (m) { return s.meal[m]; })) out.push('meal');
-    if (s.kcal) out.push('kcal');
+    if (kcalNarrow(s)) out.push('kcal');
     if (s.time) out.push('time');
     PROPS.forEach(function (p) { if (s.prop[p]) out.push('prop:' + p); });
     TRI_ITEMS.forEach(function (i) { if (s.tri[i]) out.push('tri:' + i); });
@@ -76,7 +88,7 @@
       c.type = p[0];
       if (key === 'meal') c.ids = MEALS.filter(function (m) { return s.meal[m]; });
       else if (key === 'region') c.ids = REGION_IDS.filter(function (r) { return s.region[r]; });
-      else if (key === 'kcal') c.ids = [String(s.kcal)];
+      else if (key === 'kcal') c.ids = [String(s.kcal.from), String(s.kcal.to)];
       else if (key === 'time') c.ids = [String(s.time)];
       else c.ids = [p[1]];
       if (c.type === 'tri') c.mode = s.tri[p[1]];
@@ -90,7 +102,29 @@
 
   // ---------- edits (mutate s, return s) ----------
   function toggleMeal(s, m) { if (MEALS.indexOf(m) === -1) return s; if (s.meal[m]) delete s.meal[m]; else s.meal[m] = true; delete s.paused.meal; return s; }
-  function setKcal(s, n) { s.kcal = (KCAL.indexOf(n) !== -1 && s.kcal !== n) ? n : 0; delete s.paused.kcal; return s; }
+  function isInt(n) { return typeof n === 'number' && isFinite(n) && Math.floor(n) === n; }
+  function clampKcal(n) { var b = kcalBounds(); return Math.min(b.max, Math.max(b.min, n)); }
+  // The checkbox is ticked and at least one end was moved inwards.
+  function kcalNarrow(s) { var b = kcalBounds(); return !!s.kcal.on && (s.kcal.from > b.min || s.kcal.to < b.max); }
+  function setKcalOn(s, on) { s.kcal.on = on === true; delete s.paused.kcal; return s; }
+  // Sets one end ('from' | 'to') to an integer kcal value, clamped to the bounds. Crossing rule: the moved
+  // end wins and pushes the other end along (from > to -> to = from; to < from -> from = to). No swap, so the
+  // value the user just set never jumps to the other field. Non-integers are ignored.
+  function setKcalEnd(s, end, n) {
+    if ((end !== 'from' && end !== 'to') || !isInt(n)) return s;
+    n = clampKcal(n);
+    s.kcal[end] = n;
+    if (end === 'from' && s.kcal.from > s.kcal.to) s.kcal.to = s.kcal.from;
+    if (end === 'to' && s.kcal.to < s.kcal.from) s.kcal.from = s.kcal.to;
+    delete s.paused.kcal;
+    return s;
+  }
+  // Parses a typed number-field value: optional surrounding spaces, 1-6 digits. Anything else -> null (revert).
+  function parseKcalInput(text) {
+    if (typeof text !== 'string') return null;
+    var t = text.replace(/^\s+|\s+$/g, '');
+    return /^\d{1,6}$/.test(t) ? parseInt(t, 10) : null;
+  }
   function setTime(s, n) { s.time = (TIME.indexOf(n) !== -1 && s.time !== n) ? n : 0; delete s.paused.time; return s; }
   function toggleProp(s, p) { if (PROPS.indexOf(p) === -1) return s; if (s.prop[p]) delete s.prop[p]; else s.prop[p] = true; delete s.paused['prop:' + p]; return s; }
   function cycleTri(s, i) {
@@ -107,7 +141,7 @@
     delete s.paused[key];
     if (key === 'meal') s.meal = {};
     else if (key === 'region') s.region = {};
-    else if (key === 'kcal') s.kcal = 0;
+    else if (key === 'kcal') { var b = kcalBounds(); s.kcal = { on: false, from: b.min, to: b.max }; } // unticks the checkbox, full range
     else if (key === 'time') s.time = 0;
     else if (p[0] === 'prop') delete s.prop[p[1]];
     else if (p[0] === 'tri') delete s.tri[p[1]];
@@ -122,7 +156,7 @@
     var hasIn = function (arr, x) { return !!arr && arr.indexOf(x) !== -1; };
     var meals = MEALS.filter(function (m) { return s.meal[m]; });
     if (meals.length && on('meal') && meals.indexOf(r.meal) === -1) return false;
-    if (s.kcal && on('kcal') && !(r.kcal <= s.kcal)) return false;
+    if (kcalNarrow(s) && on('kcal') && !(r.kcal >= s.kcal.from && r.kcal <= s.kcal.to)) return false; // both ends inclusive
     if (s.time && on('time') && !(r.min <= s.time)) return false;
     if (s.prop.vegetarian && on('prop:vegetarian') && !hasIn(r.d, 'vegetarian')) return false;
     if (s.prop.vegan && on('prop:vegan') && !hasIn(r.d, 'vegan')) return false;
@@ -158,10 +192,10 @@
   }
 
   root.EdoFilterCore = {
-    MEALS: MEALS, KCAL: KCAL, TIME: TIME, PROPS: PROPS, PROTEIN_MIN: PROTEIN_MIN, TRI_GROUPS: TRI_GROUPS,
+    MEALS: MEALS, KCAL_STEP: KCAL_STEP, kcalBounds: kcalBounds, kcalNarrow: kcalNarrow, TIME: TIME, PROPS: PROPS, PROTEIN_MIN: PROTEIN_MIN, TRI_GROUPS: TRI_GROUPS,
     ALLERGENS: ALLERGENS, REGIONS: REGIONS, REGION_IDS: REGION_IDS, groupOf: groupOf,
     empty: empty, clone: clone, sanitize: sanitize, exclusionsOnly: exclusionsOnly, chips: chips, chipKeys: chipKeys, activeCount: activeCount, isEmpty: isEmpty,
-    toggleMeal: toggleMeal, setKcal: setKcal, setTime: setTime, toggleProp: toggleProp, cycleTri: cycleTri,
+    toggleMeal: toggleMeal, setKcalOn: setKcalOn, setKcalEnd: setKcalEnd, parseKcalInput: parseKcalInput, clampKcal: clampKcal, setTime: setTime, toggleProp: toggleProp, cycleTri: cycleTri,
     toggleAllergen: toggleAllergen, toggleRegion: toggleRegion, togglePause: togglePause, remove: remove,
     matches: matches, count: count
   };

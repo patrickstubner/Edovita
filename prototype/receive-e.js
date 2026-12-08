@@ -156,7 +156,7 @@
   function rfLabel(c) {
     if (c.type === 'meal') return c.ids.map(MEAL_SHORT).join(' + ');
     if (c.type === 'region') return c.ids.map(function (r) { return T('ef.region.' + r); }).join(' + ');
-    if (c.type === 'kcal') return T('ef.kcal.chip', { n: c.ids[0] });
+    if (c.type === 'kcal') return T('ef.kcal.chip', { from: c.ids[0], to: c.ids[1] });
     if (c.type === 'time') return T('ef.time.chip', { n: c.ids[0] });
     if (c.type === 'prop') return T('ef.prop.' + c.ids[0]);
     var name = T(c.type === 'allergen' ? 'ef.alg.' + c.ids[0] : 'ef.item.' + c.ids[0]);
@@ -298,6 +298,84 @@
     draw().focus();
   }
 
+  // Calories: checkbox «Kalorien eingrenzen»; when ticked, «von» and «bis» rows, each a slider plus a number field.
+  // Slider and number field stay in sync. The number field commits on blur / Enter / change; invalid text reverts
+  // to the last valid value. Values are clamped to the generated bounds; a crossing end pushes the other along
+  // (filter-core.js setKcalEnd). Built once per sheet; refreshers update it in place so focus is kept.
+  function kcalControl(draft, refresh, refreshers) { // refresh() re-runs every refresher, including sync()
+    var B = Core.kcalBounds();
+    var sec = mk('section', 'e-fgroup'), hid = 'efg-kcal', h = mk('h3', 'grph', T('ef.g.kcal'));
+    h.id = hid; sec.setAttribute('aria-labelledby', hid); sec.appendChild(h);
+    var lab = mk('label', 'e-pastcheck ef-kcal-check');
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'efKcalOn';
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(T('ef.kcal.limit')));
+    sec.appendChild(lab);
+    var box = mk('div', 'ef-kcal-rows'); box.id = 'efKcalRows';
+    cb.setAttribute('aria-controls', box.id);
+    var rows = {};
+    ['from', 'to'].forEach(function (end) {
+      var row = mk('div', 'ef-kcal-row');
+      var l = mk('span', 'ef-kcal-lbl', T('ef.kcal.' + end)); l.id = 'efKcal-' + end + '-l'; l.setAttribute('aria-hidden', 'true');
+      var rng = document.createElement('input'); rng.type = 'range'; rng.id = 'efKcal-' + end + '-r';
+      rng.min = String(B.min); rng.max = String(B.max); rng.step = String(Core.KCAL_STEP);
+      rng.setAttribute('aria-label', T('ef.kcal.' + end + '.slider'));
+      var num = document.createElement('input'); num.type = 'number'; num.id = 'efKcal-' + end + '-n'; num.className = 'inp ef-kcal-num';
+      num.min = String(B.min); num.max = String(B.max); num.step = '1';
+      num.setAttribute('inputmode', 'numeric'); num.setAttribute('autocomplete', 'off'); num.setAttribute('enterkeyhint', 'done');
+      num.setAttribute('aria-label', T('ef.kcal.' + end + '.input'));
+      var unit = mk('span', 'ef-kcal-unit', 'kcal'); unit.setAttribute('aria-hidden', 'true');
+      row.appendChild(l); row.appendChild(rng); row.appendChild(num); row.appendChild(unit);
+      box.appendChild(row);
+      rows[end] = { rng: rng, num: num };
+      rng.addEventListener('input', function () {
+        Core.setKcalEnd(draft, end, parseInt(rng.value, 10));
+        sync(); refresh();
+      });
+      function commit() {
+        var typed = num.value;
+        if (typed === '' && num.validity && num.validity.badInput) typed = null; // e.g. "1e" or "-" in type=number
+        var n = Core.parseKcalInput(typed);
+        if (n !== null) Core.setKcalEnd(draft, end, n);
+        num.value = String(draft.kcal[end]); // also on Enter while focused; invalid text reverts to the last valid value
+        sync(); refresh();
+      }
+      num.addEventListener('change', commit);
+      num.addEventListener('blur', commit);
+      num.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+      });
+      // Select the whole value when the field is entered (tap, click or Tab) and again after Enter, so typing
+      // replaces it instead of appending. <input type=number> reports no selection positions, but select() still
+      // selects all in Chrome, Firefox and Safari. Editing single digits stays possible with the arrow keys.
+      var selectAll = function () { try { num.select(); } catch (x) { /* ignore */ } };
+      num.addEventListener('pointerdown', function () { if (document.activeElement !== num) num.dataset.fresh = '1'; });
+      num.addEventListener('focus', function () { num.dataset.fresh = '1'; setTimeout(selectAll, 0); });
+      num.addEventListener('mouseup', function (e) { if (num.dataset.fresh) { e.preventDefault(); selectAll(); } delete num.dataset.fresh; });
+      num.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') setTimeout(selectAll, 0); // commit() ran first and rewrote the value
+      });
+      num.addEventListener('blur', function () { delete num.dataset.fresh; });
+    });
+    sec.appendChild(box);
+    function sync() {
+      var on = !!draft.kcal.on;
+      cb.checked = on;
+      box.hidden = !on;
+      ['from', 'to'].forEach(function (end) {
+        var v = draft.kcal[end], r = rows[end];
+        r.rng.value = String(v);
+        r.rng.setAttribute('aria-valuetext', T('ef.kcal.value', { n: v }));
+        if (document.activeElement !== r.num) r.num.value = String(v); // do not rewrite while the user is typing
+      });
+    }
+    cb.addEventListener('change', function () { Core.setKcalOn(draft, cb.checked); sync(); refresh(); });
+    refreshers.push(sync); sync();
+    return { sec: sec, commitAll: function () {
+      ['from', 'to'].forEach(function (end) { var n = Core.parseKcalInput(rows[end].num.value); if (n !== null) Core.setKcalEnd(draft, end, n); });
+      sync();
+    } };
+  }
+
   // Recipes: full filter sheet. Edits go to a draft; «Show N recipes» applies, X / Escape / backdrop discard.
   // Chips update in place (no re-render) so focus stays on the tapped chip.
   function openRecipeSheet(opener) {
@@ -351,9 +429,8 @@
     body.appendChild(group(T('ef.g.meal'), Core.MEALS.map(function (m) {
       return chip(T('ef.meal.' + m), 'toggle', function () { return !!draft.meal[m]; }, function () { Core.toggleMeal(draft, m); }, 'meal');
     }), T('ef.g.meal.hint')));
-    body.appendChild(group(T('ef.g.kcal'), Core.KCAL.map(function (n) {
-      return chip(T('ef.kcal.chip', { n: n }), 'toggle', function () { return draft.kcal === n; }, function () { Core.setKcal(draft, n); }, 'kcal');
-    })));
+    var kc = kcalControl(draft, function () { refresh(); }, refreshers);
+    body.appendChild(kc.sec);
     body.appendChild(group(T('ef.g.time'), Core.TIME.map(function (n) {
       return chip(T('ef.time.chip', { n: n }), 'toggle', function () { return draft.time === n; }, function () { Core.setTime(draft, n); }, 'time');
     })));
@@ -384,6 +461,7 @@
     applyBtn = btn('btn');
     reset.addEventListener('click', function () { draft = Core.empty(); draftFrom = null; fromPaused = false; refresh(); });
     applyBtn.addEventListener('click', function () {
+      kc.commitAll(); // a typed calorie value that was not blurred yet
       f.rf = draft;
       if (draftFrom !== f.from || (draftFrom !== null && !fromPaused && isPaused(f, 'from'))) {
         if (draftFrom === null) removeFilter('rezepte', 'from'); else { f.from = draftFrom; delete f.paused.from; }
