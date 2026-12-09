@@ -85,6 +85,11 @@ export interface ReceivedShareConfirm {
    * reduce, or remove them. Keys outside the previous or next lines are ignored.
    */
   readonly holdHome?: readonly { readonly food: string; readonly unit: string }[];
+  /** Sender name from the link. Omitted leaves a previously stored name in place. */
+  readonly from?: string;
+  readonly kind?: 'recipe' | 'day' | 'week';
+  /** Recipe ids in this confirm. Omitted leaves a previously stored list in place. */
+  readonly recipes?: readonly string[];
 }
 
 export interface ReceivedShareConfirmResult {
@@ -538,7 +543,17 @@ export function applyReceivedShare(
   }
 
   const nextItems = applyDeltas(items, deltas, nowIso);
-  const nextStore = rxRecord(safe, input.sid, revToStore, recorded);
+  const hasMeta =
+    input.from !== undefined || input.kind !== undefined || input.recipes !== undefined;
+  const nextStore = rxRecord(
+    safe,
+    input.sid,
+    revToStore,
+    recorded,
+    hasMeta
+      ? { from: input.from, kind: input.kind, recipes: input.recipes }
+      : undefined,
+  );
   return {
     action: 'wrote',
     items: nextItems,

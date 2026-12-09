@@ -78,6 +78,7 @@ export const ICON_NAMES = [
   'x',
   'pause',
   'cal',
+  'filter',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

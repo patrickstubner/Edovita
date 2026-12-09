@@ -62,8 +62,17 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
     const list = screen.getByTestId('recipe-list');
     expect(list.querySelectorAll('article')).toHaveLength(200);
 
+    const openFilters = () => {
+      fireEvent.click(screen.getByTestId('recipe-filters-open'));
+    };
+    const applyFilters = () => {
+      fireEvent.click(screen.getByTestId('recipe-filter-apply'));
+    };
+
     // Mahlzeit-Filter: Frühstück -> mehrere Rezepte inkl. Birchermüesli
-    fireEvent.click(screen.getByRole('button', { name: 'Frühstück' }));
+    openFilters();
+    fireEvent.click(screen.getByTestId('filter-meal-breakfast'));
+    applyFilters();
     const breakfastArticles = list.querySelectorAll('article');
     expect(breakfastArticles.length).toBeGreaterThan(10);
     expect(breakfastArticles.length).toBeLessThan(200);
@@ -71,15 +80,18 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
       screen.getByTestId('recipe-card-birchermuesli'),
     ).toBeInTheDocument();
 
-    // Mahlzeit-Filter: Snacks -> enthält neue E12-Snacks
-    fireEvent.click(screen.getByRole('button', { name: 'Snacks' }));
+    // Mahlzeit-Filter: Zwischenmahlzeit -> enthält Snacks
+    openFilters();
+    fireEvent.click(screen.getByTestId('filter-meal-breakfast'));
+    fireEvent.click(screen.getByTestId('filter-meal-snack'));
+    applyFilters();
     expect(list.querySelectorAll('article').length).toBeGreaterThan(5);
 
-    // Zurück auf Alle + Eigenschaftsfilter «Schnell, bis 15 Min.» -> enthält Birchermüesli
-    fireEvent.click(screen.getByRole('button', { name: 'Alle' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Schnell, bis 15 Min.' }),
-    );
+    // Zurücksetzen + «bis 15 Min.» -> enthält Birchermüesli
+    openFilters();
+    fireEvent.click(screen.getByRole('button', { name: 'Zurücksetzen' }));
+    fireEvent.click(screen.getByTestId('filter-time-15'));
+    applyFilters();
     expect(list.querySelectorAll('article').length).toBeGreaterThan(10);
     expect(
       screen.getByTestId('recipe-card-birchermuesli'),
@@ -96,32 +108,42 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
     expect(await storage.ratings.isSaved('birchermuesli')).toBe(true);
     expect(await storage.ratings.getRating('birchermuesli')).toBe(5);
 
-    // Filter «Schnell» aus, «Gemerkt» an -> genau Birchermüesli bleibt
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Schnell, bis 15 Min.' }),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Gemerkt' }));
+    // Filter «bis 15 Min.» aus, «Gemerkt» an -> genau Birchermüesli bleibt
+    openFilters();
+    fireEvent.click(screen.getByTestId('filter-time-15'));
+    fireEvent.click(screen.getByTestId('filter-prop-saved'));
+    applyFilters();
     expect(list.querySelectorAll('article')).toHaveLength(1);
 
-    // E12 Vorlieben-Ausschluss: «Gemerkt» aus, «Fleisch» und «Pilze» blenden betroffene Rezepte aus
-    fireEvent.click(screen.getByRole('button', { name: 'Gemerkt' }));
+    // «Gemerkt» aus, «Fleisch» und «Pilze» (ohne) blenden betroffene Rezepte aus
+    openFilters();
+    fireEvent.click(screen.getByTestId('filter-prop-saved'));
+    applyFilters();
     expect(screen.getByTestId('recipe-card-thai_curry')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-card-pho')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-card-mushroom_polenta')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fleisch' }));
+    openFilters();
+    fireEvent.click(screen.getByTestId('filter-item-meat'));
+    fireEvent.click(screen.getByTestId('filter-item-meat'));
+    applyFilters();
     expect(screen.queryByTestId('recipe-card-thai_curry')).toBeNull();
     expect(screen.queryByTestId('recipe-card-pho')).toBeNull();
     expect(screen.getByTestId('recipe-card-birchermuesli')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pilze' }));
+    openFilters();
+    fireEvent.click(screen.getByTestId('filter-item-mushrooms'));
+    fireEvent.click(screen.getByTestId('filter-item-mushrooms'));
+    applyFilters();
     expect(screen.queryByTestId('recipe-card-mushroom_polenta')).toBeNull();
 
     // Kombination «Gemerkt» + «Abendessen» -> leerer Zustand
-    fireEvent.click(screen.getByRole('button', { name: 'Fleisch' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Pilze' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Gemerkt' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Abendessen' }));
+    openFilters();
+    fireEvent.click(screen.getByTestId('filter-item-meat'));
+    fireEvent.click(screen.getByTestId('filter-item-mushrooms'));
+    fireEvent.click(screen.getByTestId('filter-prop-saved'));
+    fireEvent.click(screen.getByTestId('filter-meal-dinner'));
+    applyFilters();
     expect(screen.getByTestId('recipes-empty')).toBeInTheDocument();
   }, 15_000);
 

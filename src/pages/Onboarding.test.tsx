@@ -316,9 +316,8 @@ describe('E17c Onboarding 1-4, safety notices, profile editors & ADR-004 privacy
     expect(
       await screen.findByRole('heading', { name: 'Rezepte für dich' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Pilze' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    const mushroomChip = screen.getByTestId('recipe-filters-chip-tri:mushrooms');
+    expect(mushroomChip.querySelector('button')).toHaveAttribute('aria-pressed', 'true');
 
     // Open Legal disclaimer page
     fireEvent.click(screen.getByTestId('tab-profil'));

@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: recipe filters (issue #129)
+
+Reviewed against base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages. No new route. No network calls. CSP unchanged. Dexie stays schema v6.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Filter state from storage is JSON-parsed inside try/catch, capped at 2 048 characters, then rebuilt with `sanitizeFilterState` and `exclusionsOnly`. Unknown keys, includes, calories, prototype-pollution keys, and non-allow-listed values are dropped. A broken or oversized payload deletes the key. Chip labels and sender names are React text inside `<bdi>`, not HTML. Sender names on the receive log go through `cleanShareName` and are dropped when they contain a `javascript:` scheme. Recipe ids on that log must match the recipe id pattern and `isSafeRecordKey`, with a cap of 40. Calorie text is accepted only as 1–6 digits and is then clamped. | no finding | Keep the hostile storage test and the sender-name test. |
+| 2 | Secrets and personal data | Exclusions are ingredient and allergen ids only. They are not health data and are not part of plan transfer, shopping share, or QR. `wipeAll` already removes every `edovita.*` localStorage key, including this one. A sender display name may now be stored on the existing device-only receive log. It is not exported, not put in a link by this change, and not presented as verified. The sheet repeats the existing unverified-name sentence. No secrets, first names, or local paths were added. | no finding | Do not copy the sender name into share links, QR, or the plan-transfer file. |
+| 3 | Access control | Health data stays on the device. The filter does not read or write the profile except to seed dislike tags when no exclusion payload is stored. Confirm still writes the shopping list and the receive log only after the existing confirm path. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate` reports no moderate or higher finding. One remaining low finding is pre-existing and not pinned: `minimatch` GHSA-3924-r96c-gp9w (`>=11.0.6 <=11.0.9`, patched `>=11.0.10`) via `typescript-eslint`. `pnpm peers check`: 0 issues. | low (known, not pinned) | Revisit `minimatch` if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
+| 5 | Error messages | A bad stored filter payload is discarded. Nothing from the payload is logged or shown. Storage failures stay on the existing generic codes. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. The service worker is unchanged and still does not cache user data. The filter sheet is portaled, traps Tab, marks `#root` inert, and returns focus. The new localStorage key holds only allow-listed exclusion ids. | no finding | None. |
+
 ## Security review: unblock CI (cross-spawn pin and gitleaks ignore)
 
 Reviewed against base `main` `f4d4522c16256bdc17c5fc8bbf45a15839e4c1d0`. No app code, workflow, or `prototype/` changes. No new runtime dependency.

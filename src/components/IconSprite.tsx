@@ -249,6 +249,11 @@ export function IconSprite() {
           <path d="M8 2v4" />
           <path d="M3 10h18" />
         </symbol>
+        <symbol id="i-filter" viewBox="0 0 24 24">
+          <path d="M3 6h18" />
+          <path d="M7 12h10" />
+          <path d="M10 18h4" />
+        </symbol>
       </defs>
     </svg>
   );

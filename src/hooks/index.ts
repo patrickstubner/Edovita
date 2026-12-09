@@ -13,8 +13,9 @@ export { useRecipe, type UseRecipeResult } from './useRecipe.ts';
 export {
   useRecipes,
   type RankedRecipeItem,
-  type RecipesFilterState,
+  type RecipesQuery,
 } from './useRecipes.ts';
+export { useRecipeFilters } from './useRecipeFilters.ts';
 export {
   useSecondLang,
   type SecondLangContextValue,

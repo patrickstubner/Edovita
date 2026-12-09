@@ -2507,3 +2507,246 @@ table.edo-weight-table > tbody > tr > td {
 .edo-receive-row + .edo-receive-row {
   border-block-start: 1px solid var(--edo-border);
 }
+
+.edo-filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.edo-filterbtn {
+  position: relative;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 24px;
+  background: var(--edo-surface);
+  box-shadow: var(--edo-shadow);
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--edo-text);
+}
+
+.edo-filterbtn.on {
+  background: var(--edo-primary-soft);
+  color: var(--edo-primary-dark);
+}
+
+.edo-fbadge {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 4px;
+  border-radius: 9px;
+  background: var(--edo-primary);
+  color: var(--edo-on-primary);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.edo-fbadge[hidden] {
+  display: none;
+}
+
+.edo-echip {
+  display: inline-flex;
+  align-items: stretch;
+  max-inline-size: 100%;
+  flex: none;
+  border: 1.5px solid var(--edo-primary);
+  border-radius: 22px;
+  background: var(--edo-primary-soft);
+  color: var(--edo-primary-dark);
+  overflow: hidden;
+}
+
+.edo-echip-t {
+  min-block-size: 44px;
+  max-inline-size: 200px;
+  padding-block: 0;
+  padding-inline: 10px 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edo-echip-x {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  display: grid;
+  place-items: center;
+  border-inline-start: 1px solid rgb(11 127 107 / 25%);
+  color: inherit;
+}
+
+.edo-echip.paused {
+  background: var(--edo-surface);
+  border-color: var(--edo-border-strong);
+  border-style: dashed;
+  color: var(--edo-text-muted);
+}
+
+.edo-echip.paused .edo-echip-t {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.edo-echip.out:not(.paused) {
+  background: var(--edo-bad-bg);
+  color: var(--edo-bad-text);
+  border-color: var(--edo-bad-text);
+}
+
+.edo-echip.out:not(.paused) .edo-echip-x {
+  border-inline-start-color: rgb(122 31 26 / 25%);
+}
+
+.edo-echip-more {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 1.5px solid var(--edo-border);
+  border-radius: 22px;
+  background: var(--edo-surface);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--edo-text-muted);
+  flex: none;
+}
+
+.edo-sheet-backdrop-bottom {
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+
+.edo-filter-sheet {
+  max-inline-size: 520px;
+  block-size: 94dvh;
+  max-block-size: 94dvh;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  padding-block-end: 0;
+}
+
+.edo-filter-head {
+  flex: none;
+}
+
+.edo-filter-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-block-end: 8px;
+}
+
+.edo-filter-foot {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 10px;
+  padding-block: 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-block-start: 1px solid var(--edo-border);
+  background: var(--edo-surface);
+}
+
+.edo-filter-foot > .edo-btn {
+  min-block-size: 52px;
+}
+
+.edo-filter-foot > .edo-btn:only-child {
+  grid-column: 1 / -1;
+}
+
+.edo-filter-zero {
+  background: var(--edo-surface);
+  color: var(--edo-text-muted);
+  border: 1.5px solid var(--edo-border);
+}
+
+.edo-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.edo-filter-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edo-filter-opt.out {
+  background: var(--edo-bad-bg);
+  border-color: var(--edo-bad-text);
+  color: var(--edo-bad-text);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.edo-filter-opt.paused {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+.edo-kcal-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  font-weight: 700;
+}
+
+.edo-kcal-check input {
+  inline-size: 26px;
+  block-size: 26px;
+}
+
+.edo-kcal-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.edo-kcal-row {
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr) 5.6em auto;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+}
+
+.edo-kcal-lbl {
+  font-weight: 700;
+}
+
+.edo-kcal-row input[type='range'] {
+  min-inline-size: 0;
+  min-block-size: 44px;
+}
+
+.edo-kcal-num {
+  min-block-size: 44px;
+  padding-inline: 6px;
+  border: 1.5px solid var(--edo-border-strong);
+  border-radius: 12px;
+  background: var(--edo-surface);
+  color: var(--edo-text);
+  font-weight: 700;
+  text-align: center;
+}
+
+.edo-kcal-unit {
+  color: var(--edo-text-muted);
+  font-size: 15px;
+}
