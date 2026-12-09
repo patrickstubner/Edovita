@@ -1233,3 +1233,89 @@
 1233|Auch vergangene Tage teilen
 1234|Ab
 1235|Ungültige oder zukünftige Daten werden nicht verwendet.
+1236|Frühstück
+1237|Mittagessen
+1238|Abendessen
+1239|Zwischenmahlzeit
+1240|Frühstück
+1241|Mittag
+1242|Abend
+1243|Snack
+1244|Mahlzeit (mehrere möglich)
+1245|Mittag und Abend zusammen wählen zeigt beides.
+1246|Kalorien pro Portion
+1247|{from}–{to} kcal
+1248|Kalorien eingrenzen
+1249|von
+1250|bis
+1251|Kalorien von, Schieberegler
+1252|Kalorien von, Eingabefeld in kcal
+1253|Kalorien bis, Schieberegler
+1254|Kalorien bis, Eingabefeld in kcal
+1255|{n} kcal
+1256|Zubereitungszeit
+1257|bis {n} Min.
+1258|Eigenschaften (alle müssen passen)
+1259|Vegetarisch
+1260|Vegan
+1261|Eiweissreich (ab 30 g)
+1262|Gemerkt
+1263|Fleisch, Fisch und Eiweiss
+1264|Beilage
+1265|Zutaten und Geschmack
+1266|Tippen: mit · nochmals: ohne · nochmals: egal.
+1267|{name}: {state}
+1268|egal
+1269|mit
+1270|ohne
+1271|Fleisch
+1272|Poulet und Trute
+1273|Rind
+1274|Schwein
+1275|Fisch
+1276|Crevetten und Muscheln
+1277|Ei
+1278|Tofu und Tempeh
+1279|Hülsenfrüchte
+1280|Käse
+1281|Reis
+1282|Teigwaren und Nudeln
+1283|Kartoffeln
+1284|Brot und Wraps
+1285|Zwiebeln
+1286|Knoblauch
+1287|Koriander
+1288|Pilze
+1289|Scharf (Chili)
+1290|Mit {name}
+1291|Ohne {name}
+1292|Allergien: ohne …
+1293|Streng: Was noch geprüft werden muss, zählt als enthalten.
+1294|Gluten
+1295|Milch
+1296|Eier
+1297|Soja
+1298|Fisch
+1299|Krebstiere
+1300|Weichtiere
+1301|Nüsse
+1302|Erdnüsse
+1303|Sesam
+1304|Senf
+1305|Sellerie
+1306|Sulfite
+1307|Küche
+1308|Europa
+1309|Asien
+1310|Amerika
+1311|Naher Osten und Nordafrika
+1312|pausiert
+1313|{n, plural, one {# Rezept passt} other {# Rezepte passen}}
+1314|{n, plural, =0 {Keine Treffer – trotzdem anwenden} one {# Rezept anzeigen} other {# Rezepte anzeigen}}
+1315|Zurücksetzen
+1316|+{n}
+1317|{n, plural, one {# weiterer Filter, Filter öffnen} other {# weitere Filter, Filter öffnen}}
+1318|Keine Rezepte für diese Filter
+1319|Tippe oben auf einen Filter, um ihn zu pausieren, oder entferne ihn mit X.
+1320|Alle Filter zurücksetzen
+1321|Mit Hülsenfrüchten
