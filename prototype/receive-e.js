@@ -302,7 +302,9 @@
   // Slider and number field stay in sync. The number field commits on blur / Enter / change; invalid text reverts
   // to the last valid value. Values are clamped to the generated bounds; a crossing end pushes the other along
   // (filter-core.js setKcalEnd). Built once per sheet; refreshers update it in place so focus is kept.
-  function kcalControl(draft, refresh, refreshers) { // refresh() re-runs every refresher, including sync()
+  // getDraft() returns the sheet's current draft, so a reset that replaces the draft object (M1) is picked up.
+  function kcalControl(getDraft, refresh, refreshers) { // refresh() re-runs every refresher, including sync()
+    var draft = null; // set to getDraft() at the start of every event handler and sync
     var B = Core.kcalBounds();
     var sec = mk('section', 'e-fgroup'), hid = 'efg-kcal', h = mk('h3', 'grph', T('ef.g.kcal'));
     h.id = hid; sec.setAttribute('aria-labelledby', hid); sec.appendChild(h);
@@ -328,10 +330,12 @@
       box.appendChild(row);
       rows[end] = { rng: rng, num: num };
       rng.addEventListener('input', function () {
+        draft = getDraft();
         Core.setKcalEnd(draft, end, parseInt(rng.value, 10));
         sync(); refresh();
       });
       function commit() {
+        draft = getDraft();
         var typed = num.value;
         if (typed === '' && num.validity && num.validity.badInput) typed = null; // e.g. "1e" or "-" in type=number
         var n = Core.parseKcalInput(typed);
@@ -344,33 +348,37 @@
       num.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); commit(); }
       });
-      // Select the whole value when the field is entered (tap, click or Tab) and again after Enter, so typing
-      // replaces it instead of appending. <input type=number> reports no selection positions, but select() still
-      // selects all in Chrome, Firefox and Safari. Editing single digits stays possible with the arrow keys.
+      // Select the whole value only when the field receives focus (first tap, click or Tab), so typing replaces
+      // it instead of appending. A later tap in the already focused field keeps the caret where the user taps, so
+      // single digits can be edited. <input type=number> reports no selection positions, but select() still selects
+      // all in Chrome, Firefox and Safari.
       var selectAll = function () { try { num.select(); } catch (x) { /* ignore */ } };
-      num.addEventListener('pointerdown', function () { if (document.activeElement !== num) num.dataset.fresh = '1'; });
+      num.addEventListener('pointerdown', function () { num.dataset.fresh = document.activeElement !== num ? '1' : ''; });
       num.addEventListener('focus', function () { num.dataset.fresh = '1'; setTimeout(selectAll, 0); });
-      num.addEventListener('mouseup', function (e) { if (num.dataset.fresh) { e.preventDefault(); selectAll(); } delete num.dataset.fresh; });
-      num.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') setTimeout(selectAll, 0); // commit() ran first and rewrote the value
+      num.addEventListener('mouseup', function (e) {
+        if (num.dataset.fresh === '1') { e.preventDefault(); selectAll(); }
+        num.dataset.fresh = '';
       });
-      num.addEventListener('blur', function () { delete num.dataset.fresh; });
+      num.addEventListener('blur', function () { num.dataset.fresh = ''; });
     });
     sec.appendChild(box);
     function sync() {
+      draft = getDraft();
       var on = !!draft.kcal.on;
       cb.checked = on;
       box.hidden = !on;
       ['from', 'to'].forEach(function (end) {
         var v = draft.kcal[end], r = rows[end];
         r.rng.value = String(v);
-        r.rng.setAttribute('aria-valuetext', T('ef.kcal.value', { n: v }));
+        // The browser snaps an off-step value (e.g. typed 275, step 10) to the nearest step on the track; announce that.
+        r.rng.setAttribute('aria-valuetext', T('ef.kcal.value', { n: r.rng.value }));
         if (document.activeElement !== r.num) r.num.value = String(v); // do not rewrite while the user is typing
       });
     }
-    cb.addEventListener('change', function () { Core.setKcalOn(draft, cb.checked); sync(); refresh(); });
+    cb.addEventListener('change', function () { draft = getDraft(); Core.setKcalOn(draft, cb.checked); sync(); refresh(); });
     refreshers.push(sync); sync();
     return { sec: sec, commitAll: function () {
+      draft = getDraft();
       ['from', 'to'].forEach(function (end) { var n = Core.parseKcalInput(rows[end].num.value); if (n !== null) Core.setKcalEnd(draft, end, n); });
       sync();
     } };
@@ -429,7 +437,7 @@
     body.appendChild(group(T('ef.g.meal'), Core.MEALS.map(function (m) {
       return chip(T('ef.meal.' + m), 'toggle', function () { return !!draft.meal[m]; }, function () { Core.toggleMeal(draft, m); }, 'meal');
     }), T('ef.g.meal.hint')));
-    var kc = kcalControl(draft, function () { refresh(); }, refreshers);
+    var kc = kcalControl(function () { return draft; }, function () { refresh(); }, refreshers);
     body.appendChild(kc.sec);
     body.appendChild(group(T('ef.g.time'), Core.TIME.map(function (n) {
       return chip(T('ef.time.chip', { n: n }), 'toggle', function () { return draft.time === n; }, function () { Core.setTime(draft, n); }, 'time');
@@ -459,7 +467,12 @@
     card.appendChild(body);
     var foot = mk('div', 'ef-foot'), reset = btn('btn line', T('ef.reset'));
     applyBtn = btn('btn');
-    reset.addEventListener('click', function () { draft = Core.empty(); draftFrom = null; fromPaused = false; refresh(); });
+    reset.addEventListener('click', function () {
+      // M1: discard kcal text that was typed but not committed. If the number field still has focus, its blur
+      // (which commits) can fire after this handler; an emptied field is invalid, so that late commit changes nothing.
+      $$('.ef-kcal-num', card).forEach(function (n) { n.value = ''; });
+      draft = Core.empty(); draftFrom = null; fromPaused = false; refresh();
+    });
     applyBtn.addEventListener('click', function () {
       kc.commitAll(); // a typed calorie value that was not blurred yet
       f.rf = draft;

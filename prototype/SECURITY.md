@@ -7,7 +7,7 @@
 | 1 | Typed input in the number fields. | – | OK: committed only on Enter / blur / change; accepted only if it is a string of 1–6 digits (`parseKcalInput`), otherwise the last valid value is restored. Values are clamped to the generated bounds in `setKcalEnd`; non-integers and unknown ends are ignored. Values are written with `.value` / `textContent`, never as HTML. |
 | 2 | Generated bounds `EdoRecipeKcalBounds` on `globalThis`. | – | OK: `kcalBounds()` accepts only finite integers with `0 <= kcalMin < kcalMax <= 20000`, otherwise the fallback 100 / 800. Static generated file, no user input. |
 | 3 | Persistence. | – | OK: calories stay session-only. `sanitize` no longer reads `kcal` at all, and `exclusionsOnly` writes only exclusions, so stored data cannot switch the calorie filter on. |
-| 4 | Select-all on entering a number field uses `setTimeout(…, 0)` and `preventDefault()` on the first `mouseup`. | Low (UX) | OK for security: no data leaves the page. Side effect: a second tap in a focused field also re-selects the whole value; single digits can be edited with the arrow keys. |
+| 4 | Select-all on entering a number field uses `setTimeout(…, 0)` and `preventDefault()` on the first `mouseup`. | Low (UX) | OK for security: no data leaves the page. Changed 9 December 2026: select-all now only happens when the field receives focus; a later tap in the focused field does not select again. |
 | 5 | Sinks, CSP, secrets. | – | OK: no `innerHTML`, no inline styles, no `eval`; CSP unchanged. gitleaks on history and working tree: no leaks. |
 
 # Security review v5.6-e-filters (7 December 2026, America/Fortaleza) – Recipe filters v2 (prototype, branch `proto/recipe-filters-v2`, not deployed)
