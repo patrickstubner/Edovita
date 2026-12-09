@@ -169,6 +169,8 @@
   "shop.undone_toast": "Cambio deshecho.",
   "shop.clear_done": "Vaciar cesta",
   "shop.cleared_toast": "Artículos de la cesta eliminados.",
+  "shop.clear_shown": "Vaciar lo visible",
+  "shop.cleared_shown_toast": "Se quitaron solo los artículos visibles de la cesta.",
   "shop.add.heading": "Añadir del catálogo",
   "shop.add.placeholder": "Buscar alimentos…",
   "shop.add.button": "Añadir",

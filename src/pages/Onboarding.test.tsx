@@ -9,6 +9,7 @@ import {
 import { App } from '../app/App.tsx';
 import { DobInputCard, StepperCard } from '../components/index.ts';
 import { todayIso } from '../domain/index.ts';
+import { resetRecipeFilterSession } from '../hooks/useRecipeFilters.ts';
 import {
   createMemoryStorage,
   exportPlanTransferBundle,
@@ -16,6 +17,7 @@ import {
 
 afterEach(() => {
   cleanup();
+  resetRecipeFilterSession();
   window.localStorage.clear();
   window.location.hash = '';
   document.documentElement.removeAttribute('data-eff');

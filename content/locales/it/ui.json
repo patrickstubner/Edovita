@@ -169,6 +169,8 @@
   "shop.undone_toast": "Modifica annullata.",
   "shop.clear_done": "Svuota il carrello",
   "shop.cleared_toast": "Articoli nel carrello rimossi.",
+  "shop.clear_shown": "Svuota i visibili",
+  "shop.cleared_shown_toast": "Rimossi solo gli articoli visibili nel cestino.",
   "shop.add.heading": "Aggiungi dal catalogo",
   "shop.add.placeholder": "Cerca alimenti…",
   "shop.add.button": "Aggiungi",

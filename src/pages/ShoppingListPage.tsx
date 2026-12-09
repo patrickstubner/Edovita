@@ -118,7 +118,7 @@ export function ShoppingListPage() {
     resetHave,
     undo,
     addFromCatalog,
-    clearDone,
+    clearCartIds,
     applyImport,
   } = useShoppingList();
 
@@ -448,14 +448,14 @@ export function ShoppingListPage() {
     [addFromCatalog, showToast, t],
   );
 
-  const handleClearDone = useCallback(() => {
-    void clearDone().then(() => {
+  const clearVisibleCart = (ids: readonly string[], filtered: boolean) => {
+    void clearCartIds(ids).then(() => {
       showToast({
-        message: t('shop.cleared_toast'),
+        message: filtered ? t('shop.cleared_shown_toast') : t('shop.cleared_toast'),
         canUndo: true,
       });
     });
-  }, [clearDone, showToast, t]);
+  };
 
   const handleShare = useCallback(() => {
     void shareList().then((outcome) => {
@@ -927,10 +927,19 @@ export function ShoppingListPage() {
                     type="button"
                     className="edo-havebtn"
                     data-testid="shop-clear-done"
-                    onClick={handleClearDone}
+                    onClick={() =>
+                      clearVisibleCart(
+                        visibleCart.map((item) => item.id),
+                        senderLines !== null,
+                      )
+                    }
                   >
                     <Icon name="trash" size="sm" />
-                    <span>{t('shop.clear_done')}</span>
+                    <span>
+                      {senderLines !== null
+                        ? t('shop.clear_shown')
+                        : t('shop.clear_done')}
+                    </span>
                   </button>
                 }
               >

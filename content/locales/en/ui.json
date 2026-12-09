@@ -169,6 +169,8 @@
   "shop.undone_toast": "Change undone.",
   "shop.clear_done": "Clear cart",
   "shop.cleared_toast": "Removed items in cart.",
+  "shop.clear_shown": "Clear shown",
+  "shop.cleared_shown_toast": "Removed the cart items that are shown.",
   "shop.add.heading": "Add from catalog",
   "shop.add.placeholder": "Search foods…",
   "shop.add.button": "Add",

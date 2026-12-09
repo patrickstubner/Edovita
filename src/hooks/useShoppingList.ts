@@ -13,6 +13,7 @@ import {
   addRecipe as addRecipeToList,
   applyHave as applyItemHave,
   applyShopImport,
+  clearCartItems,
   clearDone as clearDoneItems,
   defaultCatalogAmountForGroup,
   effectiveShopState,
@@ -52,6 +53,7 @@ export interface UseShoppingListResult {
     unit?: Unit,
   ) => Promise<void>;
   readonly clearDone: () => Promise<void>;
+  readonly clearCartIds: (ids: readonly string[]) => Promise<void>;
   readonly applyImport: (
     imported: readonly ImportShopItem[],
     mode: 'replace' | 'merge',
@@ -170,6 +172,13 @@ export function useShoppingList(): UseShoppingListResult {
     await commit(clearDoneItems(items), true);
   }, [commit, items]);
 
+  const clearCartIds = useCallback(
+    async (ids: readonly string[]): Promise<void> => {
+      await commit(clearCartItems(items, new Set(ids)), true);
+    },
+    [commit, items],
+  );
+
   const applyImport = useCallback(
     async (
       imported: readonly ImportShopItem[],
@@ -194,6 +203,7 @@ export function useShoppingList(): UseShoppingListResult {
     removeRecipe,
     addFromCatalog,
     clearDone,
+    clearCartIds,
     applyImport,
   };
 }

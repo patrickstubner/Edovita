@@ -17,6 +17,7 @@ import { SecondLangProvider } from '../app/SecondLangProvider.tsx';
 import { ShareHistoryProvider } from '../app/ShareHistoryProvider.tsx';
 import { ShoppingProvider } from '../app/ShoppingProvider.tsx';
 import { getRecipe } from '../catalog/index.ts';
+import { resetRecipeFilterSession } from '../hooks/useRecipeFilters.ts';
 import {
   NutritionPanel,
   RecipeCard,
@@ -40,6 +41,7 @@ import { RecipeDetailPage } from './RecipeDetailPage.tsx';
 
 afterEach(() => {
   cleanup();
+  resetRecipeFilterSession();
   window.localStorage.clear();
   window.location.hash = '';
   document.documentElement.removeAttribute('data-eff');

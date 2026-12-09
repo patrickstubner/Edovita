@@ -169,6 +169,8 @@
   "shop.undone_toast": "Änderung rückgängig gemacht.",
   "shop.clear_done": "Korb leeren",
   "shop.cleared_toast": "Artikel im Korb entfernt.",
+  "shop.clear_shown": "Nur sichtbare leeren",
+  "shop.cleared_shown_toast": "Nur die sichtbaren Artikel im Korb entfernt.",
   "shop.add.heading": "Aus dem Katalog hinzufügen",
   "shop.add.placeholder": "Lebensmittel suchen…",
   "shop.add.button": "Hinzufügen",

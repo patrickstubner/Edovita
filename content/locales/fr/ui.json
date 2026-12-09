@@ -169,6 +169,8 @@
   "shop.undone_toast": "Modification annulée.",
   "shop.clear_done": "Vider le panier",
   "shop.cleared_toast": "Articles du panier retirés.",
+  "shop.clear_shown": "Vider l'affichage",
+  "shop.cleared_shown_toast": "Articles du panier affichés retirés.",
   "shop.add.heading": "Ajouter depuis le catalogue",
   "shop.add.placeholder": "Rechercher un aliment…",
   "shop.add.button": "Ajouter",

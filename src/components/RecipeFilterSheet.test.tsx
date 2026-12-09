@@ -56,6 +56,40 @@ describe('recipe filter calorie field', () => {
     }
   });
 
+  it('keeps typed kcal text until blur or Enter, then clamps', () => {
+    const applied: RecipeFilterState[] = [];
+    render(
+      <RecipeFilterSheet
+        open
+        state={emptyFilterState()}
+        senderName={null}
+        senderPaused={false}
+        senders={[]}
+        countFor={() => 4}
+        t={t}
+        onApply={(next) => applied.push(next)}
+        onClose={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('filter-kcal-on'));
+    const from = screen.getByTestId('filter-kcal-from') as HTMLInputElement;
+    const to = screen.getByTestId('filter-kcal-to') as HTMLInputElement;
+    fireEvent.change(from, { target: { value: '3' } });
+    expect(from.value).toBe('3');
+    fireEvent.change(from, { target: { value: '35' } });
+    expect(from.value).toBe('35');
+    fireEvent.change(from, { target: { value: '350' } });
+    expect(from.value).toBe('350');
+    fireEvent.blur(from);
+    expect(from.value).toBe('350');
+    fireEvent.change(to, { target: { value: '5000' } });
+    expect(to.value).toBe('5000');
+    fireEvent.keyDown(to, { key: 'Enter' });
+    expect(to.value).toBe('800');
+    fireEvent.click(screen.getByTestId('recipe-filter-apply'));
+    expect(applied[0]?.kcal).toEqual({ on: true, from: 350, to: 800 });
+  });
+
   it('does not select again on a second mouse click in the focused field', () => {
     const selects: HTMLInputElement[] = [];
     const original = HTMLInputElement.prototype.select;

@@ -258,6 +258,16 @@ export function clearDone(list: readonly ShoppingItem[]): ShoppingItem[] {
   return list.filter((item) => item.state !== 'cart').map(cloneItem);
 }
 
+/** Removes cart rows whose ids are in `ids`. Other rows, including hidden cart rows, stay. */
+export function clearCartItems(
+  list: readonly ShoppingItem[],
+  ids: ReadonlySet<string>,
+): ShoppingItem[] {
+  return list
+    .filter((item) => item.state !== 'cart' || !ids.has(item.id))
+    .map(cloneItem);
+}
+
 function toSafeImportedFoodId(rawId: string, index: number): FoodId {
   const normalized = rawId
     .toLowerCase()

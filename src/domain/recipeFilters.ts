@@ -742,6 +742,37 @@ export function serializeExclusions(state: RecipeFilterState): string | null {
 
 const PROFILE_TRI: ReadonlySet<string> = new Set(PREFERENCE_FLAGS);
 
+export function isProfileDislikeTag(tag: string): tag is TriItem {
+  return PROFILE_TRI.has(tag);
+}
+
+/**
+ * Applies a change in the profile dislike list.
+ * A tag that stays selected is left alone, so a chip removed in this session
+ * does not come back. A newly selected tag becomes an exclude. A tag that
+ * left the profile drops its exclude. Does not mutate `state`.
+ */
+export function applyProfileDislikeChange(
+  state: RecipeFilterState,
+  previous: readonly string[],
+  next: readonly string[],
+): RecipeFilterState {
+  const before = new Set(previous.filter(isProfileDislikeTag));
+  const after = new Set(next.filter(isProfileDislikeTag));
+  const out = cloneFilterState(state);
+  for (const tag of after) {
+    if (!before.has(tag) && out.tri[tag] !== 'in') {
+      out.tri[tag] = 'out';
+    }
+  }
+  for (const tag of before) {
+    if (!after.has(tag) && out.tri[tag] === 'out') {
+      delete out.tri[tag];
+    }
+  }
+  return out;
+}
+
 /** Seeds dislike tags as excludes when nothing has been stored yet. Does not mutate `state`. */
 export function withProfileExclusions(
   state: RecipeFilterState,

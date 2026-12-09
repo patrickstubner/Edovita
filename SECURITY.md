@@ -34,6 +34,19 @@ Reviewed against base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new 
 | 5 | Error messages | A bad stored filter payload is discarded. Nothing from the payload is logged or shown. Storage failures stay on the existing generic codes. | no finding | None. |
 | 6 | Attack surface | No new endpoint, redirect, or cache rule. The service worker is unchanged and still does not cache user data. The filter sheet is portaled, traps Tab, marks `#root` inert, and returns focus. The new localStorage key holds only allow-listed exclusion ids. | no finding | None. |
 
+## Security review: recipe filter fixes (issue #129)
+
+Reviewed against the same base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages, routes, network calls, or schema changes. CSP unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Calorie text is still accepted only as 1–6 digits inside `parseKcalInput`, then clamped to 100–800 on blur or Enter. While the field is focused, the raw text stays in component state and is not written to storage or the DOM via `innerHTML`. Apply commits a field only when its text differs from the last committed number. Profile dislike tags are allow-listed before they change filter state. Clear cart takes ids of rows already in memory and drops only those cart rows; it does not parse a free-form query. New button and toast strings are locale text rendered as React children. | no finding | Keep the typing test that `350` stays `350` until blur or Enter. |
+| 2 | Secrets and personal data | A removed dislike is remembered only in the page session, not in a new storage key. The existing exclusion key is still the only persisted filter, and it still holds ingredient and allergen ids only. Hidden cart rows that survive a filtered clear stay in the device shopping list. No names, health values, or paths were added to docs. | no finding | None. |
+| 3 | Access control | Profile edits still flow into the session filter. Removing a chip does not write the profile and does not block a later profile save. Clear cart cannot remove a row the active sender filter is hiding. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. React Testing Library was already present. `pnpm audit --audit-level=moderate` reports no moderate or higher finding. One remaining low finding is pre-existing and not pinned: `minimatch` GHSA-3924-r96c-gp9w via `typescript-eslint`. | low (known, not pinned) | Revisit `minimatch` if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
+| 5 | Error messages | No new error path. A calorie value that is not an integer is restored to the last committed number on blur or Enter, with nothing logged. | no finding | None. |
+| 6 | Attack surface | Storage writes for exclusions happen in the click handlers, not inside a state updater. The session object is module memory and is gone on reload. No new endpoint, redirect, or cache rule. | no finding | None. |
+
 ## Security review: unblock CI (cross-spawn pin and gitleaks ignore)
 
 Reviewed against base `main` `f4d4522c16256bdc17c5fc8bbf45a15839e4c1d0`. No app code, workflow, or `prototype/` changes. No new runtime dependency.

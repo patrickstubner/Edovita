@@ -105,36 +105,25 @@ function OpenRecipeFilterSheet({
     });
   };
 
-  const commitEnd = (end: 'from' | 'to', raw: string) => {
+  const commitEnd = (end: 'from' | 'to', raw: string): number => {
     if (ignoreBlur.current) {
-      return;
+      return draft.kcal[end];
     }
-    setDraft((prev) => {
-      const next = cloneFilterState(prev);
-      const parsed = parseKcalInput(raw);
-      if (parsed === null) {
-        const input = kcalRef.current[end];
-        if (input) {
-          input.value = String(next.kcal[end]);
-        }
-        return prev;
-      }
-      setKcalEnd(next, end, parsed);
-      for (const side of ['from', 'to'] as const) {
-        const input = kcalRef.current[side];
-        if (input && (side === end || document.activeElement !== input)) {
-          input.value = String(next.kcal[side]);
-        }
-      }
-      return next;
-    });
+    const next = cloneFilterState(draft);
+    const parsed = parseKcalInput(raw);
+    if (parsed === null) {
+      return next.kcal[end];
+    }
+    setKcalEnd(next, end, parsed);
+    setDraft(next);
+    return next.kcal[end];
   };
 
   const commitNumbersInto = (base: RecipeFilterState): RecipeFilterState => {
     const next = cloneFilterState(base);
     for (const end of ['from', 'to'] as const) {
       const input = kcalRef.current[end];
-      if (!input) {
+      if (!input || input.dataset.dirty !== '1') {
         continue;
       }
       const parsed = parseKcalInput(input.value);
@@ -442,7 +431,7 @@ function KcalBlock({
   readonly onField: (end: 'from' | 'to', node: HTMLInputElement | null) => void;
   readonly onToggle: (on: boolean) => void;
   readonly onSlide: (end: 'from' | 'to', value: number) => void;
-  readonly onCommit: (end: 'from' | 'to', raw: string) => void;
+  readonly onCommit: (end: 'from' | 'to', raw: string) => number;
 }) {
   return (
     <section className="edo-filter-group" aria-labelledby="filter-kcal-title">
@@ -508,23 +497,23 @@ function KcalRow({
   readonly value: number;
   readonly onField: (end: 'from' | 'to', node: HTMLInputElement | null) => void;
   readonly onSlide: (end: 'from' | 'to', value: number) => void;
-  readonly onCommit: (end: 'from' | 'to', raw: string) => void;
+  readonly onCommit: (end: 'from' | 'to', raw: string) => number;
 }) {
   const rangeRef = useRef<HTMLInputElement | null>(null);
   const numberRef = useRef<HTMLInputElement | null>(null);
   const fresh = useRef(false);
+  const focused = useRef(false);
+  const [text, setText] = useState(String(value));
   const [spoken, setSpoken] = useState(String(value));
 
   useLayoutEffect(() => {
     const range = rangeRef.current;
-    if (!range) {
-      return;
+    if (range) {
+      range.value = String(value);
+      setSpoken(range.value);
     }
-    range.value = String(value);
-    setSpoken(range.value);
-    const number = numberRef.current;
-    if (number && document.activeElement !== number) {
-      number.value = String(value);
+    if (!focused.current) {
+      setText(String(value));
     }
   }, [value]);
 
@@ -564,22 +553,29 @@ function KcalRow({
         autoComplete="off"
         enterKeyHint="done"
         aria-label={inputLabel}
-        defaultValue={value}
+        value={text}
+        data-dirty={text !== String(value) ? '1' : '0'}
         data-testid={`filter-kcal-${end}`}
-        onChange={(event) => onCommit(end, event.currentTarget.value)}
-        onBlur={(event) => onCommit(end, event.currentTarget.value)}
+        onChange={(event) => setText(event.currentTarget.value)}
+        onBlur={() => {
+          focused.current = false;
+          setText(String(onCommit(end, text)));
+        }}
         onKeyDown={(event) => {
           if (event.key !== 'Enter') {
             return;
           }
           event.preventDefault();
-          onCommit(end, event.currentTarget.value);
+          const committed = String(onCommit(end, text));
+          setText(committed);
+          event.currentTarget.value = committed;
           event.currentTarget.select();
         }}
         onPointerDown={() => {
           fresh.current = document.activeElement !== numberRef.current;
         }}
         onFocus={() => {
+          focused.current = true;
           fresh.current = true;
           const node = numberRef.current;
           window.setTimeout(() => node?.select(), 0);

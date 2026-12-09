@@ -3,6 +3,7 @@ import {
   FILTER_ALLERGENS,
   FILTER_TRI_GROUPS,
   activeCount,
+  applyProfileDislikeChange,
   chips,
   clampKcal,
   cloneFilterState,
@@ -382,6 +383,17 @@ describe('recipe filter core', () => {
     const included = emptyFilterState();
     cycleTri(included, 'onion');
     expect(withProfileExclusions(included, ['onion']).tri.onion).toBe('in');
+  });
+
+  it('a removed profile dislike stays off, and a later profile edit still applies', () => {
+    const seeded = withProfileExclusions(emptyFilterState(), ['mushrooms']);
+    removeFilter(seeded, 'tri:mushrooms');
+    const kept = applyProfileDislikeChange(seeded, ['mushrooms'], ['mushrooms', 'onion']);
+    expect(kept.tri.mushrooms).toBeUndefined();
+    expect(kept.tri.onion).toBe('out');
+    const dropped = applyProfileDislikeChange(kept, ['mushrooms', 'onion'], ['onion']);
+    expect(dropped.tri.onion).toBe('out');
+    expect(dropped.tri.mushrooms).toBeUndefined();
   });
 
   it('facets treat vegan as vegetarian and count an allergen still to check', () => {

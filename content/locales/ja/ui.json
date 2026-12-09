@@ -169,6 +169,8 @@
   "shop.undone_toast": "変更を取り消しました。",
   "shop.clear_done": "カゴを空にする",
   "shop.cleared_toast": "カゴの項目を削除しました。",
+  "shop.clear_shown": "表示中を消す",
+  "shop.cleared_shown_toast": "表示中のカートの品だけ取り除きました。",
   "shop.add.heading": "カタログから追加",
   "shop.add.placeholder": "食材を検索…",
   "shop.add.button": "追加",
