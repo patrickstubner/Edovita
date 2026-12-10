@@ -20,6 +20,13 @@
   margin-block-end: 14px;
 }
 
+/* The count badge hangs 2px outside the filter button. This scroller clips
+   both axes, so the hang needs room inside the scrollport. The header margin
+   shrinks by the same amount and the button stays where it was. */
+.edo-screen:has(.edo-filterbar) > .edo-screen-header {
+  margin-block-end: 10px;
+}
+
 .edo-screen-body {
   flex: 1 1 auto;
   min-block-size: 0;
@@ -27,6 +34,10 @@
   overflow-inline: hidden;
   overscroll-behavior: contain;
   padding-block-end: 16px;
+}
+
+.edo-screen-body:has(.edo-filterbar) {
+  padding-block-start: 4px;
 }
 
 .edo-screen:not(:has(> .edo-actions)) > .edo-screen-body {

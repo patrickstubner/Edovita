@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: filter count badge clip
+
+Reviewed against base `main` `37168d86b3b39766562f9c40721862c59cbc91e1`. CSS and one Playwright check only. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6.
+
+The screen body still clips overflow. Screens with the filter bar reserve 4px inside that scrollport so the existing count badge is not cut off, and shorten the header margin by the same 4px. The badge still uses the existing primary and on-primary colors. No user text is written into the DOM by this change. No new endpoint, redirect, or cache rule.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | No new input path. The badge text is still the active-filter count rendered as React text. | no finding | None. |
+| 2 | Secrets and personal data | No names, health values, or storage. | no finding | None. |
+| 3 | Access control | Unchanged. Health data stays on the device. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |
+| 5 | Error messages | No new error path. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. The service worker is unchanged. | no finding | None. |
+
 ## Security review: recipe filters (issue #129)
 
 Reviewed against base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages. No new route. No network calls. CSP unchanged. Dexie stays schema v6.
