@@ -1,4 +1,11 @@
-# STATUS.md – As of 10.12.2026, base `main` `37168d86b3b39766562f9c40721862c59cbc91e1`
+# STATUS.md – As of 10.12.2026, base `main` `f502d5db5ddb0d038a3c8e1140c896e90da7b10d`
+
+## Addendum 10.12.2026: Filter count badge digits
+
+Against base `main` `f502d5db5ddb0d038a3c8e1140c896e90da7b10d`. The count badge already grows from an 18px circle into a pill: minimum inline size equals the height, with 4px of inline padding and a 9px radius. Two- and three-digit labels fit inside that pill and stay on the button's block-start / inline-end corner, clear of the first chip. Counts above the real filter total are written onto the badge in the Playwright check. No app code change. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Checks (against base `main` `f502d5db5ddb0d038a3c8e1140c896e90da7b10d`):** `tsc --noEmit` (0 errors); ESLint on `tests/e2e/filter-badge.spec.ts` (0 errors); Playwright `tests/e2e/filter-badge.spec.ts` (4/4, light and dark). Counts `9`, `10`, `25`, `99`, `100`, and `999` at 320, 375, and 412px on Recipes, Plan, and the shopping list. The badge box stays inside the visible screen body, the text width stays within the badge's inner width, and the overlap with the first chip is at most 2px.
+- **Local tools:** Playwright Chromium for the digit measurement and screenshots. No cloud-agent subagents and no on-demand compute.
 
 ## Addendum 10.12.2026: Filter count badge clip
 
