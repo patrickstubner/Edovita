@@ -20,12 +20,21 @@ interface Rgb {
   readonly b: number;
 }
 
+const LARGE_COUNTS = ['9', '10', '25', '99', '100', '999'] as const;
+
 interface BadgeFit {
   readonly text: string;
   readonly inside: boolean;
   readonly corner: boolean;
   readonly chipsInside: boolean;
   readonly ancestorClips: boolean;
+  readonly textFits: boolean;
+  readonly textWidth: number;
+  readonly innerWidth: number;
+  readonly chipOverlap: number;
+  readonly badgeWidth: number;
+  readonly badgeHeight: number;
+  readonly radius: number;
   readonly gap: number;
   readonly hangBlock: number;
   readonly hangInline: number;
@@ -75,9 +84,9 @@ async function selectAllergens(page: Page, ids: readonly string[]): Promise<void
   await expect(page.locator('.edo-fbadge')).toBeVisible();
 }
 
-async function badgeFit(page: Page, testId: string, revealHidden: boolean): Promise<BadgeFit> {
+async function badgeFit(page: Page, testId: string, label: string | null): Promise<BadgeFit> {
   return page.evaluate(
-    ({ rootId, reveal }) => {
+    ({ rootId, forced }) => {
       const root = document.querySelector(`[data-testid="${rootId}"]`);
       const badge = root?.querySelector('.edo-fbadge');
       const button = root?.querySelector('button');
@@ -96,6 +105,13 @@ async function badgeFit(page: Page, testId: string, revealHidden: boolean): Prom
           corner: false,
           chipsInside: false,
           ancestorClips: true,
+          textFits: false,
+          textWidth: 0,
+          innerWidth: 0,
+          chipOverlap: 99,
+          badgeWidth: 0,
+          badgeHeight: 0,
+          radius: 0,
           gap: -1,
           hangBlock: 0,
           hangInline: 0,
@@ -104,7 +120,8 @@ async function badgeFit(page: Page, testId: string, revealHidden: boolean): Prom
         };
       }
       scroller.scrollTop = 0;
-      if (reveal) {
+      if (forced !== null) {
+        badge.textContent = forced;
         badge.removeAttribute('hidden');
       }
       const b = badge.getBoundingClientRect();
@@ -140,16 +157,41 @@ async function badgeFit(page: Page, testId: string, revealHidden: boolean): Prom
         }
         parent = parent.parentElement;
       }
-      const chips = [
-        ...root.querySelectorAll('.edo-echip, .edo-echip-more'),
-      ];
+      const chips = [...root.querySelectorAll('.edo-echip, .edo-echip-more')];
+      const firstChip = root.querySelector('.edo-echip');
+      let chipOverlap = 0;
+      if (firstChip) {
+        const chipBox = firstChip.getBoundingClientRect();
+        const overlapX = Math.min(b.right, chipBox.right) - Math.max(b.left, chipBox.left);
+        const overlapY = Math.min(b.bottom, chipBox.bottom) - Math.max(b.top, chipBox.top);
+        if (overlapX > 0 && overlapY > 0) {
+          chipOverlap = overlapX;
+        }
+      }
       const style = getComputedStyle(badge);
+      const pad =
+        Number.parseFloat(style.paddingInlineStart) + Number.parseFloat(style.paddingInlineEnd);
+      const range = document.createRange();
+      range.selectNodeContents(badge);
+      const textBox = range.getBoundingClientRect();
+      const innerWidth = badge.clientWidth - pad;
+      const textFits =
+        textBox.width <= innerWidth + 0.5 &&
+        textBox.height <= b.height + 0.5 &&
+        badge.scrollWidth <= badge.clientWidth + 1;
       return {
         text: badge.textContent ?? '',
         inside: contains(b) && b.height >= 18,
         corner: hangBlock >= 1 && hangBlock <= 3 && hangInline >= 1 && hangInline <= 4,
         chipsInside: chips.every((chip) => contains(chip.getBoundingClientRect())),
         ancestorClips,
+        textFits,
+        textWidth: textBox.width,
+        innerWidth,
+        chipOverlap,
+        badgeWidth: b.width,
+        badgeHeight: b.height,
+        radius: Number.parseFloat(style.borderTopLeftRadius),
         gap: btn.top - head.bottom,
         hangBlock,
         hangInline,
@@ -157,7 +199,7 @@ async function badgeFit(page: Page, testId: string, revealHidden: boolean): Prom
         color: style.color,
       };
     },
-    { rootId: testId, reveal: revealHidden },
+    { rootId: testId, forced: label },
   );
 }
 
@@ -171,14 +213,17 @@ test('filter count badge stays fully inside the scrolling chip bar', async ({ pa
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 844 });
-    const fit = await badgeFit(page, 'recipe-filters', false);
+    const fit = await badgeFit(page, 'recipe-filters', null);
     expect(fit, `${width}px one-digit badge`).toMatchObject({
       text: '4',
       inside: true,
       corner: true,
       chipsInside: true,
       ancestorClips: false,
+      textFits: true,
     });
+    expect(fit.chipOverlap, `${width}px chip overlap`).toBeLessThanOrEqual(2);
+    expect(fit.textWidth, `${width}px text`).toBeLessThanOrEqual(fit.innerWidth + 0.5);
     expect(fit.gap, `${width}px header gap`).toBeGreaterThanOrEqual(13);
     expect(fit.gap, `${width}px header gap`).toBeLessThanOrEqual(15);
     const ratio = contrastRatio(parseRgb(fit.color), parseRgb(fit.background));
@@ -192,14 +237,17 @@ test('filter count badge stays fully inside the scrolling chip bar', async ({ pa
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 844 });
-    const fit = await badgeFit(page, 'recipe-filters', false);
+    const fit = await badgeFit(page, 'recipe-filters', null);
     expect(fit, `${width}px two-digit badge`).toMatchObject({
       text: '10',
       inside: true,
       corner: true,
       chipsInside: true,
       ancestorClips: false,
+      textFits: true,
     });
+    expect(fit.chipOverlap, `${width}px chip overlap`).toBeLessThanOrEqual(2);
+    expect(fit.badgeWidth, `${width}px pill`).toBeGreaterThan(fit.badgeHeight);
   }
 
   for (const route of [
@@ -209,7 +257,7 @@ test('filter count badge stays fully inside the scrolling chip bar', async ({ pa
     await page.setViewportSize({ width: 412, height: 844 });
     await page.goto(`/#${route.hash}`);
     await expect(page.getByTestId(`${route.testId}-open`)).toBeVisible();
-    const fit = await badgeFit(page, route.testId, true);
+    const fit = await badgeFit(page, route.testId, '1');
     expect(fit, `${route.hash} badge`).toMatchObject({
       inside: true,
       corner: true,
@@ -217,5 +265,51 @@ test('filter count badge stays fully inside the scrolling chip bar', async ({ pa
     });
     expect(fit.gap, `${route.hash} header gap`).toBeGreaterThanOrEqual(13);
     expect(fit.gap, `${route.hash} header gap`).toBeLessThanOrEqual(15);
+  }
+});
+
+test('filter count badge fits two- and three-digit counts', async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  const dark = testInfo.project.name.includes('dark');
+  const pages = [
+    { hash: '/rezepte', testId: 'recipe-filters', withChip: true },
+    { hash: '/plan', testId: 'plan-filters', withChip: false },
+    { hash: '/einkauf', testId: 'shop-filters', withChip: false },
+  ] as const;
+
+  for (const route of pages) {
+    await page.setViewportSize({ width: 412, height: 844 });
+    await page.goto(`/#${route.hash}`);
+    await expect(page.locator('html')).toHaveAttribute('data-eff', dark ? 'dark' : 'light');
+    await expect(page.getByTestId(`${route.testId}-open`)).toBeVisible();
+    if (route.withChip) {
+      await selectAllergens(page, ['gluten']);
+      await expect(page.getByTestId('recipe-filters-chip-allergen:gluten')).toBeVisible();
+    }
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const count of LARGE_COUNTS) {
+        const fit = await badgeFit(page, route.testId, count);
+        const where = `${route.hash} ${width}px count ${count}`;
+        expect(fit, where).toMatchObject({
+          text: count,
+          inside: true,
+          corner: true,
+          chipsInside: true,
+          ancestorClips: false,
+          textFits: true,
+        });
+        expect(fit.textWidth, where).toBeLessThanOrEqual(fit.innerWidth + 0.5);
+        expect(fit.chipOverlap, where).toBeLessThanOrEqual(2);
+        expect(fit.badgeWidth, where).toBeGreaterThanOrEqual(fit.badgeHeight - 0.5);
+        expect(fit.radius, where).toBeGreaterThanOrEqual(fit.badgeHeight / 2 - 0.5);
+        if (count.length >= 2) {
+          expect(fit.badgeWidth, where).toBeGreaterThan(fit.badgeHeight);
+        }
+        expect(fit.gap, where).toBeGreaterThanOrEqual(13);
+        expect(fit.gap, where).toBeLessThanOrEqual(15);
+      }
+    }
   }
 });
