@@ -10,15 +10,22 @@ import {
   cycleTri,
   deriveRecipeFacets,
   emptyFilterState,
+  emptyProfileExclusionMemory,
   exclusionsOnly,
   isEmptyFilter,
   kcalBounds,
   kcalNarrow,
   matchesFilter,
+  memoryAfterChipRemove,
+  memoryAfterProfileChange,
+  memoryFromAppliedFilters,
   parseKcalInput,
+  readProfileExclusionMemory,
   readStoredExclusions,
+  resolveProfileExclusions,
   sanitizeFilterState,
   serializeExclusions,
+  serializeProfileExclusionMemory,
   setKcalEnd,
   setKcalOn,
   setTime,
@@ -383,6 +390,60 @@ describe('recipe filter core', () => {
     const included = emptyFilterState();
     cycleTri(included, 'onion');
     expect(withProfileExclusions(included, ['onion']).tri.onion).toBe('in');
+  });
+
+  it('a removed profile dislike stays off after a reload', () => {
+    const profile = ['onion'];
+    const removed = memoryAfterChipRemove(
+      emptyProfileExclusionMemory(),
+      'tri:onion',
+      profile,
+    );
+    expect(resolveProfileExclusions(removed, profile).tri.onion).toBeUndefined();
+    const saved = serializeProfileExclusionMemory(removed);
+    expect(saved).toContain('"dismissed":["onion"]');
+    expect(saved).not.toContain('kcal');
+    const loaded = readProfileExclusionMemory(saved);
+    expect(loaded.discardKey).toBe(false);
+    expect(resolveProfileExclusions(loaded.memory, profile).tri.onion).toBeUndefined();
+  });
+
+  it('a reload keeps manual exclusions and the current profile dislikes', () => {
+    const applied = withProfileExclusions(emptyFilterState(), ['onion']);
+    toggleAllergen(applied, 'gluten');
+    setKcalOn(applied, true);
+    setKcalEnd(applied, 'from', 350);
+    const savedMemory = memoryFromAppliedFilters(
+      applied,
+      ['onion'],
+      emptyProfileExclusionMemory(),
+    );
+    const changed = memoryAfterProfileChange(savedMemory, ['onion'], ['cilantro']);
+    const live = resolveProfileExclusions(changed, ['cilantro']);
+    expect(live.tri.cilantro).toBe('out');
+    expect(live.tri.onion).toBeUndefined();
+    expect(live.allergen.gluten).toBe(true);
+    expect(live.kcal.on).toBe(false);
+    const raw = serializeProfileExclusionMemory(changed);
+    expect(raw).not.toContain('kcal');
+    expect(raw).not.toContain('onion');
+    const reloaded = resolveProfileExclusions(
+      readProfileExclusionMemory(raw).memory,
+      ['cilantro'],
+    );
+    expect(reloaded.tri).toEqual({ cilantro: 'out' });
+    expect(reloaded.allergen.gluten).toBe(true);
+  });
+
+  it('turning a removed profile dislike off and on seeds it again', () => {
+    const removed = memoryAfterChipRemove(
+      emptyProfileExclusionMemory(),
+      'tri:onion',
+      ['onion'],
+    );
+    const cleared = memoryAfterProfileChange(removed, ['onion'], []);
+    const again = memoryAfterProfileChange(cleared, [], ['onion']);
+    expect(resolveProfileExclusions(again, ['onion']).tri.onion).toBe('out');
   });
 
   it('a removed profile dislike stays off, and a later profile edit still applies', () => {

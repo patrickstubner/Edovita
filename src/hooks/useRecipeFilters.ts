@@ -1,43 +1,65 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   FILTER_EXCLUSIONS_KEY,
-  applyProfileDislikeChange,
   cloneFilterState,
   emptyFilterState,
+  emptyProfileExclusionMemory,
   isProfileDislikeTag,
-  readStoredExclusions,
+  memoryAfterChipRemove,
+  memoryAfterProfileChange,
+  memoryAfterReset,
+  memoryFromAppliedFilters,
+  projectFilterState,
+  readProfileExclusionMemory,
   removeFilter,
-  serializeExclusions,
+  resolveProfileExclusions,
+  serializeProfileExclusionMemory,
   togglePause,
-  withProfileExclusions,
+  type ProfileExclusionMemory,
   type RecipeFilterState,
 } from '../domain/index.ts';
 
 const exclusionMemory = new Map<string, string>();
 
-/**
- * Session memory for profile dislikes. It survives leaving the recipes screen
- * and is cleared on a full reload. A removed dislike stays off until the
- * profile itself changes that tag.
- */
-const profileSession: {
+interface FilterStore {
+  memory: ProfileExclusionMemory;
+  session: RecipeFilterState;
   seen: string[] | null;
-  dismissed: Set<string>;
-  state: RecipeFilterState | null;
+  hydrated: boolean;
   pendingDiscard: boolean;
-} = {
+  version: number;
+}
+
+const store: FilterStore = {
+  memory: emptyProfileExclusionMemory(),
+  session: emptyFilterState(),
   seen: null,
-  dismissed: new Set(),
-  state: null,
+  hydrated: false,
   pendingDiscard: false,
+  version: 0,
 };
 
-export function resetRecipeFilterSession(): void {
-  profileSession.seen = null;
-  profileSession.dismissed = new Set();
-  profileSession.state = null;
-  profileSession.pendingDiscard = false;
+const listeners = new Set<() => void>();
+
+interface FilterSnapshot {
+  readonly version: number;
+  readonly memory: ProfileExclusionMemory;
+  readonly session: RecipeFilterState;
 }
+
+let snapshot: FilterSnapshot = {
+  version: store.version,
+  memory: store.memory,
+  session: store.session,
+};
 
 function readFilterExclusionsRaw(): string | null {
   try {
@@ -85,158 +107,166 @@ function sameTags(left: readonly string[], right: readonly string[]): boolean {
   return true;
 }
 
-/**
- * Folds the current profile dislikes into the session.
- * A tag that stays selected is left as the user set it. A new tag becomes
- * an exclude. A tag that left the profile drops its exclude.
- * The broken-storage delete is recorded and written from an effect.
- */
-function syncProfileDislikes(prefs: string, profileLoading: boolean): void {
-  if (profileLoading) {
-    return;
+function emit(): void {
+  store.version += 1;
+  snapshot = {
+    version: store.version,
+    memory: store.memory,
+    session: store.session,
+  };
+  for (const listener of listeners) {
+    listener();
   }
-  const nextTags = profileTagsOf(prefs);
-  if (profileSession.seen === null) {
-    const raw = readFilterExclusionsRaw();
-    const loaded = readStoredExclusions(raw);
-    profileSession.pendingDiscard = loaded.discardKey;
-    const present = raw !== null && !loaded.discardKey;
-    const initial = present
-      ? loaded.state
-      : withProfileExclusions(loaded.state, nextTags);
-    if (present) {
-      for (const tag of nextTags) {
-        if (isProfileDislikeTag(tag) && initial.tri[tag] !== 'out') {
-          profileSession.dismissed.add(tag);
-        }
-      }
-    }
-    profileSession.seen = [...nextTags];
-    profileSession.state = initial;
-    return;
-  }
-  if (sameTags(profileSession.seen, nextTags)) {
-    return;
-  }
-  const previous = profileSession.seen;
-  profileSession.seen = [...nextTags];
-  for (const tag of [...profileSession.dismissed]) {
-    if (!nextTags.includes(tag)) {
-      profileSession.dismissed.delete(tag);
-    }
-  }
-  profileSession.state = applyProfileDislikeChange(
-    profileSession.state ?? emptyFilterState(),
-    previous,
-    nextTags,
-  );
 }
 
-function chipDislikeTag(key: string): string | null {
-  if (!key.startsWith('tri:')) {
-    return null;
+function hydrateFromStorage(): void {
+  if (store.hydrated) {
+    return;
   }
-  const tag = key.slice(4);
-  return isProfileDislikeTag(tag) ? tag : null;
+  const raw = readFilterExclusionsRaw();
+  const loaded = readProfileExclusionMemory(raw);
+  store.memory = loaded.memory;
+  store.pendingDiscard = loaded.discardKey;
+  store.hydrated = true;
+  snapshot = {
+    version: store.version,
+    memory: store.memory,
+    session: store.session,
+  };
+}
+
+function persistMemory(memory: ProfileExclusionMemory): void {
+  store.memory = memory;
+  writeFilterExclusionsRaw(serializeProfileExclusionMemory(memory));
+}
+
+/**
+ * Clears the in-memory filter session. Stored exclusions stay.
+ * Tests use this to simulate a reload.
+ */
+export function resetRecipeFilterSession(): void {
+  store.memory = emptyProfileExclusionMemory();
+  store.session = emptyFilterState();
+  store.seen = null;
+  store.hydrated = false;
+  store.pendingDiscard = false;
+  emit();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getSnapshot(): FilterSnapshot {
+  hydrateFromStorage();
+  return snapshot;
+}
+
+/**
+ * Watches profile dislikes while any screen is open, including when Recipes
+ * is not mounted. A tag that is turned off and on again is a new selection.
+ * Storage writes happen here, not during render.
+ */
+export function useRecipeFilterProfileSync(
+  preferenceTags: readonly string[] | undefined,
+  profileLoading: boolean,
+): void {
+  const prefs = (preferenceTags ?? []).filter(isProfileDislikeTag).join('\u0000');
+  useEffect(() => {
+    if (profileLoading) {
+      return;
+    }
+    hydrateFromStorage();
+    if (store.pendingDiscard) {
+      store.pendingDiscard = false;
+      writeFilterExclusionsRaw(null);
+    }
+    const nextTags = profileTagsOf(prefs);
+    if (store.seen === null) {
+      store.seen = [...nextTags];
+      return;
+    }
+    if (sameTags(store.seen, nextTags)) {
+      return;
+    }
+    const nextMemory = memoryAfterProfileChange(store.memory, store.seen, nextTags);
+    store.seen = [...nextTags];
+    if (nextMemory === store.memory) {
+      return;
+    }
+    persistMemory(nextMemory);
+    emit();
+  }, [prefs, profileLoading]);
 }
 
 /**
  * Recipe filters for the recipes screen.
- * Exclusions are written to device storage on apply, remove, and reset.
- * Meal, calories, time, properties, includes, and pause stay in the session.
- * Profile dislikes seed the excludes, and later profile edits still apply.
- * A dislike chip removed here stays off until that profile tag changes.
+ * Manual exclusions and removed profile dislikes are stored.
+ * After a reload the chips are the current profile dislikes, minus removed
+ * ones, plus manual exclusions. Calories stay in the session.
  */
 export function useRecipeFilters(
   preferenceTags: readonly string[] | undefined,
   profileLoading: boolean,
 ) {
-  const prefs = (preferenceTags ?? []).filter(isProfileDislikeTag).join('\u0000');
-  syncProfileDislikes(prefs, profileLoading);
-  const sessionState = profileSession.state;
-  const [state, setState] = useState<RecipeFilterState>(
-    () => sessionState ?? emptyFilterState(),
-  );
+  const stored = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const [open, setOpen] = useState(false);
-  const stateRef = useRef(state);
-  if (sessionState && sessionState !== state) {
-    setState(sessionState);
-  }
-
-  useLayoutEffect(() => {
-    stateRef.current = sessionState ?? state;
-  }, [sessionState, state]);
-
-  const publish = useCallback((next: RecipeFilterState) => {
-    stateRef.current = next;
-    profileSession.state = next;
-    setState(next);
-  }, []);
-
-  useEffect(() => {
-    if (!profileSession.pendingDiscard) {
-      return;
-    }
-    profileSession.pendingDiscard = false;
-    writeFilterExclusionsRaw(null);
-  }, [prefs, profileLoading]);
-
-  const persist = useCallback(
-    (next: RecipeFilterState) => {
-      const seen = profileSession.seen ?? [];
-      for (const tag of seen) {
-        if (!isProfileDislikeTag(tag)) {
-          continue;
-        }
-        if (next.tri[tag] === 'out') {
-          profileSession.dismissed.delete(tag);
-        } else {
-          profileSession.dismissed.add(tag);
-        }
-      }
-      publish(next);
-      writeFilterExclusionsRaw(serializeExclusions(next));
-    },
-    [publish],
+  const prefs = (preferenceTags ?? []).filter(isProfileDislikeTag).join('\u0000');
+  const profileTags = useMemo(
+    () => (profileLoading ? [] : profileTagsOf(prefs)),
+    [prefs, profileLoading],
   );
+  const state = useMemo(
+    () =>
+      projectFilterState(
+        stored.session,
+        resolveProfileExclusions(stored.memory, profileTags),
+      ),
+    [profileTags, stored],
+  );
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const publishSession = useCallback((next: RecipeFilterState, memory: ProfileExclusionMemory) => {
+    store.session = next;
+    persistMemory(memory);
+    emit();
+  }, []);
 
   const apply = useCallback(
     (next: RecipeFilterState) => {
-      persist(next);
+      const tags = store.seen ?? profileTags;
+      publishSession(next, memoryFromAppliedFilters(next, tags, store.memory));
       setOpen(false);
     },
-    [persist],
+    [profileTags, publishSession],
   );
 
-  const pause = useCallback(
-    (key: string) => {
-      publish(togglePause(cloneFilterState(stateRef.current), key));
-    },
-    [publish],
-  );
+  const pause = useCallback((key: string) => {
+    store.session = togglePause(cloneFilterState(stateRef.current), key);
+    emit();
+  }, []);
 
   const remove = useCallback(
     (key: string) => {
-      const tag = chipDislikeTag(key);
-      if (tag) {
-        profileSession.dismissed.add(tag);
-      }
+      const tags = store.seen ?? profileTags;
       const next = removeFilter(cloneFilterState(stateRef.current), key);
-      publish(next);
-      writeFilterExclusionsRaw(serializeExclusions(next));
+      publishSession(next, memoryAfterChipRemove(store.memory, key, tags));
     },
-    [publish],
+    [profileTags, publishSession],
   );
 
   const reset = useCallback(() => {
-    for (const tag of profileSession.seen ?? []) {
-      if (isProfileDislikeTag(tag)) {
-        profileSession.dismissed.add(tag);
-      }
-    }
-    publish(emptyFilterState());
-    writeFilterExclusionsRaw(null);
-  }, [publish]);
+    const tags = store.seen ?? profileTags;
+    store.session = emptyFilterState();
+    persistMemory(memoryAfterReset(tags));
+    emit();
+  }, [profileTags]);
 
-  return { state: sessionState ?? state, open, setOpen, apply, pause, remove, reset };
+  return { state, open, setOpen, apply, pause, remove, reset };
 }

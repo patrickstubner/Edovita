@@ -12,7 +12,7 @@
  * value must `clone` first. `sanitize` rebuilds from an allow-list.
  */
 
-import { RECIPE_ID_RE, isSafeRecordKey } from './schemas.ts';
+import { RECIPE_ID_RE, hasForbiddenOwnKey, isSafeRecordKey } from './schemas.ts';
 
 export const FILTER_MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type FilterMeal = (typeof FILTER_MEALS)[number];
@@ -740,6 +740,25 @@ export function serializeExclusions(state: RecipeFilterState): string | null {
   return json;
 }
 
+/**
+ * Manual exclusions plus profile tags the user removed.
+ * `manual` never carries calories, meals, includes, or pause.
+ * `dismissed` is the allow-listed dislike tags that must not be re-seeded.
+ */
+export interface ProfileExclusionMemory {
+  readonly manual: RecipeFilterState;
+  readonly dismissed: readonly string[];
+}
+
+export interface StoredProfileExclusionRead {
+  readonly memory: ProfileExclusionMemory;
+  readonly discardKey: boolean;
+}
+
+export function emptyProfileExclusionMemory(): ProfileExclusionMemory {
+  return { manual: emptyFilterState(), dismissed: [] };
+}
+
 const PROFILE_TRI: ReadonlySet<string> = new Set(PREFERENCE_FLAGS);
 
 export function isProfileDislikeTag(tag: string): tag is TriItem {
@@ -792,6 +811,246 @@ export function withProfileExclusions(
     }
   }
   return next;
+}
+
+function profileTagList(tags: readonly string[] | undefined): string[] {
+  const out: string[] = [];
+  for (const tag of tags ?? []) {
+    if (isProfileDislikeTag(tag) && !out.includes(tag)) {
+      out.push(tag);
+    }
+  }
+  out.sort();
+  return out;
+}
+
+function sameStringList(left: readonly string[], right: readonly string[]): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function dismissedFrom(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return profileTagList(raw.filter((item): item is string => typeof item === 'string'));
+}
+
+function manualFrom(state: RecipeFilterState): RecipeFilterState {
+  return exclusionsOnly(state);
+}
+
+/**
+ * Reads a stored exclusion payload.
+ * A payload without `dismissed` is the older snapshot: profile tags in it were
+ * seeds, not manual excludes, and are dropped. Calories are never kept.
+ */
+export function readProfileExclusionMemory(raw: string | null): StoredProfileExclusionRead {
+  if (raw === null) {
+    return { memory: emptyProfileExclusionMemory(), discardKey: false };
+  }
+  if (raw.length > FILTER_EXCLUSIONS_MAX_CHARS) {
+    return { memory: emptyProfileExclusionMemory(), discardKey: true };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return { memory: emptyProfileExclusionMemory(), discardKey: true };
+  }
+  if (!isRecord(parsed) || hasForbiddenOwnKey(parsed)) {
+    return { memory: emptyProfileExclusionMemory(), discardKey: true };
+  }
+  const manual = exclusionsOnly(sanitizeFilterState(parsed));
+  const legacy = !Object.hasOwn(parsed, 'dismissed');
+  if (legacy) {
+    for (const tag of PROFILE_TRI) {
+      if (isProfileDislikeTag(tag)) {
+        delete manual.tri[tag];
+      }
+    }
+  }
+  return {
+    memory: { manual, dismissed: dismissedFrom(parsed.dismissed) },
+    discardKey: false,
+  };
+}
+
+/**
+ * Writes manual exclusions and removed profile tags.
+ * Null deletes the key. Calories are not included. Over-long text is not written.
+ */
+export function serializeProfileExclusionMemory(
+  memory: ProfileExclusionMemory,
+): string | null {
+  const only = manualFrom(memory.manual);
+  const dismissed = profileTagList(memory.dismissed);
+  const tri: Partial<Record<TriItem, 'out'>> = {};
+  for (const item of FILTER_TRI_ITEMS) {
+    if (only.tri[item] === 'out') {
+      tri[item] = 'out';
+    }
+  }
+  const allergen: Partial<Record<FilterAllergen, true>> = {};
+  for (const id of FILTER_ALLERGENS) {
+    if (only.allergen[id] === true) {
+      allergen[id] = true;
+    }
+  }
+  if (
+    Object.keys(tri).length === 0 &&
+    Object.keys(allergen).length === 0 &&
+    dismissed.length === 0
+  ) {
+    return null;
+  }
+  const json = JSON.stringify({ v: 1, tri, allergen, dismissed });
+  if (json.length > FILTER_EXCLUSIONS_MAX_CHARS) {
+    return null;
+  }
+  return json;
+}
+
+/**
+ * Exclusions after a reload: current profile dislikes, minus removed chips,
+ * plus manual exclusions. Does not mutate `memory`.
+ */
+export function resolveProfileExclusions(
+  memory: ProfileExclusionMemory,
+  profileTags: readonly string[] | undefined,
+): RecipeFilterState {
+  const resolved = exclusionsOnly(memory.manual);
+  const dismissed = new Set(profileTagList(memory.dismissed));
+  for (const tag of profileTagList(profileTags)) {
+    if (dismissed.has(tag) || !isProfileDislikeTag(tag)) {
+      continue;
+    }
+    resolved.tri[tag] = 'out';
+  }
+  return resolved;
+}
+
+/**
+ * Copies session-only fields and applies the resolved excludes.
+ * An include on a profile tag is left as it is. Allergens follow `resolved`.
+ */
+export function projectFilterState(
+  session: RecipeFilterState,
+  resolved: RecipeFilterState,
+): RecipeFilterState {
+  const next = cloneFilterState(session);
+  for (const item of FILTER_TRI_ITEMS) {
+    if (resolved.tri[item] === 'out') {
+      if (next.tri[item] !== 'in') {
+        next.tri[item] = 'out';
+      }
+    } else if (next.tri[item] === 'out') {
+      delete next.tri[item];
+    }
+  }
+  next.allergen = {};
+  for (const id of FILTER_ALLERGENS) {
+    if (resolved.allergen[id] === true) {
+      next.allergen[id] = true;
+    }
+  }
+  return next;
+}
+
+/** Sheet Apply: profile tags that are not excludes are remembered as removed. */
+export function memoryFromAppliedFilters(
+  applied: RecipeFilterState,
+  profileTags: readonly string[],
+  previous: ProfileExclusionMemory,
+): ProfileExclusionMemory {
+  const profile = new Set(profileTagList(profileTags));
+  const dismissed = new Set(profileTagList(previous.dismissed));
+  const manual = emptyFilterState();
+  for (const item of FILTER_TRI_ITEMS) {
+    if (applied.tri[item] !== 'out') {
+      continue;
+    }
+    if (profile.has(item)) {
+      dismissed.delete(item);
+    } else {
+      manual.tri[item] = 'out';
+    }
+  }
+  for (const tag of profile) {
+    if (!isProfileDislikeTag(tag)) {
+      continue;
+    }
+    if (applied.tri[tag] !== 'out') {
+      dismissed.add(tag);
+    }
+  }
+  for (const id of FILTER_ALLERGENS) {
+    if (applied.allergen[id] === true) {
+      manual.allergen[id] = true;
+    }
+  }
+  return { manual, dismissed: [...dismissed].sort() };
+}
+
+/** Chip X. A profile dislike that is still selected stays removed across reloads. */
+export function memoryAfterChipRemove(
+  memory: ProfileExclusionMemory,
+  key: string,
+  profileTags: readonly string[],
+): ProfileExclusionMemory {
+  const profile = new Set(profileTagList(profileTags));
+  const dismissed = new Set(profileTagList(memory.dismissed));
+  const manual = exclusionsOnly(memory.manual);
+  if (key.startsWith('tri:')) {
+    const tag = key.slice(4);
+    if (isProfileDislikeTag(tag)) {
+      delete manual.tri[tag];
+      if (profile.has(tag)) {
+        dismissed.add(tag);
+      }
+    } else if ((FILTER_TRI_ITEMS as readonly string[]).includes(tag)) {
+      delete manual.tri[tag as TriItem];
+    }
+  } else if (key.startsWith('allergen:')) {
+    const id = key.slice('allergen:'.length);
+    if ((FILTER_ALLERGENS as readonly string[]).includes(id)) {
+      delete manual.allergen[id as FilterAllergen];
+    }
+  }
+  return { manual, dismissed: [...dismissed].sort() };
+}
+
+/** Reset remembers every current profile dislike as removed and drops manual excludes. */
+export function memoryAfterReset(profileTags: readonly string[]): ProfileExclusionMemory {
+  return { manual: emptyFilterState(), dismissed: profileTagList(profileTags) };
+}
+
+/**
+ * A profile tag that leaves the list is no longer "removed".
+ * Turning it off and on again is a new selection and seeds the exclude.
+ * Returns the same memory when nothing changed.
+ */
+export function memoryAfterProfileChange(
+  memory: ProfileExclusionMemory,
+  previousTags: readonly string[],
+  nextTags: readonly string[],
+): ProfileExclusionMemory {
+  const previous = new Set(profileTagList(previousTags));
+  const next = new Set(profileTagList(nextTags));
+  const dismissed = profileTagList(memory.dismissed).filter(
+    (tag) => !(previous.has(tag) && !next.has(tag)),
+  );
+  if (sameStringList(dismissed, profileTagList(memory.dismissed))) {
+    return memory;
+  }
+  return { manual: memory.manual, dismissed };
 }
 
 export function deriveRecipeFacets(input: RecipeFacetInput): RecipeFacets {

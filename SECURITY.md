@@ -47,6 +47,19 @@ Reviewed against the same base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`
 | 5 | Error messages | No new error path. A calorie value that is not an integer is restored to the last committed number on blur or Enter, with nothing logged. | no finding | None. |
 | 6 | Attack surface | Storage writes for exclusions happen in the click handlers, not inside a state updater. The session object is module memory and is gone on reload. No new endpoint, redirect, or cache rule. | no finding | None. |
 
+## Security review: profile exclusion reload (issue #129)
+
+Reviewed against the same base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages, routes, network calls, or schema changes.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | The stored record is still JSON under `edovita.filters.exclusions.v1`, capped at 2 048 characters. `dismissed` accepts only the four profile dislike ids. Manual `tri` and `allergen` values still go through the allow-list. A forbidden key, a broken payload, or an over-long payload drops the key. Calories are not serialized. Profile tags are not written into the DOM as HTML. | no finding | Keep the reload tests for a removed dislike and for a manual allergen plus a changed profile. |
+| 2 | Secrets and personal data | The new field is a list of ingredient ids the user turned off. It is not health data, not a name, and not part of plan transfer, share, or QR. `wipeAll` still clears `edovita.*`. | no finding | None. |
+| 3 | Access control | Profile edits still only change this device's filter record. Removing a chip does not write the profile. The profile watch runs in the shell so a change is seen while Recipes is closed; it does not read any other store. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. The known low `minimatch` GHSA-3924-r96c-gp9w via `typescript-eslint` is unchanged and not pinned. | low (known, not pinned) | None for this change. |
+| 5 | Error messages | A bad payload is discarded. Nothing from it is shown or logged. | no finding | None. |
+| 6 | Attack surface | The profile sync writes storage from an effect, not during render. No new endpoint, redirect, or cache rule. | no finding | None. |
+
 ## Security review: unblock CI (cross-spawn pin and gitleaks ignore)
 
 Reviewed against base `main` `f4d4522c16256bdc17c5fc8bbf45a15839e4c1d0`. No app code, workflow, or `prototype/` changes. No new runtime dependency.

@@ -15,7 +15,11 @@ export {
   type RankedRecipeItem,
   type RecipesQuery,
 } from './useRecipes.ts';
-export { useRecipeFilters } from './useRecipeFilters.ts';
+export {
+  resetRecipeFilterSession,
+  useRecipeFilterProfileSync,
+  useRecipeFilters,
+} from './useRecipeFilters.ts';
 export {
   useSecondLang,
   type SecondLangContextValue,
