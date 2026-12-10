@@ -9,7 +9,7 @@ This document is the design reference for the prototype and, later, for the app.
 These three points are still open for the owner. The prototype ships with the recommended defaults:
 
 1. **Lunch and dinner stay separate, with multi-select.** Tapping both shows both (120 of 200 recipes). They are not merged into a single «Hauptmahlzeit» slot. See [Lunch versus dinner](#lunch-versus-dinner).
-2. **Persist only exclusions on the device.** Allergies («without …») and ingredient-group excludes («Ohne …») are written to `localStorage` key `edovita.filters.exclusions.v1` after Apply, Remove or Reset, and are re-loaded through `sanitize` then `exclusionsOnly` (allow-listed keys and values only, 2 048-byte cap, invalid payloads discarded). Meal, calories, time, properties, cuisine includes, «with …» includes, the sender filter and paused flags stay in the session and are not stored.
+2. **Persist only exclusions on the device.** Allergies («without …») and ingredient-group excludes («Ohne …») are written to `localStorage` key `edovita.filters.exclusions.v1` after Apply, Remove or Reset, and are re-loaded through `sanitize` then `exclusionsOnly` (allow-listed keys and values only, 2 048-character cap, invalid payloads discarded). Profile dislikes seed excludes and follow the rule in [Persistence](#persistence). Meal, calories, time, properties, cuisine includes, «with …» includes, the sender filter and paused flags stay in the session and are not stored.
 3. **Cuisine uses four regions**, not all 23 individual cuisines: Europe (85), Asia (58), Americas (44), Middle East and North Africa (13).
 
 ## Lunch versus dinner
@@ -196,9 +196,11 @@ Unchanged from variant E: sender filter for received shares, Recipes / Plan / Sh
 ## Persistence
 
 - Storage key: `edovita.filters.exclusions.v1` (device `localStorage`, with an in-memory fallback if storage is unavailable).
-- Written payload: `{ v: 1, tri: { <item>: "out", … }, allergen: { <id>: true, … } }` only.
-- On load: `JSON.parse` inside try/catch, length cap 2 048, then `sanitize` (allow-list) then `exclusionsOnly`. Anything else, including prototype-pollution keys, unknown items, `'in'` values, meal, calories, time, paused flags, is dropped. A failed parse removes the key.
-- Reset all, or removing the last exclusion, deletes the key.
+- Written payload: `{ v: 1, tri: { <item>: "out", … }, allergen: { <id>: true, … }, dismissed: ["onion", …] }`. `tri` holds **manual** excludes only (a tri-state exclude the user set that is not the current profile seed). `allergen` holds allergen excludes. `dismissed` holds profile dislike tags the user removed. Calories are never written.
+- **Profile seeding.** The profile dislikes are `onion`, `cilantro`, `mushrooms`, and `meat`. While Recipes is open, and also while another screen is open, the visible excludes are: current profile dislikes, minus `dismissed`, plus the manual excludes. A new profile tag becomes an exclude. A tag that leaves the profile drops the seeded exclude. Turning a tag off and on again is a new selection, so a chip the user had removed comes back.
+- **Reload.** The in-memory session (calories, meals, time, properties, cuisine, «with …» includes, pause, sender) is dropped. Exclusions are derived again from the stored payload and the current profile: current profile dislikes, minus chips the user removed, plus manual exclusions. An older payload without `dismissed` is read as manual excludes only; profile tags inside that older `tri` object were seeds and are not kept as manual excludes.
+- On load: `JSON.parse` inside try/catch, length cap 2 048, then an allow-list. Unknown items, `'in'` values, meal, calories, time, paused flags, and prototype-pollution keys are dropped. A failed parse or an over-long payload removes the key.
+- The key is deleted when there is no manual exclude and no dismissed profile tag. Removing the last profile chip keeps the key, because `dismissed` is still stored. Reset dismisses every current profile dislike and clears manual excludes.
 - A paused exclusion stays stored; after a reload it comes back active (pause is session-only).
 
 ## Prototype files

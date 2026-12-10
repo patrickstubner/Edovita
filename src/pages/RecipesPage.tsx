@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { getRecipePhoto } from '../catalog/index.ts';
+import { getRecipePhoto, listRecipes, recipeMatches } from '../catalog/index.ts';
 import {
+  FilterChipBar,
   Icon,
   RecipeCard,
+  RecipeFilterSheet,
   Screen,
   ShareSheet,
   Toast,
   type RecipePaletteTone,
 } from '../components/index.ts';
 import {
-  PREFERENCE_TAGS,
-  type Meal,
-  type PreferenceTag,
+  senderGroups,
+  senderNamesFor,
+  type RecipeFilterState,
   type RecipeId,
 } from '../domain/index.ts';
 import {
@@ -21,31 +23,22 @@ import {
   usePlanShopping,
   useProfile,
   useRatings,
+  useRecipeFilters,
   useRecipes,
+  useShareHistory,
   useTodayEnergy,
 } from '../hooks/index.ts';
 import {
   MEAL_LABEL_KEYS,
-  PREFERENCE_TAG_LABEL_KEYS,
+  displayFilterChips,
+  filterOpenLabel,
   getCuisineLabelKey,
-  type UiKey,
 } from '../i18n/index.ts';
 
 interface RecipesToastState {
   readonly message: string;
   readonly canUndo: boolean;
 }
-
-const MEAL_FILTERS: ReadonlyArray<{
-  value: Meal | 'all';
-  labelKey: UiKey;
-}> = [
-  { value: 'all', labelKey: 'rezepte.alle' },
-  { value: 'breakfast', labelKey: 'meal.breakfast' },
-  { value: 'lunch', labelKey: 'meal.lunch' },
-  { value: 'dinner', labelKey: 'meal.dinner' },
-  { value: 'snack', labelKey: 'meal.snack' },
-];
 
 const PALETTE_BY_ID: Readonly<Record<string, RecipePaletteTone>> = {
   oven_salmon: 'c1',
@@ -72,54 +65,67 @@ function toneForRecipe(id: RecipeId, index: number): RecipePaletteTone {
 }
 
 /**
- * Rezeptliste (#/rezepte) im Prototyp-Stil:
- * Mahlzeit-Filter (einer), Eigenschaften-Filter (mehrere), Vorlieben-Ausschluss (E12 + E17c),
- * Vielfalt-Ranking (`rankRecipes`), Top-Karten-Knopf «Zur Einkaufsliste hinzufügen» (E11 / Entscheid 25.11.),
- * Sterne und Merken persistent über `RatingsRepository`.
+ * Recipe list. A filter icon opens the sheet. Selected filters are chips.
+ * Ranking, the top-card shopping action, stars, and saved stay as before.
  */
 export function RecipesPage() {
   const navigate = useNavigate();
   const { t, fmtNumber } = useI18n();
-  const { profile } = useProfile();
+  const { profile, loading: profileLoading } = useProfile();
   const { budgetFitIds } = useTodayEnergy();
-  const { setRating, toggleSaved } = useRatings();
+  const { saved, setRating, toggleSaved } = useRatings();
   const { addRecipeToList, undoPlanAndShopping } = usePlanShopping();
   const share = useMealShare();
-
-  const [meal, setMeal] = useState<Meal | 'all'>('all');
-  const [fast, setFast] = useState<boolean>(false);
-  const [protein, setProtein] = useState<boolean>(false);
-  const [savedOnly, setSavedOnly] = useState<boolean>(false);
-  const [excludedPrefOverrides, setExcludedPrefOverrides] = useState<
-    readonly PreferenceTag[] | null
-  >(null);
+  const { store: shareStore } = useShareHistory();
+  const filters = useRecipeFilters(profile.excludedPreferences, profileLoading);
+  const [senderName, setSenderName] = useState<string | null>(null);
+  const [senderPaused, setSenderPaused] = useState(false);
   const [toast, setToast] = useState<RecipesToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const excludedPrefs =
-    excludedPrefOverrides ?? profile.excludedPreferences ?? [];
-
-  const toggleExcludedPref = useCallback(
-    (pref: PreferenceTag) => {
-      setExcludedPrefOverrides((prev) => {
-        const base = prev ?? profile.excludedPreferences ?? [];
-        return base.includes(pref)
-          ? base.filter((item) => item !== pref)
-          : [...base, pref];
-      });
-    },
-    [profile.excludedPreferences],
-  );
+  const senderList = useMemo(() => {
+    const groups = senderGroups(shareStore);
+    return {
+      groups,
+      names: senderNamesFor(groups, 'recipes'),
+    };
+  }, [shareStore]);
+  const senderRecipes = useMemo(() => {
+    if (senderName === null || senderPaused) {
+      return null;
+    }
+    const group = senderList.groups.find((item) => item.name === senderName);
+    return new Set(group?.recipes ?? []);
+  }, [senderList.groups, senderName, senderPaused]);
 
   const items = useRecipes({
-    meal,
-    fast,
-    protein,
-    savedOnly,
-    excludePreferences: excludedPrefs,
+    filters: filters.state,
+    recipeIds: senderRecipes,
     budgetFitIds,
   });
+  const chips = displayFilterChips(
+    t,
+    filters.state,
+    senderName === null ? null : { name: senderName, paused: senderPaused },
+  );
+  const activeFilters = chips.filter((chip) => !chip.paused).length;
+
+  const countFor = useCallback(
+    (next: RecipeFilterState, sender: string | null) => {
+      const savedSet = new Set(saved);
+      const only =
+        sender === null
+          ? null
+          : new Set(
+              senderList.groups.find((item) => item.name === sender)?.recipes ?? [],
+            );
+      return listRecipes().filter((recipe) =>
+        recipeMatches(recipe, next, savedSet.has(recipe.id), only),
+      ).length;
+    },
+    [saved, senderList.groups],
+  );
 
   const showToast = useCallback(
     (next: RecipesToastState, durationMs = 2600) => {
@@ -257,96 +263,28 @@ export function RecipesPage() {
       actionsLabel={t('rezepte.actions_label')}
     >
       <div className="edo-stack">
-        <div>
-          <p className="edo-grph">{t('rezepte.mahlzeit')}</p>
-          <div
-            className="edo-filters"
-            role="group"
-            aria-label={t('rezepte.mahlzeit_2')}
-          >
-            {MEAL_FILTERS.map((opt) => {
-              const active = meal === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={
-                    active ? 'edo-fchip edo-fchip-on' : 'edo-fchip'
-                  }
-                  aria-pressed={active}
-                  data-rmeal={opt.value}
-                  onClick={() => setMeal(opt.value)}
-                >
-                  {t(opt.labelKey)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div>
-          <p className="edo-grph">
-            {t('rezepte.eigenschaften_mehrere_moglich')}
-          </p>
-          <div
-            className="edo-filters"
-            role="group"
-            aria-label={t('rezepte.eigenschaften')}
-          >
-            <button
-              type="button"
-              className={fast ? 'edo-fchip edo-fchip-on' : 'edo-fchip'}
-              aria-pressed={fast}
-              data-rprop="fast"
-              onClick={() => setFast((prev) => !prev)}
-            >
-              {t('rezepte.schnell_bis_15_min')}
-            </button>
-            <button
-              type="button"
-              className={protein ? 'edo-fchip edo-fchip-on' : 'edo-fchip'}
-              aria-pressed={protein}
-              data-rprop="protein"
-              onClick={() => setProtein((prev) => !prev)}
-            >
-              {t('rezepte.eiweissreich')}
-            </button>
-            <button
-              type="button"
-              className={savedOnly ? 'edo-fchip edo-fchip-on' : 'edo-fchip'}
-              aria-pressed={savedOnly}
-              data-rprop="saved"
-              onClick={() => setSavedOnly((prev) => !prev)}
-            >
-              {t('rezepte.gemerkt')}
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <p className="edo-grph">{t('pref.g.dislike')}</p>
-          <div
-            className="edo-filters"
-            role="group"
-            aria-label={t('pref.g.dislike')}
-          >
-            {PREFERENCE_TAGS.map((pref) => {
-              const active = excludedPrefs.includes(pref);
-              return (
-                <button
-                  key={pref}
-                  type="button"
-                  className={active ? 'edo-fchip edo-fchip-on' : 'edo-fchip'}
-                  aria-pressed={active}
-                  data-rpref={pref}
-                  onClick={() => toggleExcludedPref(pref)}
-                >
-                  {t(PREFERENCE_TAG_LABEL_KEYS[pref])}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <FilterChipBar
+          chips={chips}
+          openLabel={filterOpenLabel(t, activeFilters)}
+          t={t}
+          testId="recipe-filters"
+          onOpen={() => filters.setOpen(true)}
+          onPause={(key) => {
+            if (key === 'from') {
+              setSenderPaused((prev) => !prev);
+              return;
+            }
+            filters.pause(key);
+          }}
+          onRemove={(key) => {
+            if (key === 'from') {
+              setSenderName(null);
+              setSenderPaused(false);
+              return;
+            }
+            filters.remove(key);
+          }}
+        />
 
         <div className="edo-stack" data-testid="recipe-list">
           {items.length > 0 ? (
@@ -411,10 +349,22 @@ export function RecipesPage() {
           ) : (
             <section
               className="edo-card edo-card-mint edo-stack"
+              role="status"
               data-testid="recipes-empty"
             >
-              <h2>{t('recipe.none.title')}</h2>
-              <p className="edo-sub">{t('recipe.none.text')}</p>
+              <h2>{t('ef.none.title')}</h2>
+              <p className="edo-sub">{t('ef.none.text')}</p>
+              <button
+                type="button"
+                className="edo-btn edo-btn-secondary"
+                onClick={() => {
+                  filters.reset();
+                  setSenderName(null);
+                  setSenderPaused(false);
+                }}
+              >
+                {t('ef.none.reset')}
+              </button>
             </section>
           )}
         </div>
@@ -430,6 +380,21 @@ export function RecipesPage() {
         </section>
       </div>
 
+      <RecipeFilterSheet
+        open={filters.open}
+        state={filters.state}
+        senderName={senderName}
+        senderPaused={senderPaused}
+        senders={senderList.names}
+        countFor={countFor}
+        t={t}
+        onApply={(next, name, paused) => {
+          filters.apply(next);
+          setSenderName(name);
+          setSenderPaused(name === null ? false : paused);
+        }}
+        onClose={() => filters.setOpen(false)}
+      />
       <Toast
         message={toast?.message ?? null}
         undoLabel={toast?.canUndo ? t('detail.undo') : undefined}

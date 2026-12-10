@@ -7,9 +7,11 @@ import {
   listRecipes,
 } from '../catalog/index.ts';
 import {
+  FilterChipBar,
   Icon,
   PlanSheet,
   Screen,
+  SenderFilterSheet,
   ShareSheet,
   Toast,
   type PlanDayOption,
@@ -27,6 +29,9 @@ import {
   parseIsoDateLocal,
   planWindowDates,
   todayIso,
+  emptyFilterState,
+  senderGroups,
+  senderNamesFor,
   type PlanItem,
   type PlanSlot,
   type RecipeId,
@@ -37,9 +42,15 @@ import {
   useMealShare,
   usePlan,
   usePlanShopping,
+  useShareHistory,
   useTodayEnergy,
 } from '../hooks/index.ts';
-import { MEAL_LABEL_KEYS, MEAL_SHORT_LABEL_KEYS } from '../i18n/index.ts';
+import {
+  MEAL_LABEL_KEYS,
+  MEAL_SHORT_LABEL_KEYS,
+  displayFilterChips,
+  filterOpenLabel,
+} from '../i18n/index.ts';
 import { dayPlanNutrition, nutrientsForServings } from '../nutrition/index.ts';
 import { PlanAdaptSection } from './PlanAdaptSection.tsx';
 
@@ -93,6 +104,10 @@ export function PlanPage() {
     (location.state as { planAdded?: boolean } | null)?.planAdded,
   );
 
+  const { store: shareStore } = useShareHistory();
+  const [senderName, setSenderName] = useState<string | null>(null);
+  const [senderPaused, setSenderPaused] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [sheet, setSheet] = useState<PlanSheetState | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(() =>
     initialPlanAdded ? t('recipe.addplan.toast') : null,
@@ -243,6 +258,16 @@ export function PlanPage() {
     });
   }, [sheet, showToast, syncUpsertPlanItem, t]);
 
+  const planSenders = useMemo(
+    () => senderNamesFor(senderGroups(shareStore), 'plan'),
+    [shareStore],
+  );
+  const planChips = displayFilterChips(
+    t,
+    emptyFilterState(),
+    senderName === null ? null : { name: senderName, paused: senderPaused },
+  );
+
   const handleMakeShop = useCallback(() => {
     void makeShopFromPlan().then((res) => {
       void navigate('/einkauf', {
@@ -280,6 +305,23 @@ export function PlanPage() {
       actionsLabel={t('plan.title')}
     >
       <div className="edo-stack">
+        <FilterChipBar
+          chips={planChips}
+          openLabel={filterOpenLabel(t, planChips.filter((chip) => !chip.paused).length)}
+          t={t}
+          testId="plan-filters"
+          onOpen={() => setFilterOpen(true)}
+          onPause={() => setSenderPaused((prev) => !prev)}
+          onRemove={() => {
+            setSenderName(null);
+            setSenderPaused(false);
+          }}
+        />
+        {senderName !== null ? (
+          <p className="edo-cap" role="status" data-testid="plan-filter-note">
+            {t('e.filter.plan.note', { name: senderName })}
+          </p>
+        ) : null}
         <PlanAdaptSection />
         <div className="edo-stack edo-stack-sm">
           <p className="edo-section-heading">{t('plan.days')}</p>
@@ -541,6 +583,19 @@ export function PlanPage() {
         onClose={() => setSheet(null)}
       />
 
+      <SenderFilterSheet
+        open={filterOpen}
+        names={planSenders}
+        selected={senderName}
+        paused={senderPaused}
+        t={t}
+        testId="plan-filter-sheet"
+        onSelect={(name) => {
+          setSenderName(name);
+          setSenderPaused(false);
+        }}
+        onClose={() => setFilterOpen(false)}
+      />
       <Toast message={toastMsg} />
       {share.sheet ? <ShareSheet {...share.sheet} /> : null}
     </Screen>

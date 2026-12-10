@@ -5,10 +5,12 @@ import {
   BilingualText,
   BrandsSheet,
   CatalogAddPanel,
+  FilterChipBar,
   Icon,
   QrImportDialog,
   QrSheet,
   Screen,
+  SenderFilterSheet,
   ShopGroup,
   ShopHaveSheet,
   ShopRow,
@@ -19,7 +21,11 @@ import {
   type ShopSourceLineItem,
 } from '../components/index.ts';
 import {
+  emptyFilterState,
   parseShopImport,
+  receiveLineKey,
+  senderGroups,
+  senderNamesFor,
   type FoodId,
   type ImportShopItem,
   type ShopState,
@@ -30,6 +36,7 @@ import {
   usePlan,
   usePlanShopping,
   useSecondLang,
+  useShareHistory,
   useShareList,
   useShoppingList,
 } from '../hooks/index.ts';
@@ -38,6 +45,8 @@ import {
   FOOD_GROUP_LABEL_KEYS,
   MEAL_SHORT_LABEL_KEYS,
   REGION_LABEL_KEYS,
+  displayFilterChips,
+  filterOpenLabel,
 } from '../i18n/index.ts';
 import {
   STORE_BRANDS,
@@ -109,7 +118,7 @@ export function ShoppingListPage() {
     resetHave,
     undo,
     addFromCatalog,
-    clearDone,
+    clearCartIds,
     applyImport,
   } = useShoppingList();
 
@@ -123,6 +132,10 @@ export function ShoppingListPage() {
   const [haveItemId, setHaveItemId] = useState<string | null>(null);
   const [haveDraft, setHaveDraft] = useState<HaveDraftState | null>(null);
   const [dismissedHash, setDismissedHash] = useState<string | null>(null);
+  const { store: shareStore } = useShareHistory();
+  const [senderName, setSenderName] = useState<string | null>(null);
+  const [senderPaused, setSenderPaused] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(() => initialShopToast);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sourceTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -435,14 +448,14 @@ export function ShoppingListPage() {
     [addFromCatalog, showToast, t],
   );
 
-  const handleClearDone = useCallback(() => {
-    void clearDone().then(() => {
+  const clearVisibleCart = (ids: readonly string[], filtered: boolean) => {
+    void clearCartIds(ids).then(() => {
       showToast({
-        message: t('shop.cleared_toast'),
+        message: filtered ? t('shop.cleared_shown_toast') : t('shop.cleared_toast'),
         canUndo: true,
       });
     });
-  }, [clearDone, showToast, t]);
+  };
 
   const handleShare = useCallback(() => {
     void shareList().then((outcome) => {
@@ -687,6 +700,46 @@ export function ShoppingListPage() {
       ? t('shop.subtitle.recipes', { n: grouped.recipeIds.length })
       : t('shop.subtitle.items', { n: grouped.counts.total });
 
+  const shopGroups = useMemo(() => senderGroups(shareStore), [shareStore]);
+  const shopSenders = useMemo(
+    () => senderNamesFor(shopGroups, 'shopping'),
+    [shopGroups],
+  );
+  const senderLines = useMemo(() => {
+    if (senderName === null || senderPaused) {
+      return null;
+    }
+    const group = shopGroups.find((item) => item.name === senderName);
+    return new Set(
+      (group?.lines ?? []).map((line) => receiveLineKey(line.food, line.unit)),
+    );
+  }, [senderName, senderPaused, shopGroups]);
+  const keepShopItem = (item: ShoppingItem): boolean => {
+    if (!senderLines || !item.unit) {
+      return senderLines === null;
+    }
+    return senderLines.has(receiveLineKey(item.food, item.unit));
+  };
+  const visibleOpen = grouped.openGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(keepShopItem),
+    }))
+    .filter((group) => group.items.length > 0);
+  const visibleCart = grouped.cartItems.filter(keepShopItem);
+  const visibleHome = grouped.homeItems.filter(keepShopItem);
+  const filterHidShopping =
+    senderLines !== null &&
+    items.length > 0 &&
+    visibleOpen.length === 0 &&
+    visibleCart.length === 0 &&
+    visibleHome.length === 0;
+  const shopChips = displayFilterChips(
+    t,
+    emptyFilterState(),
+    senderName === null ? null : { name: senderName, paused: senderPaused },
+  );
+
   return (
     <Screen
       header={
@@ -764,6 +817,21 @@ export function ShoppingListPage() {
       actionsLabel={t('shop.actions_label')}
     >
       <div className="edo-stack">
+        <FilterChipBar
+          chips={shopChips}
+          openLabel={filterOpenLabel(
+            t,
+            shopChips.filter((chip) => !chip.paused).length,
+          )}
+          t={t}
+          testId="shop-filters"
+          onOpen={() => setFilterOpen(true)}
+          onPause={() => setSenderPaused((prev) => !prev)}
+          onRemove={() => {
+            setSenderName(null);
+            setSenderPaused(false);
+          }}
+        />
         {importError ? (
           <div
             className="edo-banner edo-banner-bad"
@@ -809,7 +877,17 @@ export function ShoppingListPage() {
               </p>
             </section>
 
-            {grouped.openGroups.map((group) => {
+            {filterHidShopping && senderName ? (
+              <section
+                className="edo-card edo-card-mint edo-stack"
+                role="status"
+                data-testid="shop-filter-empty"
+              >
+                <h2>{t('e.filter.shop.empty', { name: senderName })}</h2>
+              </section>
+            ) : null}
+
+            {visibleOpen.map((group) => {
               const grpKey = FOOD_GROUP_LABEL_KEYS[group.group];
               return (
                 <ShopGroup
@@ -818,7 +896,7 @@ export function ShoppingListPage() {
                   secondaryTitle={tSecond(grpKey)}
                   secondaryLocale={secondMeta?.locale}
                   secondaryDir={secondMeta?.dir}
-                  count={group.count}
+                  count={group.items.length}
                   testId={`shop-group-${group.group}`}
                 >
                   {group.items.map((item) => renderShopRow(item, 'open'))}
@@ -826,7 +904,7 @@ export function ShoppingListPage() {
               );
             })}
 
-            {grouped.counts.open === 0 ? (
+            {!filterHidShopping && visibleOpen.length === 0 ? (
               <div
                 className="edo-banner edo-banner-ok"
                 data-testid="shop-all-done"
@@ -836,40 +914,49 @@ export function ShoppingListPage() {
               </div>
             ) : null}
 
-            {grouped.cartItems.length > 0 ? (
+            {visibleCart.length > 0 ? (
               <ShopGroup
                 title={t('shop.sec.cart')}
                 secondaryTitle={tSecond('shop.sec.cart')}
                 secondaryLocale={secondMeta?.locale}
                 secondaryDir={secondMeta?.dir}
-                count={grouped.cartItems.length}
+                count={visibleCart.length}
                 testId="shop-section-cart"
                 action={
                   <button
                     type="button"
                     className="edo-havebtn"
                     data-testid="shop-clear-done"
-                    onClick={handleClearDone}
+                    onClick={() =>
+                      clearVisibleCart(
+                        visibleCart.map((item) => item.id),
+                        senderLines !== null,
+                      )
+                    }
                   >
                     <Icon name="trash" size="sm" />
-                    <span>{t('shop.clear_done')}</span>
+                    <span>
+                      {senderLines !== null
+                        ? t('shop.clear_shown')
+                        : t('shop.clear_done')}
+                    </span>
                   </button>
                 }
               >
-                {grouped.cartItems.map((item) => renderShopRow(item, 'cart'))}
+                {visibleCart.map((item) => renderShopRow(item, 'cart'))}
               </ShopGroup>
             ) : null}
 
-            {grouped.homeItems.length > 0 ? (
+            {visibleHome.length > 0 ? (
               <ShopGroup
                 title={t('shop.sec.home')}
                 secondaryTitle={tSecond('shop.sec.home')}
                 secondaryLocale={secondMeta?.locale}
                 secondaryDir={secondMeta?.dir}
-                count={grouped.homeItems.length}
+                count={visibleHome.length}
                 testId="shop-section-home"
               >
-                {grouped.homeItems.map((item) => renderShopRow(item, 'home'))}
+                {visibleHome.map((item) => renderShopRow(item, 'home'))}
               </ShopGroup>
             ) : null}
           </>
@@ -939,6 +1026,19 @@ export function ShoppingListPage() {
         onClose={handleCloseHave}
       />
 
+      <SenderFilterSheet
+        open={filterOpen}
+        names={shopSenders}
+        selected={senderName}
+        paused={senderPaused}
+        t={t}
+        testId="shop-filter-sheet"
+        onSelect={(name) => {
+          setSenderName(name);
+          setSenderPaused(false);
+        }}
+        onClose={() => setFilterOpen(false)}
+      />
       <QrSheet
         open={qrOpen}
         title={t('qrshop.title')}

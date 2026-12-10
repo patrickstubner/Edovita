@@ -20,7 +20,7 @@ import {
   type SecondLangSwitcherOption,
   type TabBarItem,
 } from '../components/index.ts';
-import { useI18n, useSecondLang } from '../hooks/index.ts';
+import { useI18n, useRecipeFilterProfileSync, useSecondLang } from '../hooks/index.ts';
 import {
   defaultPwaUpdateController,
   type PwaUpdateState,
@@ -68,6 +68,10 @@ export function Shell() {
   const navigate = useNavigate();
   const settingsCtx = useContext(SettingsContext);
   const profileCtx = useContext(ProfileContext);
+  useRecipeFilterProfileSync(
+    profileCtx?.profile.excludedPreferences,
+    profileCtx?.loading ?? true,
+  );
   const shoppingCtx = useContext(ShoppingContext);
   const ratingsCtx = useContext(RatingsContext);
   const planCtx = useContext(PlanContext);

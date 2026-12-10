@@ -21,6 +21,45 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: recipe filters (issue #129)
+
+Reviewed against base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages. No new route. No network calls. CSP unchanged. Dexie stays schema v6.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Filter state from storage is JSON-parsed inside try/catch, capped at 2 048 characters, then rebuilt with `sanitizeFilterState` and `exclusionsOnly`. Unknown keys, includes, calories, prototype-pollution keys, and non-allow-listed values are dropped. A broken or oversized payload deletes the key. Chip labels and sender names are React text inside `<bdi>`, not HTML. Sender names on the receive log go through `cleanShareName` and are dropped when they contain a `javascript:` scheme. Recipe ids on that log must match the recipe id pattern and `isSafeRecordKey`, with a cap of 40. Calorie text is accepted only as 1–6 digits and is then clamped. | no finding | Keep the hostile storage test and the sender-name test. |
+| 2 | Secrets and personal data | Exclusions are ingredient and allergen ids only. They are not health data and are not part of plan transfer, shopping share, or QR. `wipeAll` already removes every `edovita.*` localStorage key, including this one. A sender display name may now be stored on the existing device-only receive log. It is not exported, not put in a link by this change, and not presented as verified. The sheet repeats the existing unverified-name sentence. No secrets, first names, or local paths were added. | no finding | Do not copy the sender name into share links, QR, or the plan-transfer file. |
+| 3 | Access control | Health data stays on the device. The filter does not read or write the profile except to seed dislike tags when no exclusion payload is stored. Confirm still writes the shopping list and the receive log only after the existing confirm path. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate` reports no moderate or higher finding. One remaining low finding is pre-existing and not pinned: `minimatch` GHSA-3924-r96c-gp9w (`>=11.0.6 <=11.0.9`, patched `>=11.0.10`) via `typescript-eslint`. `pnpm peers check`: 0 issues. | low (known, not pinned) | Revisit `minimatch` if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
+| 5 | Error messages | A bad stored filter payload is discarded. Nothing from the payload is logged or shown. Storage failures stay on the existing generic codes. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. The service worker is unchanged and still does not cache user data. The filter sheet is portaled, traps Tab, marks `#root` inert, and returns focus. The new localStorage key holds only allow-listed exclusion ids. | no finding | None. |
+
+## Security review: recipe filter fixes (issue #129)
+
+Reviewed against the same base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages, routes, network calls, or schema changes. CSP unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Calorie text is still accepted only as 1–6 digits inside `parseKcalInput`, then clamped to 100–800 on blur or Enter. While the field is focused, the raw text stays in component state and is not written to storage or the DOM via `innerHTML`. Apply commits a field only when its text differs from the last committed number. Profile dislike tags are allow-listed before they change filter state. Clear cart takes ids of rows already in memory and drops only those cart rows; it does not parse a free-form query. New button and toast strings are locale text rendered as React children. | no finding | Keep the typing test that `350` stays `350` until blur or Enter. |
+| 2 | Secrets and personal data | A removed dislike is remembered only in the page session, not in a new storage key. The existing exclusion key is still the only persisted filter, and it still holds ingredient and allergen ids only. Hidden cart rows that survive a filtered clear stay in the device shopping list. No names, health values, or paths were added to docs. | no finding | None. |
+| 3 | Access control | Profile edits still flow into the session filter. Removing a chip does not write the profile and does not block a later profile save. Clear cart cannot remove a row the active sender filter is hiding. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. React Testing Library was already present. `pnpm audit --audit-level=moderate` reports no moderate or higher finding. One remaining low finding is pre-existing and not pinned: `minimatch` GHSA-3924-r96c-gp9w via `typescript-eslint`. | low (known, not pinned) | Revisit `minimatch` if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
+| 5 | Error messages | No new error path. A calorie value that is not an integer is restored to the last committed number on blur or Enter, with nothing logged. | no finding | None. |
+| 6 | Attack surface | Storage writes for exclusions happen in the click handlers, not inside a state updater. The session object is module memory and is gone on reload. No new endpoint, redirect, or cache rule. | no finding | None. |
+
+## Security review: profile exclusion reload (issue #129)
+
+Reviewed against the same base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages, routes, network calls, or schema changes.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | The stored record is still JSON under `edovita.filters.exclusions.v1`, capped at 2 048 characters. `dismissed` accepts only the four profile dislike ids. Manual `tri` and `allergen` values still go through the allow-list. A forbidden key, a broken payload, or an over-long payload drops the key. Calories are not serialized. Profile tags are not written into the DOM as HTML. | no finding | Keep the reload tests for a removed dislike and for a manual allergen plus a changed profile. |
+| 2 | Secrets and personal data | The new field is a list of ingredient ids the user turned off. It is not health data, not a name, and not part of plan transfer, share, or QR. `wipeAll` still clears `edovita.*`. | no finding | None. |
+| 3 | Access control | Profile edits still only change this device's filter record. Removing a chip does not write the profile. The profile watch runs in the shell so a change is seen while Recipes is closed; it does not read any other store. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. The known low `minimatch` GHSA-3924-r96c-gp9w via `typescript-eslint` is unchanged and not pinned. | low (known, not pinned) | None for this change. |
+| 5 | Error messages | A bad payload is discarded. Nothing from it is shown or logged. | no finding | None. |
+| 6 | Attack surface | The profile sync writes storage from an effect, not during render. No new endpoint, redirect, or cache rule. | no finding | None. |
+
 ## Security review: unblock CI (cross-spawn pin and gitleaks ignore)
 
 Reviewed against base `main` `f4d4522c16256bdc17c5fc8bbf45a15839e4c1d0`. No app code, workflow, or `prototype/` changes. No new runtime dependency.

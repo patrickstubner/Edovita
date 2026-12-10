@@ -219,8 +219,11 @@ test.describe('E4 + E8 Journey J1: Rezeptliste & lokale Bilder -> Detail -> Port
     const skyrCard = page.getByTestId('recipe-card-skyr_berry_bowl');
     await expect(skyrCard).toContainText('Nordisch');
 
-    // Vorlieben-Chip «Fleisch» blendet Fleischgerichte (thai_curry, pho) aus
-    await page.locator('[data-rpref="meat"]').click();
+    // Filter «Fleisch: ohne» blendet Fleischgerichte (thai_curry, pho) aus
+    await page.getByTestId('recipe-filters-open').click();
+    await page.getByTestId('filter-item-meat').click();
+    await page.getByTestId('filter-item-meat').click();
+    await page.getByTestId('recipe-filter-apply').click();
     await expect(page.getByTestId('recipe-card-thai_curry')).toHaveCount(0);
     await expect(page.getByTestId('recipe-card-pho')).toHaveCount(0);
     await expect(skyrCard).toBeVisible();

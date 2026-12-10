@@ -25,3 +25,5 @@ export {
 } from './recipes.ts';
 
 export { getRecipePhoto, hasRecipePhoto } from './images.ts';
+
+export { recipeMatches, toFilterRecipe } from './recipeFacets.ts';

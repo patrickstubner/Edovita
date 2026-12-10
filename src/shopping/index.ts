@@ -28,6 +28,7 @@ export {
   addCatalogItem,
   addRecipe,
   applyShopImport,
+  clearCartItems,
   clearDone,
   groupItems,
   removeRecipe,

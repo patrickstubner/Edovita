@@ -61,6 +61,21 @@ export {
 } from './labels.ts';
 
 export {
+  FILTER_ALLERGEN_KEYS,
+  FILTER_ITEM_KEYS,
+  FILTER_MEAL_KEYS,
+  FILTER_MEAL_SHORT_KEYS,
+  FILTER_PROP_KEYS,
+  FILTER_REGION_KEYS,
+  FILTER_TRI_STATE_KEYS,
+  displayFilterChips,
+  filterOpenLabel,
+  recipeChipLabel,
+  type DisplayFilterChip,
+  type FilterTranslate,
+} from './filterLabels.ts';
+
+export {
   COUNTRY_LANG,
   PSEUDO_RTL_LANG,
   PSEUDO_RTL_META,

@@ -24,6 +24,8 @@ export {
   type DataImportSheetProps,
 } from './DataImportSheet.tsx';
 export { DobInputCard, type DobInputCardProps } from './DobInputCard.tsx';
+export { FilterChipBar, type FilterBarChip, type FilterChipBarProps } from './FilterChipBar.tsx';
+export { FilterDialog, type FilterDialogProps } from './FilterDialog.tsx';
 export { Icon, type IconProps } from './Icon.tsx';
 export { IconSprite } from './IconSprite.tsx';
 export {
@@ -68,6 +70,7 @@ export {
   type RecipeCardProps,
   type RecipePaletteTone,
 } from './RecipeCard.tsx';
+export { RecipeFilterSheet, type RecipeFilterSheetProps } from './RecipeFilterSheet.tsx';
 export { RecipeHeader, type RecipeHeaderProps } from './RecipeHeader.tsx';
 export {
   SafetyBanner,
@@ -75,6 +78,7 @@ export {
   type SafetyBannerTone,
 } from './SafetyBanner.tsx';
 export { SaveButton, type SaveButtonProps } from './SaveButton.tsx';
+export { SenderFilterSheet, type SenderFilterSheetProps } from './SenderFilterSheet.tsx';
 export { Screen, type ScreenProps } from './Screen.tsx';
 export { ShareSheet, type ShareSheetProps } from './ShareSheet.tsx';
 export {

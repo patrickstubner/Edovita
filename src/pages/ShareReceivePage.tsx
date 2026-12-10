@@ -526,11 +526,18 @@ export function ShareReceivePage() {
     const mode = againArmed ? 'again' : 'confirm';
     setBusy(true);
     setWriteError(false);
+    const recipeIds =
+      payload.kind === 'recipe'
+        ? [payload.r]
+        : payload.items.map((item) => item.r);
     void confirmReceived({
       sid: payload.sid,
       rev: payload.rev,
       lines: linesToAdd,
       mode,
+      from: payload.from ?? '',
+      kind: payload.kind,
+      recipes: recipeIds,
       ...(isUpdate
         ? {
             holdHome: homeKeyList.map((key) => {

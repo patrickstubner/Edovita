@@ -9,6 +9,7 @@ import {
 import { App } from '../app/App.tsx';
 import { DobInputCard, StepperCard } from '../components/index.ts';
 import { todayIso } from '../domain/index.ts';
+import { resetRecipeFilterSession } from '../hooks/useRecipeFilters.ts';
 import {
   createMemoryStorage,
   exportPlanTransferBundle,
@@ -16,6 +17,7 @@ import {
 
 afterEach(() => {
   cleanup();
+  resetRecipeFilterSession();
   window.localStorage.clear();
   window.location.hash = '';
   document.documentElement.removeAttribute('data-eff');
@@ -316,9 +318,8 @@ describe('E17c Onboarding 1-4, safety notices, profile editors & ADR-004 privacy
     expect(
       await screen.findByRole('heading', { name: 'Rezepte für dich' }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Pilze' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    const mushroomChip = screen.getByTestId('recipe-filters-chip-tri:mushrooms');
+    expect(mushroomChip.querySelector('button')).toHaveAttribute('aria-pressed', 'true');
 
     // Open Legal disclaimer page
     fireEvent.click(screen.getByTestId('tab-profil'));
