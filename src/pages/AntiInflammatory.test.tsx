@@ -203,7 +203,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     fireEvent.click(screen.getByTestId('plan-sheet-confirm'));
 
     // Plan shows the stored adapted variant label
-    await screen.findByRole('heading', { name: 'Meal plan' });
+    await screen.findByRole('heading', { name: 'Plan' });
     const storedPlan = await storage.plan.get();
     expect(storedPlan.items).toHaveLength(1);
     const savedId = storedPlan.items[0]!.id;
