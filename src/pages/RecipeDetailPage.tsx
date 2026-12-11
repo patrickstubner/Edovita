@@ -160,16 +160,14 @@ export function RecipeDetailPage() {
     [lang, t],
   );
 
+  const aiChanges = aiInfo?.changes;
   const displayIngredients = useMemo<readonly AdaptedIngredient[]>(() => {
     if (!recipe) return [];
-    if (aiMode && aiInfo?.changes) {
-      return adaptIngredientsForAntiInflammatory(
-        scaledIngredients,
-        aiInfo.changes,
-      );
+    if (aiMode && aiChanges) {
+      return adaptIngredientsForAntiInflammatory(scaledIngredients, aiChanges);
     }
     return scaledIngredients;
-  }, [aiInfo?.changes, aiMode, recipe, scaledIngredients]);
+  }, [aiChanges, aiMode, recipe, scaledIngredients]);
 
   const ingredientRows = useMemo<readonly IngredientRowItem[]>(() => {
     if (!recipe) return [];

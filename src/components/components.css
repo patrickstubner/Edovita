@@ -2885,12 +2885,6 @@ table.edo-weight-table > tbody > tr > td {
   box-shadow: var(--edo-shadow);
 }
 
-.edo-stack-sm {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .edo-ai-subh {
   font-size: 15px;
   font-weight: 700;
