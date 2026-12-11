@@ -61,7 +61,7 @@
       "carbs": 40.1,
       "sugars": 3.7,
       "fiber": 3.2,
-      "protein": 23.0,
+      "protein": 23,
       "salt": 1.9
     },
     "isMinimum": false,
@@ -71,6 +71,23 @@
       "queijo_minas"
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "image": "cuscuz_egg",
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "flocao"
+      },
+      {
+        "rule": "saturated_fat",
+        "food": "butter"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",
@@ -84,6 +101,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "cuscuz_egg"
+  }
 }

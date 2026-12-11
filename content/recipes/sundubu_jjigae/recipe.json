@@ -120,7 +120,7 @@
       "satFat": 3.3,
       "carbs": 50.4,
       "sugars": 6.5,
-      "fiber": 5.0,
+      "fiber": 5,
       "protein": 33.3,
       "salt": 3.8
     },
@@ -133,6 +133,32 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "sushi_rice"
+      },
+      {
+        "rule": "ultra_processed",
+        "food": "gochujang"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "sushi_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "gochujang",
+        "hint": "omit_ultra_processed"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

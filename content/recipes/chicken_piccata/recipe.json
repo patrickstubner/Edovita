@@ -122,6 +122,40 @@
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "pasta"
+      },
+      {
+        "rule": "saturated_fat",
+        "food": "butter"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "pasta",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "butter",
+        "toFood": "olive_oil",
+        "hint": "swap_healthy_fat"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",

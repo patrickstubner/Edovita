@@ -361,6 +361,35 @@ export function validateContentBundle(
       }
     }
 
+    if (recipe.antiInflammatory) {
+      const recipeFoods = new Set(recipe.ingredients.map((ing) => ing.food));
+      for (const reason of recipe.antiInflammatory.reasons) {
+        if (reason.food && !foodsById.has(reason.food)) {
+          errors.push(
+            `${rid}: antiInflammatory reason food "${reason.food}" is not in catalog`,
+          );
+        }
+      }
+      for (const change of recipe.antiInflammatory.changes ?? []) {
+        if (change.fromFood) {
+          if (!foodsById.has(change.fromFood)) {
+            errors.push(
+              `${rid}: antiInflammatory change fromFood "${change.fromFood}" is not in catalog`,
+            );
+          } else if (!recipeFoods.has(change.fromFood)) {
+            errors.push(
+              `${rid}: antiInflammatory change fromFood "${change.fromFood}" is not an ingredient of this recipe`,
+            );
+          }
+        }
+        if (change.toFood && !foodsById.has(change.toFood)) {
+          errors.push(
+            `${rid}: antiInflammatory change toFood "${change.toFood}" is not in catalog`,
+          );
+        }
+      }
+    }
+
     if (allIngredientsInCatalog) {
       const derivedAllergens = [
         ...new Set<Allergen>(

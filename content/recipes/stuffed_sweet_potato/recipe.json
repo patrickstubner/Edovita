@@ -104,10 +104,10 @@
     "values": {
       "kcal": 723,
       "fat": 14.6,
-      "satFat": 2.0,
+      "satFat": 2,
       "carbs": 106.7,
-      "sugars": 19.0,
-      "fiber": 28.0,
+      "sugars": 19,
+      "fiber": 28,
       "protein": 37.8,
       "salt": 2.3
     },
@@ -120,6 +120,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "tomato"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "black_beans"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

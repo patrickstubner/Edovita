@@ -1,4 +1,14 @@
-# STATUS.md – As of 10.12.2026, base `main` `f502d5db5ddb0d038a3c8e1140c896e90da7b10d`
+# STATUS.md – As of 11.12.2026, base `main` `3d8676bb0812493ad2583ec03e7c028aaa045e14`
+
+## Addendum 11.12.2026: Anti-inflammatory diet feature
+
+Against base `main` `3d8676bb0812493ad2583ec03e7c028aaa045e14`. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Catalog classification (200/200 recipes):** Every `content/recipes/<id>/recipe.json` stores `antiInflammatory` with `status` (`fits`: 88, `fits_with_changes`: 87, `not_suitable`: 25), short structured `reasons` (`{ rule, food? }`), and concrete `changes` (`replace`, `omit`, `reduce`, or `method`) for all 87 adaptable recipes. Strict jitless Zod schemas (`antiInflammatoryInfoSchema`) and `validateContentBundle` verify allow-listed codes and catalog food references.
+- **Filter, badges, detail switch, and disclaimer:** Added session-only `anti_inflammatory` to `FILTER_PROPS` (matches `fits` and `fits_with_changes` only; never persisted to `localStorage`). Added high-contrast green/yellow/grey `AntiInflammatoryBadge` tiles on every `RecipeCard` (WCAG AA >= 4.5:1 in light and dark modes). Added `AntiInflammatoryPanel` on `RecipeDetailPage` with an accessible `role="switch"` ("Anti-inflammatory") that adapts the ingredient list (`adaptIngredientsForAntiInflammatory`), recomputes allergens in memory, and displays concrete change hints. Added the general-guidance disclaimer ("does not replace a doctor or nutritionist") behind info icons on Recipes (`AntiInflammatoryInfoDialog`), inside `RecipeFilterSheet` (inline disclosure), and on Recipe detail.
+- **Translations:** Added 48 UI keys across all 7 UI locales (`de` with Swiss `ss`, `en`, `fr`, `it`, `es`, `pt`, `ja`), wired through `src/i18n/antiInflammatoryLabels.ts` and `src/i18n/filterLabels.ts` (0 missing / 0 unused keys). Regenerated `content/generated/catalog-index.ts` and `content/generated/locales-index.ts`.
+- **Tests:** Added unit tests (`src/domain/antiInflammatory.test.ts`, extended `src/domain/recipeFilters.test.ts`), catalog validation and negative tests (`tests/unit/content.check.test.ts`), UI integration tests (`src/pages/AntiInflammatory.test.tsx`), and Playwright E2E tests (`tests/e2e/anti-inflammatory.spec.ts` covering light/dark contrast, filter, detail switch, info dialog, i18n, `360x844`, RTL, and 0 CSP violations).
+- **Local tools:** `rg`, file reads, Node scripts for catalog inspection/classification/locale validation, `scripts/build-content-index.mjs`, and `scripts/security-check.mjs`. Outbound npm registry access is disabled in the remote devbox, so full lint, unit, build, audit, gitleaks, and Playwright checks run in GitHub Actions CI on the draft PR. No cloud-agent subagents and no on-demand compute.
 
 ## Addendum 10.12.2026: Filter count badge digits
 

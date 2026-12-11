@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: anti-inflammatory diet feature
+
+Reviewed against base `main` `3d8676bb0812493ad2583ec03e7c028aaa045e14`. No new packages. No new route, storage key, or network call. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Every recipe's `antiInflammatory` block is validated by strict jitless Zod schemas (`antiInflammatoryInfoSchema`, `antiInflammatoryChangeSchema`, `antiInflammatoryReasonSchema`) with `z.strictObject` and allow-listed enums (`status`, `rule`, `kind`, `hint`). Food references use `foodIdSchema` (lowercase identifier regex + reserved prototype-key rejection) and are checked against `foods.json` and the recipe's own ingredients in `validateContentBundle`. Filter state still rebuilds through `sanitizeFilterState`, accepting only allow-listed `FILTER_PROPS` including `anti_inflammatory`. All 48 new UI strings across 7 locales contain no `<`, `>`, `&`, `"`, or control characters and are rendered exclusively as React text nodes. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the negative schema and content validation tests for invalid statuses, unknown foods, and mismatched `fromFood` entries. |
+| 2 | Secrets and personal data | Classifications, reasons, and substitutions are static catalog data bundled with recipes. The `anti_inflammatory` filter is session-only (`prop` is excluded from `edovita.filters.exclusions.v1`, `localStorage`, plan transfer, share links, and QR). The detail adaptation toggle stays in component state and stores no health condition or medical flag on disk. No secrets, first names, or local paths were added. | no finding | Do not persist the anti-inflammatory filter or detail switch into share links, QR, plan transfer, or `localStorage`. |
+| 3 | Access control | Device-only, read-only catalog guidance. Toggling the detail switch adapts the rendered ingredient list and recomputes allergens in memory without modifying the catalog, meal plan, or profile. General-guidance disclaimer ("does not replace a doctor or nutritionist") is reachable behind info icons on Recipes, inside the filter sheet, and on Recipe detail. | no finding | Keep the medical/nutritionist disclaimer visible behind the info icons. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. No CDN. Workflows unchanged. `.npmrc` (`ignore-scripts=true`) and `pnpm-workspace.yaml` (`minimumReleaseAge: 5760`) are unchanged. | no finding | None. |
+| 5 | Error messages | No raw user input or stack trace is echoed. Content validation reports only recipe and food IDs. Missing food labels use the existing localized placeholder. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, or service-worker cache rule. The portaled info dialog reuses `FilterDialog` (Tab trap, `#root` `inert`, Escape, focus return). Inside `RecipeFilterSheet`, the info disclosure opens inline to avoid nested modals. | no finding | None. |
+
 ## Security review: filter count badge clip
 
 Reviewed against base `main` `37168d86b3b39766562f9c40721862c59cbc91e1`. CSS and one Playwright check only. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6.

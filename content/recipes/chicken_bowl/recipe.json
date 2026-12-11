@@ -94,7 +94,7 @@
       "kcal": 535,
       "fat": 6.1,
       "satFat": 1.1,
-      "carbs": 69.0,
+      "carbs": 69,
       "sugars": 10.7,
       "fiber": 5.3,
       "protein": 48.4,
@@ -109,6 +109,41 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "honey"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "jasmine_rice"
+      },
+      {
+        "rule": "ultra_processed",
+        "food": "cornstarch"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "honey",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "jasmine_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "cornstarch",
+        "hint": "omit_ultra_processed"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

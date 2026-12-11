@@ -112,7 +112,7 @@
     "values": {
       "kcal": 505,
       "fat": 11.5,
-      "satFat": 2.0,
+      "satFat": 2,
       "carbs": 71.9,
       "sugars": 12.3,
       "fiber": 26.7,
@@ -128,6 +128,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "red_bell_pepper"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "black_beans"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

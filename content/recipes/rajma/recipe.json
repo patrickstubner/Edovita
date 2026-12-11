@@ -124,7 +124,7 @@
       "sugars": 20.2,
       "fiber": 17.2,
       "protein": 39.1,
-      "salt": 3.0
+      "salt": 3
     },
     "isMinimum": true,
     "notIncluded": [
@@ -135,6 +135,23 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "basmati_rice"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "basmati_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

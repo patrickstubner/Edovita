@@ -91,6 +91,7 @@ function OpenRecipeFilterSheet({
   const [draft, setDraft] = useState<RecipeFilterState>(() => cloneFilterState(state));
   const [fromName, setFromName] = useState<string | null>(senderName);
   const [fromPaused, setFromPaused] = useState(senderPaused);
+  const [showAiInfo, setShowAiInfo] = useState(false);
   const kcalRef = useRef<KcalFields>({ from: null, to: null });
   const ignoreBlur = useRef(false);
   const registerField = (end: 'from' | 'to', node: HTMLInputElement | null) => {
@@ -223,7 +224,37 @@ function OpenRecipeFilterSheet({
           />
         ))}
       </FilterGroup>
-      <FilterGroup title={t('ef.g.prop')}>
+      <FilterGroup
+        title={t('ef.g.prop')}
+        action={
+          <button
+            type="button"
+            className="edo-ai-infobtn"
+            aria-label={t('ai.info.open')}
+            aria-expanded={showAiInfo}
+            aria-controls="filter-ai-info-note"
+            data-testid="filter-ai-info-btn"
+            onClick={() => setShowAiInfo((prev) => !prev)}
+          >
+            <Icon name="info" size="sm" />
+          </button>
+        }
+        note={
+          showAiInfo ? (
+            <div
+              id="filter-ai-info-note"
+              className="edo-banner edo-banner-warn"
+              role="note"
+              data-testid="filter-ai-info-note"
+            >
+              <Icon name="info" size="sm" />
+              <div className="edo-grow">
+                <span>{t('ai.info.disclaimer')}</span>
+              </div>
+            </div>
+          ) : undefined
+        }
+      >
         {FILTER_PROPS.map((prop) => (
           <ToggleChip
             key={prop}
@@ -327,19 +358,27 @@ function groupTitle(id: 'protein' | 'side' | 'taste'): 'ef.g.protein' | 'ef.g.si
 function FilterGroup({
   title,
   hint,
+  action,
+  note,
   children,
 }: {
   readonly title: string;
   readonly hint?: string;
+  readonly action?: ReactNode;
+  readonly note?: ReactNode;
   readonly children: ReactNode;
 }) {
   const id = `fg-${title.replace(/\s+/g, '-').slice(0, 24)}`;
   return (
     <section className="edo-filter-group" aria-labelledby={id}>
-      <h3 id={id} className="edo-grph">
-        {title}
-      </h3>
+      <div className="edo-row edo-row-between">
+        <h3 id={id} className="edo-grph">
+          {title}
+        </h3>
+        {action ?? null}
+      </div>
       {hint ? <p className="edo-cap">{hint}</p> : null}
+      {note ?? null}
       <div className="edo-filters" role="group" aria-labelledby={id}>
         {children}
       </div>

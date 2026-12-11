@@ -21,6 +21,7 @@ export function toFilterRecipe(recipe: Recipe, saved: boolean): FilterRecipe {
     p: recipe.nutritionPerServing.values.protein,
     cui: recipe.cuisine,
     saved,
+    ai: recipe.antiInflammatory?.status,
     f: facets.f,
     d: facets.d,
     a: facets.a,

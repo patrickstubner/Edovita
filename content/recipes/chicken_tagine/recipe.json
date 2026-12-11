@@ -122,10 +122,10 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 668,
-      "fat": 21.0,
+      "fat": 21,
       "satFat": 4.7,
       "carbs": 63.5,
-      "sugars": 10.0,
+      "sugars": 10,
       "fiber": 17.4,
       "protein": 47.6,
       "salt": 3.7
@@ -139,6 +139,23 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "couscous"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "couscous",
+        "toFood": "quinoa",
+        "hint": "swap_whole_grain"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

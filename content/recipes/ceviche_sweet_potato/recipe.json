@@ -78,7 +78,7 @@
     "values": {
       "kcal": 326,
       "fat": 4.5,
-      "satFat": 1.0,
+      "satFat": 1,
       "carbs": 32.8,
       "sugars": 10.4,
       "fiber": 5.8,
@@ -92,6 +92,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "lettuce"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "sea_bass"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

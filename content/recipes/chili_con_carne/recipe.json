@@ -113,7 +113,7 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 664,
-      "fat": 17.0,
+      "fat": 17,
       "satFat": 5.5,
       "carbs": 75.8,
       "sugars": 22.3,
@@ -127,6 +127,23 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "red_meat",
+        "food": "beef_mince_lean"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "beef_mince_lean",
+        "toFood": "turkey_mince",
+        "hint": "swap_lean_protein"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

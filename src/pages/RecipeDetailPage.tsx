@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { foodName, getFood, getRecipePhoto } from '../catalog/index.ts';
 import {
+  AntiInflammatoryInfoDialog,
+  AntiInflammatoryPanel,
   Icon,
   IngredientList,
   NutritionPanel,
@@ -20,12 +22,16 @@ import {
 } from '../components/index.ts';
 import {
   PLAN_SLOTS,
+  adaptIngredientsForAntiInflammatory,
   addDaysIso,
   coercePlanPortions,
   newPlanItemId,
   parseIsoDateLocal,
   planWindowDates,
   todayIso,
+  type AdaptedIngredient,
+  type Allergen,
+  type FoodId,
   type PlanSlot,
   type RecipeId,
 } from '../domain/index.ts';
@@ -41,8 +47,11 @@ import {
 } from '../hooks/index.ts';
 import {
   ALLERGEN_LABEL_KEYS,
+  ANTI_INFLAMMATORY_BADGE_KEYS,
   MEAL_LABEL_KEYS,
   MEAL_SHORT_LABEL_KEYS,
+  formatAntiInflammatoryChange,
+  formatAntiInflammatoryReason,
   getCuisineLabelKey,
 } from '../i18n/index.ts';
 
@@ -105,6 +114,19 @@ export function RecipeDetailPage() {
   } = useServings(recipe);
   const { getRating, setRating, isSaved, toggleSaved } = useRatings();
 
+  const [aiSelection, setAiSelection] = useState<{
+    readonly recipeId: string | undefined;
+    readonly on: boolean;
+  }>({ recipeId: undefined, on: false });
+  const [aiInfoOpen, setAiInfoOpen] = useState(false);
+
+  const aiInfo = recipe?.antiInflammatory;
+  const aiCanAdapt =
+    aiInfo?.status === 'fits_with_changes' &&
+    (aiInfo.changes?.length ?? 0) > 0;
+  const aiMode =
+    aiCanAdapt && aiSelection.recipeId === recipe?.id ? aiSelection.on : false;
+
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,9 +154,26 @@ export function RecipeDetailPage() {
     [],
   );
 
+  const resolveFoodLabel = useCallback(
+    (foodId: FoodId): string =>
+      foodName(foodId, lang) ?? t('detail.missing_food_name', { id: foodId }),
+    [lang, t],
+  );
+
+  const displayIngredients = useMemo<readonly AdaptedIngredient[]>(() => {
+    if (!recipe) return [];
+    if (aiMode && aiInfo?.changes) {
+      return adaptIngredientsForAntiInflammatory(
+        scaledIngredients,
+        aiInfo.changes,
+      );
+    }
+    return scaledIngredients;
+  }, [aiInfo?.changes, aiMode, recipe, scaledIngredients]);
+
   const ingredientRows = useMemo<readonly IngredientRowItem[]>(() => {
     if (!recipe) return [];
-    return scaledIngredients.map((ing, idx) => {
+    return displayIngredients.map((ing, idx) => {
       const food = getFood(ing.food);
       const translatedName = foodName(ing.food, lang);
       const missingName = translatedName === null;
@@ -147,6 +186,14 @@ export function RecipeDetailPage() {
         ing.noteKey && text && Object.hasOwn(text.notes, ing.noteKey)
           ? text.notes[ing.noteKey]
           : undefined;
+      let adaptedLabel: string | undefined;
+      if (ing.adapted === 'replaced' && ing.originalFood) {
+        adaptedLabel = t('ai.replaced_from', {
+          food: resolveFoodLabel(ing.originalFood),
+        });
+      } else if (ing.adapted === 'reduced') {
+        adaptedLabel = t('ai.reduced_badge');
+      }
       const allergens = (food?.allergens ?? []).map((a) =>
         t(ALLERGEN_LABEL_KEYS[a]),
       );
@@ -163,6 +210,7 @@ export function RecipeDetailPage() {
         secondaryDir: secondMeta?.dir,
         missingName,
         note,
+        adaptedLabel,
         optional: ing.optional,
         strained: ing.strained,
         allergens,
@@ -170,10 +218,11 @@ export function RecipeDetailPage() {
       };
     });
   }, [
+    displayIngredients,
     fmtAmount,
     lang,
     recipe,
-    scaledIngredients,
+    resolveFoodLabel,
     secondFoodName,
     secondMeta?.dir,
     secondMeta?.locale,
@@ -389,10 +438,50 @@ export function RecipeDetailPage() {
   const cuisineKey = getCuisineLabelKey(recipe.cuisine);
   const cuisineLabel = cuisineKey ? t(cuisineKey) : recipe.cuisine;
   const mealLabel = t(MEAL_LABEL_KEYS[recipe.meal]);
-  const containsNames = recipe.allergens.map((a) => t(ALLERGEN_LABEL_KEYS[a]));
-  const mayContainNames = recipe.allergensToCheck.map((a) =>
+
+  const effectiveAllergens: readonly Allergen[] = aiMode
+    ? [
+        ...new Set<Allergen>(
+          displayIngredients
+            .filter((ing) => !ing.strained)
+            .flatMap((ing) => getFood(ing.food)?.allergens ?? []),
+        ),
+      ].sort()
+    : recipe.allergens;
+  const effectiveAllergensToCheck: readonly Allergen[] = aiMode
+    ? [
+        ...new Set<Allergen>(
+          displayIngredients
+            .filter((ing) => !ing.strained)
+            .flatMap((ing) => getFood(ing.food)?.allergensToCheck ?? []),
+        ),
+      ].sort()
+    : recipe.allergensToCheck;
+
+  const containsNames = effectiveAllergens.map((a) => t(ALLERGEN_LABEL_KEYS[a]));
+  const mayContainNames = effectiveAllergensToCheck.map((a) =>
     t(ALLERGEN_LABEL_KEYS[a]),
   );
+
+  const aiBadgeLabel = aiInfo
+    ? t(ANTI_INFLAMMATORY_BADGE_KEYS[aiInfo.status])
+    : undefined;
+  const aiReasons = aiInfo
+    ? aiInfo.reasons.map((reason) =>
+        formatAntiInflammatoryReason(t, reason, resolveFoodLabel),
+      )
+    : [];
+  const aiChangeHints = aiInfo?.changes
+    ? aiInfo.changes.map((change) =>
+        formatAntiInflammatoryChange(t, change, resolveFoodLabel),
+      )
+    : [];
+  const aiStatusNote =
+    aiInfo?.status === 'fits'
+      ? t('ai.fits.note')
+      : aiInfo?.status === 'not_suitable'
+        ? t('ai.not_suitable.note')
+        : undefined;
 
   return (
     <Screen
@@ -538,6 +627,28 @@ export function RecipeDetailPage() {
           onChange={setServings}
         />
 
+        {aiInfo && aiBadgeLabel ? (
+          <AntiInflammatoryPanel
+            status={aiInfo.status}
+            heading={t('ai.heading')}
+            badgeLabel={aiBadgeLabel}
+            badgeAriaLabel={t('ai.badge.aria', { status: aiBadgeLabel })}
+            infoButtonLabel={t('ai.info.open')}
+            reasonsHeading={t('ai.reasons.heading')}
+            reasons={aiReasons}
+            statusNote={aiStatusNote}
+            switchLabel={t('ai.switch.label')}
+            switchDescription={t('ai.switch.desc')}
+            adaptedMode={aiMode}
+            changesHeading={t('ai.changes.heading')}
+            changeHints={aiChangeHints}
+            onToggleAdapted={() =>
+              setAiSelection({ recipeId: recipe.id, on: !aiMode })
+            }
+            onOpenInfo={() => setAiInfoOpen(true)}
+          />
+        ) : null}
+
         <IngredientList
           heading={t('detail.ingredients')}
           items={ingredientRows}
@@ -621,6 +732,16 @@ export function RecipeDetailPage() {
         }
         onConfirm={handleConfirmPlanSheet}
         onClose={() => setPlanDraft(null)}
+      />
+
+      <AntiInflammatoryInfoDialog
+        open={aiInfoOpen}
+        title={t('ai.info.title')}
+        disclaimer={t('ai.info.disclaimer')}
+        recommended={t('ai.info.recommended')}
+        avoid={t('ai.info.avoid')}
+        closeLabel={t('dialog.close')}
+        onClose={() => setAiInfoOpen(false)}
       />
 
       <Toast

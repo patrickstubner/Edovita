@@ -97,7 +97,7 @@
       "carbs": 54.9,
       "sugars": 5.1,
       "fiber": 7.3,
-      "protein": 37.0,
+      "protein": 37,
       "salt": 2.4
     },
     "isMinimum": true,
@@ -108,6 +108,23 @@
       "rice_vinegar"
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "sushi_rice"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "sushi_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

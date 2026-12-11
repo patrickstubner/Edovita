@@ -96,7 +96,7 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 518,
-      "fat": 12.0,
+      "fat": 12,
       "satFat": 2.8,
       "carbs": 46.3,
       "sugars": 12.3,
@@ -110,6 +110,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "tomato"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "chicken_breast"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

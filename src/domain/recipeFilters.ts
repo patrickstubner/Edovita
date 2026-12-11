@@ -12,7 +12,9 @@
  * value must `clone` first. `sanitize` rebuilds from an allow-list.
  */
 
+import { isAntiInflammatoryMatch } from './antiInflammatory.ts';
 import { RECIPE_ID_RE, hasForbiddenOwnKey, isSafeRecordKey } from './schemas.ts';
+import type { AntiInflammatoryStatus } from './types.ts';
 
 export const FILTER_MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type FilterMeal = (typeof FILTER_MEALS)[number];
@@ -26,7 +28,13 @@ export const FILTER_EXCLUSIONS_MAX_CHARS = 2048;
 export const FILTER_TIMES = [15, 30] as const;
 export type FilterTime = (typeof FILTER_TIMES)[number];
 
-export const FILTER_PROPS = ['vegetarian', 'vegan', 'protein', 'saved'] as const;
+export const FILTER_PROPS = [
+  'vegetarian',
+  'vegan',
+  'protein',
+  'anti_inflammatory',
+  'saved',
+] as const;
 export type FilterProp = (typeof FILTER_PROPS)[number];
 
 const PROTEIN_MIN_G = 30;
@@ -205,6 +213,7 @@ export interface FilterRecipe {
   readonly p: number;
   readonly cui: string;
   readonly saved: boolean;
+  readonly ai?: AntiInflammatoryStatus;
   readonly f: readonly string[];
   readonly d: readonly string[];
   readonly a: readonly string[];
@@ -634,6 +643,13 @@ export function matchesFilter(recipe: FilterRecipe, state: RecipeFilterState): b
     return false;
   }
   if (state.prop.protein === true && on('prop:protein') && !(recipe.p >= PROTEIN_MIN_G)) {
+    return false;
+  }
+  if (
+    state.prop.anti_inflammatory === true &&
+    on('prop:anti_inflammatory') &&
+    !isAntiInflammatoryMatch(recipe.ai)
+  ) {
     return false;
   }
   if (state.prop.saved === true && on('prop:saved') && !recipe.saved) {

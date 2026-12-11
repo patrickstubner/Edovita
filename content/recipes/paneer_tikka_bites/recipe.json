@@ -77,7 +77,7 @@
       "sugars": 6.6,
       "fiber": 1.2,
       "protein": 20.2,
-      "salt": 2.0
+      "salt": 2
     },
     "isMinimum": true,
     "notIncluded": [
@@ -87,6 +87,19 @@
       "paneer"
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "red_bell_pepper"
+      },
+      {
+        "rule": "recommended_fruit_yogurt",
+        "food": "lemon"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

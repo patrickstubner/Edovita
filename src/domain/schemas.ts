@@ -22,6 +22,10 @@ import {
 } from './healthPrimitives.ts';
 import {
   ALLERGENS,
+  ANTI_INFLAMMATORY_CHANGE_KINDS,
+  ANTI_INFLAMMATORY_HINTS,
+  ANTI_INFLAMMATORY_RULES,
+  ANTI_INFLAMMATORY_STATUSES,
   CUISINES,
   FOOD_GROUPS,
   GOALS,
@@ -278,6 +282,132 @@ export const recipeReviewSchema = z.strictObject({
   open: z.array(z.string().min(1)).optional(),
 });
 
+export const antiInflammatoryStatusSchema = z.enum(ANTI_INFLAMMATORY_STATUSES);
+export const antiInflammatoryRuleSchema = z.enum(ANTI_INFLAMMATORY_RULES);
+export const antiInflammatoryChangeKindSchema = z.enum(
+  ANTI_INFLAMMATORY_CHANGE_KINDS,
+);
+export const antiInflammatoryHintSchema = z.enum(ANTI_INFLAMMATORY_HINTS);
+
+export const antiInflammatoryReasonSchema = z.strictObject({
+  rule: antiInflammatoryRuleSchema,
+  food: foodIdSchema.optional(),
+});
+
+export const antiInflammatoryChangeSchema = z
+  .strictObject({
+    kind: antiInflammatoryChangeKindSchema,
+    fromFood: foodIdSchema.optional(),
+    toFood: foodIdSchema.optional(),
+    toUnit: unitSchema.optional(),
+    amountFactor: z.number().finite().positive().max(4).optional(),
+    hint: antiInflammatoryHintSchema,
+  })
+  .superRefine((data, ctx) => {
+    if (data.kind === 'replace') {
+      if (!data.fromFood) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['fromFood'],
+          message: 'Replace change requires fromFood.',
+        });
+      }
+      if (!data.toFood) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['toFood'],
+          message: 'Replace change requires toFood.',
+        });
+      }
+      if (data.fromFood && data.toFood && data.fromFood === data.toFood) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['toFood'],
+          message: 'Replace change must target a different food.',
+        });
+      }
+    } else if (data.kind === 'omit') {
+      if (!data.fromFood) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['fromFood'],
+          message: 'Omit change requires fromFood.',
+        });
+      }
+      if (data.toFood || data.toUnit || data.amountFactor !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['kind'],
+          message: 'Omit change cannot specify toFood, toUnit, or amountFactor.',
+        });
+      }
+    } else if (data.kind === 'reduce') {
+      if (!data.fromFood) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['fromFood'],
+          message: 'Reduce change requires fromFood.',
+        });
+      }
+      if (
+        data.amountFactor === undefined ||
+        data.amountFactor <= 0 ||
+        data.amountFactor >= 1
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['amountFactor'],
+          message: 'Reduce change requires amountFactor strictly between 0 and 1.',
+        });
+      }
+      if (data.toFood || data.toUnit) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['toFood'],
+          message: 'Reduce change cannot specify toFood or toUnit.',
+        });
+      }
+    } else if (data.kind === 'method') {
+      if (
+        data.fromFood ||
+        data.toFood ||
+        data.toUnit ||
+        data.amountFactor !== undefined
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['kind'],
+          message:
+            'Method change cannot specify fromFood, toFood, toUnit, or amountFactor.',
+        });
+      }
+    }
+  });
+
+export const antiInflammatoryInfoSchema = z
+  .strictObject({
+    status: antiInflammatoryStatusSchema,
+    reasons: z.array(antiInflammatoryReasonSchema).min(1).max(6),
+    changes: z.array(antiInflammatoryChangeSchema).max(6).optional(),
+  })
+  .superRefine((data, ctx) => {
+    const changeCount = data.changes?.length ?? 0;
+    if (data.status === 'fits_with_changes' && changeCount === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['changes'],
+        message: 'fits_with_changes requires at least one concrete change.',
+      });
+    }
+    if (data.status !== 'fits_with_changes' && changeCount > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['changes'],
+        message: 'Only fits_with_changes recipes may declare changes.',
+      });
+    }
+  });
+
 export const recipeSchema = z.strictObject({
   format: z.literal(1),
   id: recipeIdSchema,
@@ -293,6 +423,7 @@ export const recipeSchema = z.strictObject({
   allergens: z.array(allergenSchema),
   allergensToCheck: z.array(allergenSchema),
   nutritionPerServing: nutritionSummarySchema,
+  antiInflammatory: antiInflammatoryInfoSchema.optional(),
   review: recipeReviewSchema,
 });
 

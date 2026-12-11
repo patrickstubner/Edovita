@@ -91,8 +91,8 @@
       "satFat": 1.7,
       "carbs": 28.8,
       "sugars": 19.9,
-      "fiber": 6.0,
-      "protein": 49.0,
+      "fiber": 6,
+      "protein": 49,
       "salt": 1.6
     },
     "isMinimum": true,
@@ -102,6 +102,20 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "image": "salpicao_frango",
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "carrot"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "chicken_breast"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",
@@ -115,6 +129,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "salpicao_frango"
+  }
 }

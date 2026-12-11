@@ -702,4 +702,82 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
       expect(parsed.success).toBe(false);
     }
   });
+
+  it('verifies antiInflammatory classification on all 200 recipes and rejects broken references', () => {
+    const base = loadRawContentBundle();
+    const report = validateContentBundle(base);
+    expect(report.ok).toBe(true);
+
+    const counts = { fits: 0, fits_with_changes: 0, not_suitable: 0 };
+    for (const entry of report.validated!.recipes) {
+      const ai = entry.recipe.antiInflammatory;
+      expect(ai).toBeDefined();
+      expect(ai!.reasons.length).toBeGreaterThanOrEqual(1);
+      counts[ai!.status] += 1;
+      if (ai!.status === 'fits_with_changes') {
+        expect((ai!.changes ?? []).length).toBeGreaterThanOrEqual(1);
+      } else {
+        expect(ai!.changes ?? []).toHaveLength(0);
+      }
+    }
+    expect(counts.fits).toBeGreaterThan(0);
+    expect(counts.fits_with_changes).toBeGreaterThan(0);
+    expect(counts.not_suitable).toBeGreaterThan(0);
+    expect(counts.fits + counts.fits_with_changes + counts.not_suitable).toBe(
+      200,
+    );
+
+    // Negative: unknown toFood breaks content:check
+    const badToFood = cloneBundle(base);
+    const thai = badToFood.recipes.find(
+      (entry) => entry.folderName === 'thai_curry',
+    )!;
+    (
+      thai.recipe as {
+        antiInflammatory: {
+          changes: Array<{ kind: string; toFood?: string }>;
+        };
+      }
+    ).antiInflammatory.changes.find((c) => c.kind === 'replace')!.toFood =
+      'unknown_superfood';
+    const toFoodReport = validateContentBundle(badToFood);
+    expect(toFoodReport.ok).toBe(false);
+    expect(
+      toFoodReport.errors.some((e) => e.includes('unknown_superfood')),
+    ).toBe(true);
+
+    // Negative: fromFood not present in recipe ingredients breaks content:check
+    const badFromFood = cloneBundle(base);
+    const oven = badFromFood.recipes.find(
+      (entry) => entry.folderName === 'oven_salmon',
+    )!;
+    (
+      oven.recipe as {
+        antiInflammatory: {
+          changes: Array<{ fromFood?: string }>;
+        };
+      }
+    ).antiInflammatory.changes[0]!.fromFood = 'jasmine_rice';
+    const fromFoodReport = validateContentBundle(badFromFood);
+    expect(fromFoodReport.ok).toBe(false);
+    expect(
+      fromFoodReport.errors.some((e) => e.includes('not an ingredient')),
+    ).toBe(true);
+
+    // Negative: fits_with_changes with empty changes breaks content:check
+    const emptyChanges = cloneBundle(base);
+    const bircher = emptyChanges.recipes.find(
+      (entry) => entry.folderName === 'birchermuesli',
+    )!;
+    (
+      bircher.recipe as {
+        antiInflammatory: { changes: unknown[] };
+      }
+    ).antiInflammatory.changes = [];
+    const emptyReport = validateContentBundle(emptyChanges);
+    expect(emptyReport.ok).toBe(false);
+    expect(
+      emptyReport.errors.some((e) => e.includes('antiInflammatory.changes')),
+    ).toBe(true);
+  });
 });

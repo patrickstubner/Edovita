@@ -80,7 +80,7 @@
       "carbs": 26.2,
       "sugars": 9.4,
       "fiber": 3.3,
-      "protein": 19.0,
+      "protein": 19,
       "salt": 1.4
     },
     "isMinimum": true,
@@ -89,6 +89,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "cherry_tomatoes"
+      },
+      {
+        "rule": "recommended_whole_grain",
+        "food": "pita"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

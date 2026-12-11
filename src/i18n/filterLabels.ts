@@ -43,6 +43,7 @@ export const FILTER_PROP_KEYS = {
   vegetarian: 'ef.prop.vegetarian',
   vegan: 'ef.prop.vegan',
   protein: 'ef.prop.protein',
+  anti_inflammatory: 'ef.prop.anti_inflammatory',
   saved: 'ef.prop.saved',
 } as const satisfies Record<FilterProp, UiKey>;
 

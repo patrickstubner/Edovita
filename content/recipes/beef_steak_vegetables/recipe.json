@@ -104,7 +104,7 @@
       "fat": 16.3,
       "satFat": 4.8,
       "carbs": 36.7,
-      "sugars": 12.0,
+      "sugars": 12,
       "fiber": 6.9,
       "protein": 45.8,
       "salt": 1.7
@@ -115,6 +115,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "red_meat",
+        "food": "beef_steak"
+      },
+      {
+        "rule": "high_gi_starch",
+        "food": "potato"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

@@ -2,6 +2,18 @@ export {
   AdaptConfirmDialog,
   type AdaptConfirmDialogProps,
 } from './AdaptConfirmDialog.tsx';
+export {
+  AntiInflammatoryBadge,
+  type AntiInflammatoryBadgeProps,
+} from './AntiInflammatoryBadge.tsx';
+export {
+  AntiInflammatoryInfoDialog,
+  type AntiInflammatoryInfoDialogProps,
+} from './AntiInflammatoryInfoDialog.tsx';
+export {
+  AntiInflammatoryPanel,
+  type AntiInflammatoryPanelProps,
+} from './AntiInflammatoryPanel.tsx';
 export { BilingualName, type BilingualNameProps } from './BilingualName.tsx';
 export { BilingualText, type BilingualTextProps } from './BilingualText.tsx';
 export { BottomActions, type BottomActionsProps } from './BottomActions.tsx';
@@ -67,6 +79,7 @@ export {
 export { QrSheet, type QrSheetProps } from './QrSheet.tsx';
 export {
   RecipeCard,
+  type RecipeCardAntiInflammatory,
   type RecipeCardProps,
   type RecipePaletteTone,
 } from './RecipeCard.tsx';

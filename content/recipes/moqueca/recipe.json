@@ -118,6 +118,33 @@
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "basmati_rice"
+      },
+      {
+        "rule": "saturated_fat",
+        "food": "dende_oil"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "basmati_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "dende_oil",
+        "toFood": "olive_oil",
+        "hint": "swap_healthy_fat"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",

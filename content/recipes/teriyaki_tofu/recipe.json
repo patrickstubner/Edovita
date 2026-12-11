@@ -98,7 +98,7 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 653,
-      "fat": 25.0,
+      "fat": 25,
       "satFat": 3.9,
       "carbs": 60.7,
       "sugars": 10.5,
@@ -119,6 +119,39 @@
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "image": "teriyaki_tofu",
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "maple_syrup"
+      },
+      {
+        "rule": "ultra_processed",
+        "food": "cornstarch"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "maple_syrup",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "cornstarch",
+        "hint": "omit_ultra_processed"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",
@@ -131,6 +164,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "teriyaki_tofu"
+  }
 }

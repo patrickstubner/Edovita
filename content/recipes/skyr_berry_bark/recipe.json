@@ -51,7 +51,7 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 178,
-      "fat": 4.0,
+      "fat": 4,
       "satFat": 0.5,
       "carbs": 15.7,
       "sugars": 14.4,
@@ -65,6 +65,15 @@
       "skyr"
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "honey"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

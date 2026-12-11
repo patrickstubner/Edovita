@@ -26,6 +26,10 @@ export {
 
 export {
   ALLERGENS,
+  ANTI_INFLAMMATORY_CHANGE_KINDS,
+  ANTI_INFLAMMATORY_HINTS,
+  ANTI_INFLAMMATORY_RULES,
+  ANTI_INFLAMMATORY_STATUSES,
   CUISINES,
   DEFAULT_UI_LANG,
   DIETARY_PREFS,
@@ -45,6 +49,13 @@ export {
   asFoodId,
   asRecipeId,
   type Allergen,
+  type AntiInflammatoryChange,
+  type AntiInflammatoryChangeKind,
+  type AntiInflammatoryHint,
+  type AntiInflammatoryInfo,
+  type AntiInflammatoryReason,
+  type AntiInflammatoryRule,
+  type AntiInflammatoryStatus,
   type Cuisine,
   type CuisineId,
   type DietaryPref,
@@ -109,6 +120,12 @@ export {
   type Unit,
   type WeightEntry,
 } from './types.ts';
+
+export {
+  adaptIngredientsForAntiInflammatory,
+  isAntiInflammatoryMatch,
+  type AdaptedIngredient,
+} from './antiInflammatory.ts';
 
 export {
   AGE_ADULT,
@@ -192,6 +209,13 @@ export {
   UNSAFE_QR_NAME_RE,
   UNSAFE_TEXT_RE,
   allergenSchema,
+  antiInflammatoryChangeKindSchema,
+  antiInflammatoryChangeSchema,
+  antiInflammatoryHintSchema,
+  antiInflammatoryInfoSchema,
+  antiInflammatoryReasonSchema,
+  antiInflammatoryRuleSchema,
+  antiInflammatoryStatusSchema,
   createExportBundleV1Schema,
   createProfileSchema,
   createSettingsSchema,

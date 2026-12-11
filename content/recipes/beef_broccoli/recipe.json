@@ -89,7 +89,7 @@
       "kcal": 564,
       "fat": 15.6,
       "satFat": 4.7,
-      "carbs": 58.0,
+      "carbs": 58,
       "sugars": 3.6,
       "fiber": 6.8,
       "protein": 44.3,
@@ -103,6 +103,26 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "red_meat",
+        "food": "beef_steak"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "jasmine_rice"
+      },
+      {
+        "rule": "ultra_processed",
+        "food": "oyster_sauce"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",
