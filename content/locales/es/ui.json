@@ -797,5 +797,8 @@
   "ai.hint.omit_processed_meat": "Omitir {from} (evitar carne procesada).",
   "ai.hint.omit_ultra_processed": "Omitir {from} (evitar ingredientes ultraprocesados).",
   "ai.hint.oven_instead_of_frying": "Hornear o cocinar suavemente en lugar de freír.",
-  "ai.hint.poach_instead_of_frying": "Escalfar o cocer los huevos en lugar de freírlos."
+  "ai.hint.poach_instead_of_frying": "Escalfar o cocer los huevos en lugar de freírlos.",
+  "ai.variant.label": "Versión",
+  "ai.variant.original": "Original",
+  "ai.variant.adapted": "Antiinflamatoria (adaptada)"
 }

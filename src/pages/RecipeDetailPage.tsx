@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { foodName, getFood, getRecipePhoto } from '../catalog/index.ts';
 import {
   AntiInflammatoryInfoDialog,
@@ -34,6 +34,7 @@ import {
   type FoodId,
   type PlanSlot,
   type RecipeId,
+  type RecipeVariant,
 } from '../domain/index.ts';
 import {
   useI18n,
@@ -79,6 +80,7 @@ interface DetailPlanDraft {
   readonly date: string;
   readonly slot: PlanSlot;
   readonly portions: number;
+  readonly variant: RecipeVariant;
 }
 
 /**
@@ -94,6 +96,7 @@ interface DetailPlanDraft {
  */
 export function RecipeDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const { lang, t, fmtDate, fmtNumber, fmtAmount } = useI18n();
   const { plan } = usePlan();
@@ -114,10 +117,15 @@ export function RecipeDetailPage() {
   } = useServings(recipe);
   const { getRating, setRating, isSaved, toggleSaved } = useRatings();
 
+  const navVariant = (location.state as { variant?: RecipeVariant } | null)
+    ?.variant;
   const [aiSelection, setAiSelection] = useState<{
     readonly recipeId: string | undefined;
     readonly on: boolean;
-  }>({ recipeId: undefined, on: false });
+  }>(() => ({
+    recipeId: id,
+    on: navVariant === 'anti_inflammatory',
+  }));
   const [aiInfoOpen, setAiInfoOpen] = useState(false);
 
   const aiInfo = recipe?.antiInflammatory;
@@ -125,7 +133,10 @@ export function RecipeDetailPage() {
     aiInfo?.status === 'fits_with_changes' &&
     (aiInfo.changes?.length ?? 0) > 0;
   const aiMode =
-    aiCanAdapt && aiSelection.recipeId === recipe?.id ? aiSelection.on : false;
+    aiCanAdapt &&
+    (aiSelection.recipeId === recipe?.id
+      ? aiSelection.on
+      : navVariant === 'anti_inflammatory');
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -297,7 +308,8 @@ export function RecipeDetailPage() {
       clearTimeout(navTimerRef.current);
       navTimerRef.current = null;
     }
-    void addRecipeToList(recipe, coercePlanPortions(servings)).then(
+    const variant: RecipeVariant = aiMode ? 'anti_inflammatory' : 'original';
+    void addRecipeToList(recipe, coercePlanPortions(servings), variant).then(
       (feedback) => {
         showToast(
           {
@@ -320,7 +332,7 @@ export function RecipeDetailPage() {
         }, 700);
       },
     );
-  }, [addRecipeToList, navigate, recipe, servings, showToast]);
+  }, [addRecipeToList, aiMode, navigate, recipe, servings, showToast]);
 
   const handleUndo = useCallback(() => {
     if (navTimerRef.current !== null) {
@@ -373,8 +385,9 @@ export function RecipeDetailPage() {
       date: todayIso(),
       slot: recipe.meal,
       portions: coercePlanPortions(servings),
+      variant: aiMode ? 'anti_inflammatory' : 'original',
     });
-  }, [recipe, servings]);
+  }, [aiMode, recipe, servings]);
 
   const handleConfirmPlanSheet = useCallback(() => {
     if (!recipe || !planDraft) return;
@@ -384,6 +397,9 @@ export function RecipeDetailPage() {
       slot: planDraft.slot,
       recipeId: recipe.id,
       portions: coercePlanPortions(planDraft.portions),
+      ...(planDraft.variant === 'anti_inflammatory'
+        ? { variant: 'anti_inflammatory' as const }
+        : {}),
     };
     setPlanDraft(null);
     void syncUpsertPlanItem(item).then(() => {
@@ -501,7 +517,11 @@ export function RecipeDetailPage() {
               name: text ? text.title : recipe.id,
             })}
             data-testid="share-recipe-detail"
-            onClick={() => share.openRecipe(recipe.id)}
+            onClick={() =>
+              share.openRecipe(recipe.id, {
+                variant: aiMode ? 'anti_inflammatory' : 'original',
+              })
+            }
           >
             <Icon name="link" size="sm" />
           </button>
@@ -717,6 +737,16 @@ export function RecipeDetailPage() {
         portionsHeading={t('plan.portions')}
         portionsDecLabel={`${t('plan.portions')} −`}
         portionsIncLabel={`${t('plan.portions')} +`}
+        variantHeading={aiCanAdapt ? t('ai.variant.label') : undefined}
+        variantOptions={
+          aiCanAdapt
+            ? [
+                { value: 'original', label: t('ai.variant.original') },
+                { value: 'anti_inflammatory', label: t('ai.variant.adapted') },
+              ]
+            : undefined
+        }
+        selectedVariant={planDraft?.variant ?? 'original'}
         confirmLabel={t('plan.confirm')}
         cancelLabel={t('plan.cancel')}
         onSelectDate={(iso) =>
@@ -727,6 +757,9 @@ export function RecipeDetailPage() {
         }
         onChangePortions={(portions) =>
           setPlanDraft((prev) => (prev ? { ...prev, portions } : null))
+        }
+        onSelectVariant={(variant) =>
+          setPlanDraft((prev) => (prev ? { ...prev, variant } : null))
         }
         onConfirm={handleConfirmPlanSheet}
         onClose={() => setPlanDraft(null)}

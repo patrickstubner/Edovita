@@ -797,5 +797,8 @@
   "ai.hint.omit_processed_meat": "{from} weglassen (verarbeitetes Fleisch meiden).",
   "ai.hint.omit_ultra_processed": "{from} weglassen (stark verarbeitete Zutat meiden).",
   "ai.hint.oven_instead_of_frying": "Im Ofen backen oder schonend garen statt scharf anbraten.",
-  "ai.hint.poach_instead_of_frying": "Eier pochieren oder weichkochen statt braten."
+  "ai.hint.poach_instead_of_frying": "Eier pochieren oder weichkochen statt braten.",
+  "ai.variant.label": "Version",
+  "ai.variant.original": "Original",
+  "ai.variant.adapted": "Entzündungshemmend (angepasst)"
 }

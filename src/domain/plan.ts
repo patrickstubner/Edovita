@@ -1,3 +1,4 @@
+import { isRecipeVariant } from './antiInflammatory.ts';
 import { isSafeRecordKey } from './schemas.ts';
 import {
   FOOD_GROUPS,
@@ -7,6 +8,7 @@ import {
   type FoodGroup,
   type Meal,
   type RecipeId,
+  type RecipeVariant,
   type Result,
   type ShopState,
 } from './types.ts';
@@ -61,6 +63,7 @@ const ALLOWED_PLAN_ITEM_KEYS: ReadonlySet<string> = new Set([
   'slot',
   'recipeId',
   'portions',
+  'variant',
 ]);
 const ALLOWED_SHOP_ITEM_KEYS: ReadonlySet<string> = new Set([
   'id',
@@ -71,6 +74,7 @@ const ALLOWED_SHOP_ITEM_KEYS: ReadonlySet<string> = new Set([
   'recipesPlan',
   'recipesExtra',
   'grp',
+  'variant',
 ]);
 
 export interface PlanItem {
@@ -79,6 +83,8 @@ export interface PlanItem {
   readonly slot: PlanSlot;
   readonly recipeId: RecipeId;
   readonly portions: number;
+  /** Optional recipe variant (`'anti_inflammatory'` when adapted; omitted or `'original'` for original). */
+  readonly variant?: RecipeVariant;
   /** Local-only daily eaten status (default uneaten; never exported in plan-transfer bundles, ADR-004). */
   readonly eaten?: boolean;
 }
@@ -102,6 +108,7 @@ export interface PlanExportShopItem {
   readonly recipesPlan: readonly string[];
   readonly recipesExtra: readonly string[];
   readonly grp?: FoodGroup;
+  readonly variant?: RecipeVariant;
 }
 
 export interface PlanExportBundle {
@@ -307,6 +314,9 @@ export function coercePlan(raw: unknown, options: CoercePlanOptions): MealPlan {
       slot: item.slot,
       recipeId: asRecipeId(item.recipeId),
       portions: coercePlanPortions(item.portions),
+      ...(item.variant === 'anti_inflammatory'
+        ? { variant: 'anti_inflammatory' as const }
+        : {}),
       ...(item.eaten === true ? { eaten: true } : {}),
     });
   }
@@ -344,6 +354,9 @@ export function upsertPlanItem(
     slot: candidate.slot,
     recipeId: asRecipeId(candidate.recipeId),
     portions: coercePlanPortions(candidate.portions),
+    ...(candidate.variant === 'anti_inflammatory'
+      ? { variant: 'anti_inflammatory' as const }
+      : {}),
     ...(candidate.eaten === true ? { eaten: true } : {}),
   };
 
@@ -400,6 +413,9 @@ export function togglePlanItemEaten(
         slot: item.slot,
         recipeId: item.recipeId,
         portions: item.portions,
+        ...(item.variant === 'anti_inflammatory'
+          ? { variant: 'anti_inflammatory' as const }
+          : {}),
         ...(nextEaten ? { eaten: true } : {}),
       };
     }),
@@ -449,12 +465,13 @@ export function buildPlanExportBundle(
   const cleanPlan = coercePlan(plan, options);
   const transferPlan: MealPlan = {
     days: cleanPlan.days,
-    items: cleanPlan.items.map(({ id, date, slot, recipeId, portions }) => ({
+    items: cleanPlan.items.map(({ id, date, slot, recipeId, portions, variant }) => ({
       id,
       date,
       slot,
       recipeId,
       portions,
+      ...(variant === 'anti_inflammatory' ? { variant } : {}),
     })),
   };
   return {
@@ -593,6 +610,11 @@ export function parsePlanExportBundle(
             return { ok: false, error: 'plan-portions' };
           }
         }
+        if (it.variant !== undefined && it.variant !== null) {
+          if (!isRecipeVariant(it.variant)) {
+            return { ok: false, error: 'schema' };
+          }
+        }
       }
     }
     plan = coercePlan(rawPlan, options);
@@ -678,6 +700,16 @@ export function parsePlanExportBundle(
         grp = it.grp as FoodGroup;
       }
 
+      let variant: RecipeVariant | undefined;
+      if (it.variant !== undefined && it.variant !== null) {
+        if (!isRecipeVariant(it.variant)) {
+          return { ok: false, error: 'schema' };
+        }
+        if (it.variant === 'anti_inflammatory') {
+          variant = it.variant;
+        }
+      }
+
       cleanShop.push({
         id: it.id,
         unit,
@@ -687,6 +719,7 @@ export function parsePlanExportBundle(
         recipesPlan,
         recipesExtra,
         grp,
+        ...(variant ? { variant } : {}),
       });
     }
     shopItems = cleanShop;

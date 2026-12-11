@@ -797,5 +797,8 @@
   "ai.hint.omit_processed_meat": "Supprimer {from} (éviter la viande transformée).",
   "ai.hint.omit_ultra_processed": "Supprimer {from} (éviter les ingrédients ultra-transformés).",
   "ai.hint.oven_instead_of_frying": "Cuire au four ou à feu doux au lieu de frire.",
-  "ai.hint.poach_instead_of_frying": "Pocher ou cuire les œufs mollets au lieu de les frire."
+  "ai.hint.poach_instead_of_frying": "Pocher ou cuire les œufs mollets au lieu de les frire.",
+  "ai.variant.label": "Version",
+  "ai.variant.original": "Originale",
+  "ai.variant.adapted": "Anti-inflammatoire (adaptée)"
 }

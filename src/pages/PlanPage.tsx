@@ -24,6 +24,7 @@ import {
   PLAN_DAYS_MIN,
   PLAN_SLOTS,
   addDaysIso,
+  canAdaptForAntiInflammatory,
   coercePlanPortions,
   newPlanItemId,
   parseIsoDateLocal,
@@ -35,6 +36,7 @@ import {
   type PlanItem,
   type PlanSlot,
   type RecipeId,
+  type RecipeVariant,
 } from '../domain/index.ts';
 import { stablePartitionBudgetFit } from '../health/index.ts';
 import {
@@ -79,6 +81,7 @@ interface PlanSheetState {
   readonly itemId?: string;
   readonly recipeId?: RecipeId;
   readonly portions: number;
+  readonly variant: RecipeVariant;
 }
 
 /**
@@ -212,6 +215,7 @@ export function PlanPage() {
       slot,
       filterMeal: slot,
       portions: 2,
+      variant: 'original',
     });
   }, []);
 
@@ -223,11 +227,14 @@ export function PlanPage() {
       filterMeal: item.slot,
       itemId: item.id,
       portions: item.portions,
+      variant:
+        item.variant === 'anti_inflammatory' ? 'anti_inflammatory' : 'original',
     });
   }, []);
 
   const handlePickRecipe = useCallback((recipeId: RecipeId) => {
     const rec = getRecipe(recipeId);
+    const adaptable = canAdaptForAntiInflammatory(rec);
     setSheet((prev) => {
       if (!prev) return null;
       return {
@@ -237,6 +244,7 @@ export function PlanPage() {
         portions: prev.itemId
           ? prev.portions
           : coercePlanPortions(rec?.servings ?? 2),
+        variant: adaptable ? prev.variant : 'original',
       };
     });
   }, []);
@@ -245,12 +253,16 @@ export function PlanPage() {
     if (!sheet || !sheet.recipeId) {
       return;
     }
+    const rec = getRecipe(sheet.recipeId);
+    const useAdapted =
+      sheet.variant === 'anti_inflammatory' && canAdaptForAntiInflammatory(rec);
     const nextItem: PlanItem = {
       id: sheet.itemId ?? newPlanItemId(),
       date: sheet.date,
       slot: sheet.slot,
       recipeId: sheet.recipeId,
       portions: coercePlanPortions(sheet.portions),
+      ...(useAdapted ? { variant: 'anti_inflammatory' as const } : {}),
     };
     setSheet(null);
     void syncUpsertPlanItem(nextItem).then(() => {
@@ -495,12 +507,36 @@ export function PlanPage() {
                                 n: it.portions,
                               })}
                               data-testid={`plan-open-${it.id}`}
-                              onClick={() => navigate(`/rezept/${it.recipeId}`)}
+                              onClick={() =>
+                                navigate(`/rezept/${it.recipeId}`, {
+                                  state:
+                                    it.variant === 'anti_inflammatory'
+                                      ? { variant: 'anti_inflammatory' }
+                                      : undefined,
+                                })
+                              }
                             >
                               <b>{title}</b>
                               <span className="edo-cap edo-plan-item-meta">
                                 {metaText}
                               </span>
+                              {it.variant === 'anti_inflammatory' ? (
+                                <span
+                                  className="edo-ai-variant-tag edo-ai-variant-adapted"
+                                  data-testid={`plan-variant-${it.id}`}
+                                  data-variant="anti_inflammatory"
+                                >
+                                  {t('ai.variant.adapted')}
+                                </span>
+                              ) : canAdaptForAntiInflammatory(rec) ? (
+                                <span
+                                  className="edo-ai-variant-tag edo-ai-variant-original"
+                                  data-testid={`plan-variant-${it.id}`}
+                                  data-variant="original"
+                                >
+                                  {t('ai.variant.original')}
+                                </span>
+                              ) : null}
                             </button>
 
                             <div className="edo-plan-actions">
@@ -567,6 +603,20 @@ export function PlanPage() {
         portionsHeading={t('plan.portions')}
         portionsDecLabel={`${t('plan.portions')} −`}
         portionsIncLabel={`${t('plan.portions')} +`}
+        variantHeading={
+          sheet?.recipeId && canAdaptForAntiInflammatory(getRecipe(sheet.recipeId))
+            ? t('ai.variant.label')
+            : undefined
+        }
+        variantOptions={
+          sheet?.recipeId && canAdaptForAntiInflammatory(getRecipe(sheet.recipeId))
+            ? [
+                { value: 'original', label: t('ai.variant.original') },
+                { value: 'anti_inflammatory', label: t('ai.variant.adapted') },
+              ]
+            : undefined
+        }
+        selectedVariant={sheet?.variant ?? 'original'}
         confirmLabel={t('plan.confirm')}
         cancelLabel={t('plan.cancel')}
         onPickRecipe={handlePickRecipe}
@@ -578,6 +628,9 @@ export function PlanPage() {
         }
         onChangePortions={(portions) =>
           setSheet((prev) => (prev ? { ...prev, portions } : null))
+        }
+        onSelectVariant={(variant) =>
+          setSheet((prev) => (prev ? { ...prev, variant } : null))
         }
         onConfirm={handleConfirmSheet}
         onClose={() => setSheet(null)}

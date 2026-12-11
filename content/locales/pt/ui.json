@@ -797,5 +797,8 @@
   "ai.hint.omit_processed_meat": "Retirar {from} (evitar carne processada).",
   "ai.hint.omit_ultra_processed": "Retirar {from} (evitar ultraprocessados).",
   "ai.hint.oven_instead_of_frying": "Assar no forno ou cozinhar suavemente em vez de fritar.",
-  "ai.hint.poach_instead_of_frying": "Pochear ou cozinhar os ovos em vez de fritar."
+  "ai.hint.poach_instead_of_frying": "Pochear ou cozinhar os ovos em vez de fritar.",
+  "ai.variant.label": "Versão",
+  "ai.variant.original": "Original",
+  "ai.variant.adapted": "Anti-inflamatória (adaptada)"
 }

@@ -34,6 +34,7 @@ import {
   PACES,
   PREFERENCE_TAGS,
   RECIPE_TAGS,
+  RECIPE_VARIANTS,
   SEX_FOR_CALC,
   SHOP_STATES,
   TEXT_DIRS,
@@ -443,6 +444,8 @@ export const recipeTitlesSchema = z
     'Ungültige oder reservierte Rezept-ID in Rezepttiteln nicht zulässig.',
   );
 
+export const recipeVariantSchema = z.enum(RECIPE_VARIANTS);
+
 export const shoppingItemSchema = z.strictObject({
   id: z.string().min(1).max(80),
   food: foodIdSchema,
@@ -473,6 +476,7 @@ export const shoppingItemSchema = z.strictObject({
       message: 'Bezeichnung enthält unzulässige Zeichen.',
     })
     .optional(),
+  variant: recipeVariantSchema.optional(),
   addedAt: z.string().min(1),
 });
 
@@ -757,6 +761,7 @@ export const planItemSchema = z.strictObject({
   slot: mealSchema,
   recipeId: recipeIdSchema,
   portions: z.number().int().min(1).max(8),
+  variant: recipeVariantSchema.optional(),
   eaten: z.boolean().optional(),
 });
 

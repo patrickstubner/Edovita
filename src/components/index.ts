@@ -66,6 +66,7 @@ export {
   type PlanPickOption,
   type PlanSheetProps,
   type PlanSlotOption,
+  type PlanVariantOption,
 } from './PlanSheet.tsx';
 export {
   ProteinBarCard,
@@ -93,7 +94,11 @@ export {
 export { SaveButton, type SaveButtonProps } from './SaveButton.tsx';
 export { SenderFilterSheet, type SenderFilterSheetProps } from './SenderFilterSheet.tsx';
 export { Screen, type ScreenProps } from './Screen.tsx';
-export { ShareSheet, type ShareSheetProps } from './ShareSheet.tsx';
+export {
+  ShareSheet,
+  type ShareSheetProps,
+  type ShareVariantOption,
+} from './ShareSheet.tsx';
 export {
   SecondLangSwitcher,
   type SecondLangOptionValue,

@@ -6,6 +6,7 @@ import {
   buildDayShare,
   buildRecipeShare,
   buildWeekShare,
+  canAdaptForAntiInflammatory,
   clampSharePortions,
   defaultSharePortions,
   encodeShareImport,
@@ -23,6 +24,7 @@ import {
   shareDisplayName,
   shareHistoryFor,
   sharePageUrl,
+  type RecipeVariant,
   type ShareBuilt,
   type ShareHistoryStore,
   type ShareKind,
@@ -52,10 +54,20 @@ interface SessionBase {
 
 type Session = SessionBase &
   (
-    | { readonly kind: 'recipe'; readonly recipeId: string; readonly portions: number }
+    | {
+        readonly kind: 'recipe';
+        readonly recipeId: string;
+        readonly portions: number;
+        readonly variant: RecipeVariant;
+        readonly canAdapt: boolean;
+      }
     | { readonly kind: 'day'; readonly date: string }
     | { readonly kind: 'week' }
   );
+
+export interface OpenRecipeShareOptions {
+  readonly variant?: RecipeVariant;
+}
 
 const EMPTY_FIELDS = {
   view: 'compose' as const,
@@ -125,7 +137,7 @@ export function useMealShare() {
   const builtFor = useCallback(
     (current: Session): ShareBuilt | null => {
       if (current.kind === 'recipe') {
-        return buildRecipeShare(current.recipeId, current.portions);
+        return buildRecipeShare(current.recipeId, current.portions, current.variant);
       }
       if (current.kind === 'day') {
         return buildDayShare(current.date, plan.items);
@@ -157,16 +169,23 @@ export function useMealShare() {
   }, []);
 
   const openRecipe = useCallback(
-    (recipeId: string) => {
+    (recipeId: string, options?: OpenRecipeShareOptions) => {
       const recipe = getRecipe(recipeId);
       if (!recipe) {
         return;
       }
+      const canAdapt = canAdaptForAntiInflammatory(recipe);
+      const variant: RecipeVariant =
+        canAdapt && options?.variant === 'anti_inflammatory'
+          ? 'anti_inflammatory'
+          : 'original';
       setSession({
         ...EMPTY_FIELDS,
         kind: 'recipe',
         recipeId,
         portions: defaultSharePortions(recipe.servings),
+        variant,
+        canAdapt,
         label: prefillRecipient(storeRef.current, 'recipe', recipeId),
         from: storeRef.current.from,
       });
@@ -243,11 +262,17 @@ export function useMealShare() {
         ? encoded.value.fragment
         : sharePageUrl(window.location.href, encoded.value.fragment);
     const qr = buildShareQrMatrix(href);
+    const nameWithVariant = (recipeId: string, variant?: RecipeVariant): string => {
+      const baseTitle = titleOf(recipeId);
+      return variant === 'anti_inflammatory'
+        ? `${baseTitle} · ${t('ai.variant.adapted')}`
+        : baseTitle;
+    };
     let heading = '';
     const mealLines: string[] = [];
     if (built.draft.kind === 'recipe') {
       heading = t('sh.text.recipe', {
-        name: titleOf(built.draft.spec.r),
+        name: nameWithVariant(built.draft.spec.r, built.draft.spec.variant),
         portions: t('sh.plan.portions', { n: built.draft.spec.p }),
       });
     } else if (built.draft.kind === 'day') {
@@ -257,7 +282,7 @@ export function useMealShare() {
           t('sh.text.line', {
             when: shortDate(built.draft.spec.date),
             slot: t(MEAL_LABEL_KEYS[item.s]),
-            name: titleOf(item.r),
+            name: nameWithVariant(item.r, item.variant),
             portions: t('sh.plan.portions', { n: item.p }),
           }),
         );
@@ -272,7 +297,7 @@ export function useMealShare() {
           t('sh.text.line', {
             when: shortDate(addDaysIso(built.draft.spec.start, item.i ?? 0)),
             slot: t(MEAL_LABEL_KEYS[item.s]),
-            name: titleOf(item.r),
+            name: nameWithVariant(item.r, item.variant),
             portions: t('sh.plan.portions', { n: item.p }),
           }),
         );
@@ -413,6 +438,26 @@ export function useMealShare() {
             : prev,
         );
       },
+      ...(session.kind === 'recipe' && session.canAdapt
+        ? {
+            variantHeading: t('ai.variant.label'),
+            variantOptions: [
+              { value: 'original' as const, label: t('ai.variant.original') },
+              {
+                value: 'anti_inflammatory' as const,
+                label: t('ai.variant.adapted'),
+              },
+            ],
+            selectedVariant: session.variant,
+            onSelectVariant: (nextVariant: RecipeVariant) => {
+              setSession((prev) =>
+                prev && prev.kind === 'recipe'
+                  ? { ...prev, variant: nextVariant, error: '' }
+                  : prev,
+              );
+            },
+          }
+        : {}),
       omittedHint: built && built.omittedSnacks > 0 ? t('sh.snack.limit') : '',
       historyTitle: t('sh.hist.title'),
       history,
@@ -511,10 +556,13 @@ function summaryFor(
     return '';
   }
   if (built.draft.kind === 'recipe') {
-    return t('sh.sum.recipe', {
+    const base = t('sh.sum.recipe', {
       name: titleOf(built.draft.spec.r),
       portions: t('sh.plan.portions', { n: built.draft.spec.p }),
     });
+    return built.draft.spec.variant === 'anti_inflammatory'
+      ? `${base} · ${t('ai.variant.adapted')}`
+      : base;
   }
   if (built.draft.kind === 'day') {
     return t('sh.sum.day', {

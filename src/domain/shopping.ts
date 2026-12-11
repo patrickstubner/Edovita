@@ -2,6 +2,7 @@ import { recomputeShoppingItem } from './planShop.ts';
 import type {
   Recipe,
   RecipeId,
+  RecipeVariant,
   ScaledIngredient,
   ShoppingItem,
 } from './types.ts';
@@ -21,7 +22,9 @@ export function mergeRecipeIntoShoppingList(
   scaledIngredients: readonly ScaledIngredient[],
   nowIso: string = new Date().toISOString(),
   dest: 'extra' | 'plan' = 'extra',
+  variant?: RecipeVariant,
 ): ShoppingItem[] {
+  const isAdapted = variant === 'anti_inflammatory';
   const next = currentItems.map((item) => ({
     ...item,
     fromRecipes: [...item.fromRecipes],
@@ -65,6 +68,10 @@ export function mergeRecipeIntoShoppingList(
         existing.recipesExtra = re;
       }
 
+      if (isAdapted) {
+        existing.variant = 'anti_inflammatory';
+      }
+
       if (!existing.fromRecipes.includes(recipe.id)) {
         existing.fromRecipes.push(recipe.id);
       }
@@ -96,6 +103,7 @@ export function mergeRecipeIntoShoppingList(
           recipesPlan: dest === 'plan' ? [recipe.id] : [],
           recipesExtra: dest === 'extra' ? [recipe.id] : [],
           recipeAmounts,
+          ...(isAdapted ? { variant: 'anti_inflammatory' as const } : {}),
           addedAt: nowIso,
         }),
       );

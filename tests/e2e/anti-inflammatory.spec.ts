@@ -174,4 +174,92 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     expect(cspViolations).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
+
+  test('persists adapted variant into plan, shopping list, and share payload, and treats legacy shares without variant as original', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(String(err)));
+
+    await page.goto('/#/rezept/thai_curry');
+    await page.getByTestId('ai-detail-switch').click();
+    await expect(page.getByTestId('ai-detail-switch')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    // Add adapted version to meal plan
+    await page.getByTestId('add-to-plan-btn').click();
+    await expect(
+      page.getByTestId('plan-variant-opt-anti_inflammatory'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('plan-sheet-confirm').click();
+
+    // Plan displays the adapted variant label
+    await expect(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
+    const planBadge = page.locator('[data-testid^="plan-variant-"]').first();
+    await expect(planBadge).toBeVisible();
+    await expect(planBadge).toHaveAttribute('data-variant', 'anti_inflammatory');
+    await expect(planBadge).toContainText('Entzündungshemmend (angepasst)');
+
+    // Share the week from the plan -> payload includes variant: anti_inflammatory
+    await page.getByTestId('share-week').click();
+    await page.getByTestId('share-label').fill('Partner');
+    await page.getByTestId('share-submit').click();
+    await expect(page.getByTestId('share-result-to')).toBeVisible();
+    const shareUrl =
+      (await page.getByTestId('share-sheet').getAttribute('data-share-url')) ??
+      '';
+    const marker = '#/geteilt#import=';
+    const rawB64 = shareUrl.slice(shareUrl.indexOf(marker) + marker.length);
+    const decoded = JSON.parse(
+      Buffer.from(rawB64, 'base64url').toString('utf8'),
+    ) as { items?: Array<{ variant?: string }> };
+    expect(decoded.items?.[0]?.variant).toBe('anti_inflammatory');
+    await page.getByTestId('share-done').click();
+
+    // Build shopping list from plan -> adapted ingredients + adapted label
+    await page.getByTestId('plan-make-shop-btn').click();
+    await expect(page.getByTestId('shop-row-brown_rice__g')).toBeVisible();
+    await expect(page.getByTestId('shop-variant-brown_rice__g')).toContainText(
+      'Entzündungshemmend (angepasst)',
+    );
+    await expect(page.getByTestId('shop-row-jasmine_rice__g')).toHaveCount(0);
+    await expect(page.getByTestId('shop-row-sugar__g')).toHaveCount(0);
+
+    // Open the shared URL as recipient -> adapted label & adapted ingredients
+    const adaptedFragment = shareUrl.slice(shareUrl.indexOf(marker));
+    await page.goto(`/${adaptedFragment}`);
+    const rxBadge = page.getByTestId('receive-meal-variant').first();
+    await expect(rxBadge).toBeVisible();
+    await expect(rxBadge).toHaveAttribute('data-variant', 'anti_inflammatory');
+    await expect(rxBadge).toContainText('Entzündungshemmend (angepasst)');
+    await expect(page.locator('[data-food="brown_rice"]')).toHaveCount(1);
+    await expect(page.locator('[data-food="jasmine_rice"]')).toHaveCount(0);
+    await expect(page.locator('[data-food="sugar"]')).toHaveCount(0);
+
+    // Open a legacy share without variant -> treated as original
+    const legacyPayload = JSON.stringify({
+      v: 1,
+      kind: 'recipe',
+      sid: 'slegacye2e1',
+      rev: 1,
+      r: 'thai_curry',
+      p: 4,
+    });
+    const legacyFragment = `${marker}${Buffer.from(legacyPayload, 'utf8').toString('base64url')}`;
+    await page.goto(`/${legacyFragment}`);
+    const legacyBadge = page.getByTestId('receive-meal-variant').first();
+    await expect(legacyBadge).toBeVisible();
+    await expect(legacyBadge).toHaveAttribute('data-variant', 'original');
+    await expect(legacyBadge).toContainText('Original');
+    await expect(page.locator('[data-food="jasmine_rice"]')).toHaveCount(1);
+    await expect(page.locator('[data-food="sugar"]')).toHaveCount(1);
+    await expect(page.locator('[data-food="brown_rice"]')).toHaveCount(0);
+
+    expect(consoleErrors).toEqual([]);
+  });
 });

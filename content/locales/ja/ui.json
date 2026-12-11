@@ -797,5 +797,8 @@
   "ai.hint.omit_processed_meat": "{from}を省く（加工肉を避ける）。",
   "ai.hint.omit_ultra_processed": "{from}を省く（超加工食材を避ける）。",
   "ai.hint.oven_instead_of_frying": "揚げる・強火で焼く代わりにオーブン焼きや穏やかな加熱にする。",
-  "ai.hint.poach_instead_of_frying": "目玉焼きの代わりにポーチドエッグやゆで卵にする。"
+  "ai.hint.poach_instead_of_frying": "目玉焼きの代わりにポーチドエッグやゆで卵にする。",
+  "ai.variant.label": "バージョン",
+  "ai.variant.original": "オリジナル",
+  "ai.variant.adapted": "抗炎症（アレンジ）"
 }

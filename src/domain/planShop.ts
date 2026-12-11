@@ -1,3 +1,4 @@
+import { adaptQuantifiedIngredients } from './antiInflammatory.ts';
 import { coerceQtyHave } from './coerce.ts';
 import {
   PLAN_EXPORT_KIND,
@@ -138,6 +139,8 @@ export interface RefreshPlanQuantitiesOptions {
  * Planungszeitraum (`planWindowDates(plan.days)`), behält `qtyExtra`/`recipesExtra`,
  * manuelle Katalog-Artikel und `customLabel`-QR-Einträge bei, entfernt verwaiste Plan-Artikel
  * und deckelt `qtyHave` auf den neuen Bedarf (Prototyp `refreshPlanQuantities`, E11).
+ * For planned meals with `variant: 'anti_inflammatory'`, uses the adapted ingredients
+ * and marks contributing rows with `variant: 'anti_inflammatory'`.
  */
 export function refreshPlanQuantitiesInDomain(
   currentItems: readonly ShoppingItem[],
@@ -148,6 +151,7 @@ export function refreshPlanQuantitiesInDomain(
   const now = options.now ?? new Date();
   const nowIso = options.nowIso ?? now.toISOString();
   const dates = new Set(planWindowDates(plan.days, now));
+  const adaptedPlanKeys = new Set<string>();
 
   const next: ShoppingItem[] = currentItems.map((raw) => {
     const item = cloneShoppingItem(raw);
@@ -174,11 +178,21 @@ export function refreshPlanQuantitiesInDomain(
       continue;
     }
     const factor = entry.portions / recipe.servings;
+    const isAdapted = entry.variant === 'anti_inflammatory';
+    const ingredients = adaptQuantifiedIngredients(
+      recipe.ingredients,
+      recipe.antiInflammatory?.changes,
+      entry.variant,
+    );
 
-    for (const ing of recipe.ingredients) {
+    for (const ing of ingredients) {
       const qty = roundTenth(ing.amount * factor);
       if (!Number.isFinite(qty) || qty <= 0) {
         continue;
+      }
+
+      if (isAdapted) {
+        adaptedPlanKeys.add(`${ing.food}\0${ing.unit}`);
       }
 
       let target = next.find(
@@ -224,6 +238,12 @@ export function refreshPlanQuantitiesInDomain(
       (!item.unit && (hasPlanRef || hasExtraRef));
     if (!keep) {
       continue;
+    }
+    const itemKey = `${item.food}\0${item.unit ?? ''}`;
+    if (adaptedPlanKeys.has(itemKey)) {
+      item.variant = 'anti_inflammatory';
+    } else if (qtyExtra <= 0) {
+      delete item.variant;
     }
     kept.push(recomputeShoppingItem(item));
   }
@@ -292,6 +312,7 @@ export function shoppingItemsToTransferExport(
       recipesPlan,
       recipesExtra,
       ...(grp ? { grp } : {}),
+      ...(item.variant === 'anti_inflammatory' ? { variant: item.variant } : {}),
     });
 
     const effState: ShopState =
@@ -369,6 +390,7 @@ export function transferBundleToShoppingItems(
         fromRecipes: uniqueRecipes([...recipesPlan, ...recipesExtra]),
         recipesPlan,
         recipesExtra,
+        ...(raw.variant === 'anti_inflammatory' ? { variant: raw.variant } : {}),
         addedAt: nowIso,
       };
       base.push(recomputeShoppingItem(candidate));

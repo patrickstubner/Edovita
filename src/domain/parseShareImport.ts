@@ -5,6 +5,7 @@
  * `shareContentHash` is a non-cryptographic change marker, not authentication.
  */
 
+import { isRecipeVariant } from './antiInflammatory.ts';
 import {
   RECIPE_ID_RE,
   hasForbiddenOwnKey,
@@ -12,6 +13,7 @@ import {
 } from './schemas.ts';
 import type {
   Meal,
+  RecipeVariant,
   Result,
   ShareContentItem,
   ShareContentSpec,
@@ -69,11 +71,11 @@ const SLOT_INDEX: Record<Meal, number> = {
   snack: 3,
 };
 
-const RECIPE_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'r', 'p']);
+const RECIPE_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'r', 'p', 'variant']);
 const DAY_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'date', 'items']);
 const WEEK_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'start', 'days', 'items']);
-const DAY_ITEM_KEYS = new Set(['s', 'r', 'p']);
-const WEEK_ITEM_KEYS = new Set(['i', 's', 'r', 'p']);
+const DAY_ITEM_KEYS = new Set(['s', 'r', 'p', 'variant']);
+const WEEK_ITEM_KEYS = new Set(['i', 's', 'r', 'p', 'variant']);
 
 /**
  * Tighter wire caps only. A value above the module maximum, or a non-finite
@@ -94,6 +96,7 @@ interface MealCore {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 function fail<T>(error: ShareImportError): Result<T, ShareImportError> {
@@ -306,6 +309,18 @@ function readEnvelope(record: Record<string, unknown>): Result<Envelope, ShareIm
   return ok({ sid: sid.value, rev, from: from.value });
 }
 
+function readVariant(
+  record: Record<string, unknown>,
+): Result<RecipeVariant | undefined, ShareImportError> {
+  if (!Object.hasOwn(record, 'variant')) {
+    return ok(undefined);
+  }
+  if (!isRecipeVariant(record.variant)) {
+    return fail('schema');
+  }
+  return ok(record.variant);
+}
+
 function readMealCore(record: Record<string, unknown>): Result<MealCore, ShareImportError> {
   if (!Object.hasOwn(record, 's')) {
     return fail('schema');
@@ -328,7 +343,16 @@ function readMealCore(record: Record<string, unknown>): Result<MealCore, ShareIm
   if (!isIntInRange(portions, SHARE_PORTIONS_MIN, SHARE_PORTIONS_MAX)) {
     return fail('schema');
   }
-  return ok({ s: slot, r: recipeId.value, p: portions });
+  const variant = readVariant(record);
+  if (!variant.ok) {
+    return variant;
+  }
+  return ok({
+    s: slot,
+    r: recipeId.value,
+    p: portions,
+    ...(variant.value !== undefined ? { variant: variant.value } : {}),
+  });
 }
 
 function readDayMeal(value: unknown): Result<ShareDayItem, ShareImportError> {
@@ -342,7 +366,12 @@ function readDayMeal(value: unknown): Result<ShareDayItem, ShareImportError> {
   if (!core.ok) {
     return core;
   }
-  return ok({ s: core.value.s, r: core.value.r, p: core.value.p });
+  return ok({
+    s: core.value.s,
+    r: core.value.r,
+    p: core.value.p,
+    ...(core.value.variant !== undefined ? { variant: core.value.variant } : {}),
+  });
 }
 
 function readWeekMeal(
@@ -366,7 +395,13 @@ function readWeekMeal(
   if (!isIntInRange(index, 0, dayCount - 1)) {
     return fail('schema');
   }
-  return ok({ i: index, s: core.value.s, r: core.value.r, p: core.value.p });
+  return ok({
+    i: index,
+    s: core.value.s,
+    r: core.value.r,
+    p: core.value.p,
+    ...(core.value.variant !== undefined ? { variant: core.value.variant } : {}),
+  });
 }
 
 function readItemList<T extends ShareDayItem>(
@@ -425,11 +460,16 @@ function readRecipe(record: Record<string, unknown>): Result<ShareRecipePayload,
   if (!isIntInRange(portions, SHARE_PORTIONS_MIN, SHARE_PORTIONS_MAX)) {
     return fail('schema');
   }
+  const variant = readVariant(record);
+  if (!variant.ok) {
+    return variant;
+  }
   const payload: ShareRecipePayload = {
     ...envelopeFields(envelope.value),
     kind: 'recipe',
     r: recipeId.value,
     p: portions,
+    ...(variant.value !== undefined ? { variant: variant.value } : {}),
   };
   return ok(payload);
 }
@@ -553,9 +593,20 @@ function compareIndexThenSlot(
   return SLOT_INDEX[leftSlot] - SLOT_INDEX[rightSlot];
 }
 
-function hashRows(items: readonly ShareContentItem[]): Array<[number, Meal, string, number]> {
+function hashRows(
+  items: readonly ShareContentItem[],
+): Array<[number, Meal, string, number] | [number, Meal, string, number, 'anti_inflammatory']> {
   const rows = items.map((item) => {
     const index = item.i === undefined ? 0 : item.i;
+    if (item.variant === 'anti_inflammatory') {
+      return [index, item.s, item.r, item.p, 'anti_inflammatory'] as [
+        number,
+        Meal,
+        string,
+        number,
+        'anti_inflammatory',
+      ];
+    }
     return [index, item.s, item.r, item.p] as [number, Meal, string, number];
   });
   rows.sort((left, right) => compareIndexThenSlot(left[0], left[1], right[0], right[1]));
@@ -639,6 +690,7 @@ export function parseShareImport(
 /**
  * Flatten a validated payload. Unknown recipe ids are counted in `skipped`
  * and left out of `meals`. A recipe share is one meal on slot `dinner` with no date.
+ * Missing `variant` (legacy shares) or `'original'` resolves as original (omitted).
  */
 export function resolveShareImport(
   payload: SharePayload,
@@ -652,22 +704,30 @@ export function resolveShareImport(
     slot: Meal,
     recipeId: string,
     portions: number,
+    variant: RecipeVariant | undefined,
   ): void => {
     if (isKnownRecipe(recipeId)) {
-      meals.push({ date, day, s: slot, r: recipeId, p: portions });
+      meals.push({
+        date,
+        day,
+        s: slot,
+        r: recipeId,
+        p: portions,
+        ...(variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
+      });
     } else {
       skipped += 1;
     }
   };
   if (payload.kind === 'recipe') {
-    push(null, 0, 'dinner', payload.r, payload.p);
+    push(null, 0, 'dinner', payload.r, payload.p, payload.variant);
   } else if (payload.kind === 'day') {
     for (const item of payload.items) {
-      push(payload.date, 0, item.s, item.r, item.p);
+      push(payload.date, 0, item.s, item.r, item.p, item.variant);
     }
   } else {
     for (const item of payload.items) {
-      push(addShareDays(payload.start, item.i), item.i, item.s, item.r, item.p);
+      push(addShareDays(payload.start, item.i), item.i, item.s, item.r, item.p, item.variant);
     }
   }
   meals.sort((left, right) => compareIndexThenSlot(left.day, left.s, right.day, right.s));
@@ -693,7 +753,13 @@ export function shareTargetKey(kind: ShareKind, spec: ShareContentSpec): string 
 export function shareContentHash(kind: ShareKind, spec: ShareContentSpec): string {
   if (kind === 'recipe') {
     const recipe = spec as ShareRecipeContentSpec;
-    return fnv1a(`${kind}${JSON.stringify({ r: recipe.r, p: recipe.p })}`);
+    return fnv1a(
+      `${kind}${JSON.stringify(
+        recipe.variant === 'anti_inflammatory'
+          ? { r: recipe.r, p: recipe.p, variant: 'anti_inflammatory' }
+          : { r: recipe.r, p: recipe.p },
+      )}`,
+    );
   }
   if (kind === 'day') {
     const day = spec as ShareDayContentSpec;

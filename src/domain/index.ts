@@ -41,6 +41,7 @@ export {
   PACES,
   PREFERENCE_TAGS,
   RECIPE_TAGS,
+  RECIPE_VARIANTS,
   SEX_FOR_CALC,
   SHOP_STATES,
   TEXT_DIRS,
@@ -91,6 +92,7 @@ export {
   type RecipeReview,
   type RecipeTag,
   type RecipeTitles,
+  type RecipeVariant,
   type Result,
   type ScaledIngredient,
   type SecondLangSetting,
@@ -123,8 +125,13 @@ export {
 
 export {
   adaptIngredientsForAntiInflammatory,
+  adaptQuantifiedIngredients,
+  canAdaptForAntiInflammatory,
   isAntiInflammatoryMatch,
+  isRecipeVariant,
+  normalizeRecipeVariant,
   type AdaptedIngredient,
+  type QuantifiedIngredient,
 } from './antiInflammatory.ts';
 
 export {
@@ -251,6 +258,7 @@ export {
   recipeSchema,
   recipeTagSchema,
   recipeTitlesSchema,
+  recipeVariantSchema,
   safeContentStringSchema,
   sanitizeExternalHttpsUrl,
   shopStateSchema,

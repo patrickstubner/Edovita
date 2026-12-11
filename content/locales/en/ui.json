@@ -797,5 +797,8 @@
   "ai.hint.omit_processed_meat": "Omit {from} (avoid processed meat).",
   "ai.hint.omit_ultra_processed": "Omit {from} (avoid ultra-processed ingredients).",
   "ai.hint.oven_instead_of_frying": "Bake in the oven or cook gently instead of frying.",
-  "ai.hint.poach_instead_of_frying": "Poach or soft-boil the eggs instead of frying."
+  "ai.hint.poach_instead_of_frying": "Poach or soft-boil the eggs instead of frying.",
+  "ai.variant.label": "Version",
+  "ai.variant.original": "Original",
+  "ai.variant.adapted": "Anti-inflammatory (adapted)"
 }

@@ -15,13 +15,16 @@
  * encode or parse share links, and it does not embed amounts in a payload.
  */
 
+import { adaptQuantifiedIngredients, isRecipeVariant } from './antiInflammatory.ts';
 import { FOOD_ID_RE, RECIPE_ID_RE, isSafeRecordKey } from './schemas.ts';
 import {
   UNITS,
   asFoodId,
   asRecipeId,
+  type AntiInflammatoryChange,
   type FoodId,
   type RecipeId,
+  type RecipeVariant,
   type Unit,
 } from './types.ts';
 
@@ -47,6 +50,7 @@ const UNIT_SET: ReadonlySet<string> = new Set<Unit>(UNITS);
 export interface SharedMealQuantityInput {
   readonly recipeId: string;
   readonly portions: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface CatalogIngredientQuantity {
@@ -58,6 +62,7 @@ export interface CatalogIngredientQuantity {
 export interface CatalogRecipeQuantities {
   readonly servings: number;
   readonly ingredients: readonly CatalogIngredientQuantity[];
+  readonly antiInflammatoryChanges?: readonly AntiInflammatoryChange[];
 }
 
 export interface SharedMealCatalog {
@@ -71,6 +76,8 @@ export interface SharedIngredientLine {
   readonly amount: number;
   /** Catalog recipe ids that contributed, first-seen order, no duplicates. */
   readonly recipeIds: readonly RecipeId[];
+  /** Set to `'anti_inflammatory'` when an adapted shared meal contributed to this line. */
+  readonly variant?: RecipeVariant;
 }
 
 export interface SharedMealSkipCounts {
@@ -105,6 +112,7 @@ interface LineAccumulator {
   raw: number;
   readonly recipeIds: RecipeId[];
   readonly seenRecipes: Set<string>;
+  hasAdapted: boolean;
 }
 
 type ParsedIngredient =
@@ -156,6 +164,7 @@ function isValidMeal(value: unknown): value is SharedMealQuantityInput {
   }
   const recipeId = ownValue(value, 'recipeId');
   const portions = ownValue(value, 'portions');
+  const variant = ownValue(value, 'variant');
   if (typeof recipeId !== 'string' || !isCatalogId(recipeId, RECIPE_ID_RE)) {
     return false;
   }
@@ -163,6 +172,9 @@ function isValidMeal(value: unknown): value is SharedMealQuantityInput {
     return false;
   }
   if (portions < PORTIONS_MIN || portions > PORTIONS_MAX) {
+    return false;
+  }
+  if (variant !== undefined && !isRecipeVariant(variant)) {
     return false;
   }
   return true;
@@ -192,7 +204,11 @@ function foodIdSet(catalog: unknown): ReadonlySet<string> | null {
 
 function isUsableRecipe(
   value: unknown,
-): value is { servings: number; ingredients: readonly unknown[] } {
+): value is {
+  servings: number;
+  ingredients: readonly unknown[];
+  antiInflammatoryChanges?: readonly AntiInflammatoryChange[];
+} {
   if (!isPlainRecord(value)) {
     return false;
   }
@@ -243,7 +259,7 @@ function parseIngredient(
 /**
  * Aggregate shopping quantities for a resolved meal list.
  *
- * `meals` is the only share input this function reads (`recipeId`, `portions`).
+ * `meals` is the only share input this function reads (`recipeId`, `portions`, optional `variant`).
  * `catalog` is the on-device recipe and food catalog. Nothing is written.
  */
 export function aggregateSharedMealQuantities(
@@ -285,7 +301,34 @@ export function aggregateSharedMealQuantities(
     }
 
     const factor = meal.portions / recipe.servings;
+    const isAdapted = meal.variant === 'anti_inflammatory';
+    const rawValid: Array<{ readonly food: FoodId; readonly amount: number; readonly unit: Unit }> = [];
     for (const ingredient of recipe.ingredients) {
+      const parsed = parseIngredient(ingredient, foodIds);
+      if (parsed.status === 'unknown-food') {
+        skipped.unknownFoods += 1;
+        continue;
+      }
+      if (parsed.status === 'invalid') {
+        skipped.invalidIngredients += 1;
+        continue;
+      }
+      rawValid.push({
+        food: asFoodId(parsed.food),
+        amount: parsed.amount,
+        unit: parsed.unit,
+      });
+    }
+
+    const changesRaw = ownValue(recipe, 'antiInflammatoryChanges');
+    const changes = Array.isArray(changesRaw)
+      ? (changesRaw as readonly AntiInflammatoryChange[])
+      : undefined;
+    const effectiveIngredients = isAdapted
+      ? adaptQuantifiedIngredients(rawValid, changes, 'anti_inflammatory')
+      : rawValid;
+
+    for (const ingredient of effectiveIngredients) {
       const parsed = parseIngredient(ingredient, foodIds);
       if (parsed.status === 'unknown-food') {
         skipped.unknownFoods += 1;
@@ -309,10 +352,14 @@ export function aggregateSharedMealQuantities(
           raw: 0,
           recipeIds: [],
           seenRecipes: new Set<string>(),
+          hasAdapted: false,
         };
         totals.set(key, line);
       }
       line.raw += raw;
+      if (isAdapted) {
+        line.hasAdapted = true;
+      }
       if (!line.seenRecipes.has(meal.recipeId)) {
         line.seenRecipes.add(meal.recipeId);
         line.recipeIds.push(asRecipeId(meal.recipeId));
@@ -331,6 +378,7 @@ export function aggregateSharedMealQuantities(
       unit: line.unit,
       amount,
       recipeIds: line.recipeIds,
+      ...(line.hasAdapted ? { variant: 'anti_inflammatory' as const } : {}),
     });
   }
 

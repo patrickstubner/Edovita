@@ -342,6 +342,9 @@ export interface AntiInflammatoryInfo {
   readonly changes?: readonly AntiInflammatoryChange[];
 }
 
+export const RECIPE_VARIANTS = ['original', 'anti_inflammatory'] as const;
+export type RecipeVariant = (typeof RECIPE_VARIANTS)[number];
+
 export interface Recipe {
   format: 1;
   id: RecipeId;
@@ -393,6 +396,8 @@ export interface ShoppingItem {
   recipeAmounts?: Record<string, number>;
   /** Sicher geprüfte Anzeige-Bezeichnung für importierte Nicht-Katalog-Artikel. */
   customLabel?: string;
+  /** Optional recipe variant when contributed by an anti-inflammatory adapted recipe or share. */
+  variant?: RecipeVariant;
   addedAt: string;
 }
 
@@ -468,6 +473,7 @@ export interface ExportBundleV1 {
         slot: Meal;
         recipeId: RecipeId;
         portions: number;
+        variant?: RecipeVariant;
       }>;
     };
   };
@@ -514,12 +520,14 @@ export interface ShareRecipePayload extends SharePayloadBase {
   readonly kind: 'recipe';
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareDayItem {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareDayPayload extends SharePayloadBase {
@@ -533,6 +541,7 @@ export interface ShareWeekItem {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareWeekPayload extends SharePayloadBase {
@@ -558,6 +567,7 @@ export interface ShareResolvedMeal {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareResolveResult {
@@ -571,11 +581,13 @@ export interface ShareContentItem {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareRecipeContentSpec {
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareDayContentSpec {

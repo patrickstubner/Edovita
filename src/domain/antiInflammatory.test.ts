@@ -1,11 +1,36 @@
 import { describe, expect, it } from '@rstest/core';
 import {
+  SHARE_IMPORT_ROUTE,
   adaptIngredientsForAntiInflammatory,
+  adaptQuantifiedIngredients,
+  aggregateSharedMealQuantities,
   antiInflammatoryInfoSchema,
+  applyReceivedShare,
+  asCuisineId,
   asFoodId,
+  asRecipeId,
+  buildDayShare,
+  buildPlanExportBundle,
+  buildRecipeShare,
+  buildWeekShare,
+  coercePlan,
+  coerceShoppingItem,
+  emptyShareHistory,
+  encodeShareImport,
   isAntiInflammatoryMatch,
+  parsePlanExportBundle,
+  parseShareImport,
+  payloadForShare,
+  refreshPlanQuantitiesInDomain,
+  resolveShareImport,
+  shareContentHash,
+  togglePlanItemEaten,
+  upsertPlanItem,
   type AntiInflammatoryChange,
+  type MealPlan,
+  type Recipe,
   type ScaledIngredient,
+  type SharedMealCatalog,
 } from './index.ts';
 
 function scaled(
@@ -23,6 +48,70 @@ function scaled(
     scaledAmount: amount,
     scaledGrams: grams,
     ...extra,
+  };
+}
+
+function makeAdaptableRecipe(): Recipe {
+  return {
+    format: 1,
+    id: asRecipeId('thai_curry'),
+    cuisine: asCuisineId('th'),
+    meal: 'dinner',
+    minutes: 25,
+    servings: 4,
+    tags: ['quick'],
+    ingredients: [
+      { food: asFoodId('chicken_breast'), amount: 400, unit: 'g', grams: 400 },
+      { food: asFoodId('jasmine_rice'), amount: 280, unit: 'g', grams: 280 },
+      { food: asFoodId('sugar'), amount: 8, unit: 'g', grams: 8 },
+    ],
+    steps: 3,
+    allergens: [],
+    allergensToCheck: [],
+    nutritionPerServing: {
+      values: {
+        kcal: 500,
+        protein: 30,
+        fat: 15,
+        satFat: 5,
+        carbs: 60,
+        sugars: 5,
+        fiber: 4,
+        salt: 1.2,
+      },
+      isMinimum: false,
+      missingFoods: [],
+      basis: 'per serving',
+    },
+    antiInflammatory: {
+      status: 'fits_with_changes',
+      reasons: [
+        { rule: 'refined_grain', food: asFoodId('jasmine_rice') },
+        { rule: 'added_sugar', food: asFoodId('sugar') },
+      ],
+      changes: [
+        {
+          kind: 'replace',
+          fromFood: asFoodId('jasmine_rice'),
+          toFood: asFoodId('brown_rice'),
+          hint: 'swap_whole_grain',
+        },
+        {
+          kind: 'omit',
+          fromFood: asFoodId('sugar'),
+          hint: 'omit_sugar',
+        },
+      ],
+    },
+    review: {
+      status: 'ok',
+      checkedAt: '2026-12-01',
+      by: 'editorial',
+      sources: [
+        'https://naehrwertdaten.ch/en/',
+        'https://www.sge-ssn.ch/en/',
+      ],
+    },
   };
 }
 
@@ -232,5 +321,330 @@ describe('anti-inflammatory domain logic', () => {
         reasons: [{ rule: 'constructor' }],
       }).success,
     ).toBe(false);
+  });
+
+  it('adapts quantified ingredients only when variant is anti_inflammatory', () => {
+    const recipe = makeAdaptableRecipe();
+    const original = adaptQuantifiedIngredients(
+      recipe.ingredients,
+      recipe.antiInflammatory?.changes,
+      'original',
+    );
+    expect(original.map((i) => i.food)).toEqual([
+      'chicken_breast',
+      'jasmine_rice',
+      'sugar',
+    ]);
+
+    const adapted = adaptQuantifiedIngredients(
+      recipe.ingredients,
+      recipe.antiInflammatory?.changes,
+      'anti_inflammatory',
+    );
+    expect(adapted.map((i) => i.food)).toEqual([
+      'chicken_breast',
+      'brown_rice',
+    ]);
+  });
+
+  it('persists variant on PlanItem, preserves it through eaten toggle and plan export, and builds adapted shopping items', () => {
+    const now = new Date(2026, 11, 11, 10, 0, 0);
+    const today = '2026-12-11';
+    const recipe = makeAdaptableRecipe();
+    const knownRecipeIds = new Set<string>(['thai_curry']);
+    const knownFoodIds = new Set<string>([
+      'chicken_breast',
+      'jasmine_rice',
+      'brown_rice',
+      'sugar',
+    ]);
+
+    const basePlan: MealPlan = { days: 5, items: [] };
+    const withAdapted = upsertPlanItem(
+      basePlan,
+      {
+        id: 'padapt1',
+        date: today,
+        slot: 'dinner',
+        recipeId: asRecipeId('thai_curry'),
+        portions: 4,
+        variant: 'anti_inflammatory',
+      },
+      { knownRecipeIds, now },
+    );
+    expect(withAdapted.items[0]?.variant).toBe('anti_inflammatory');
+
+    const toggled = togglePlanItemEaten(withAdapted, 'padapt1', true);
+    expect(toggled.items[0]?.variant).toBe('anti_inflammatory');
+    expect(toggled.items[0]?.eaten).toBe(true);
+
+    // Plan -> shopping uses adapted ingredients and tags rows
+    const shopItems = refreshPlanQuantitiesInDomain(
+      [],
+      withAdapted,
+      (id) => (id === 'thai_curry' ? recipe : undefined),
+      { now, nowIso: '2026-12-11T10:00:00.000Z' },
+    );
+    expect(shopItems.map((i) => i.food).sort()).toEqual([
+      'brown_rice',
+      'chicken_breast',
+    ]);
+    expect(shopItems.every((i) => i.variant === 'anti_inflammatory')).toBe(true);
+    expect(coerceShoppingItem(shopItems[0])?.variant).toBe('anti_inflammatory');
+
+    // Switching back to original restores jasmine_rice + sugar and clears variant
+    const asOriginal = upsertPlanItem(
+      withAdapted,
+      {
+        id: 'padapt1',
+        date: today,
+        slot: 'dinner',
+        recipeId: asRecipeId('thai_curry'),
+        portions: 4,
+        variant: 'original',
+      },
+      { knownRecipeIds, now },
+    );
+    expect(asOriginal.items[0]?.variant).toBeUndefined();
+    const origShop = refreshPlanQuantitiesInDomain(
+      shopItems,
+      asOriginal,
+      (id) => (id === 'thai_curry' ? recipe : undefined),
+      { now, nowIso: '2026-12-11T10:00:00.000Z' },
+    );
+    expect(origShop.map((i) => i.food).sort()).toEqual([
+      'chicken_breast',
+      'jasmine_rice',
+      'sugar',
+    ]);
+    expect(origShop.every((i) => i.variant === undefined)).toBe(true);
+
+    // Export / import bundle round-trips variant and rejects unknown variant values
+    const exported = buildPlanExportBundle(toggled, { knownRecipeIds, now });
+    expect(exported.plan?.items[0]?.variant).toBe('anti_inflammatory');
+    expect(exported.plan?.items[0]?.eaten).toBeUndefined();
+    const parsed = parsePlanExportBundle(JSON.stringify(exported), {
+      knownRecipeIds,
+      knownFoodIds,
+      now,
+    });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.plan?.items[0]?.variant).toBe('anti_inflammatory');
+    }
+
+    const badBundle = JSON.stringify({
+      v: 1,
+      kind: 'edovita-prototype-export',
+      plan: {
+        days: 5,
+        items: [
+          {
+            id: 'padapt1',
+            date: today,
+            slot: 'dinner',
+            recipeId: 'thai_curry',
+            portions: 4,
+            variant: 'bogus',
+          },
+        ],
+      },
+    });
+    expect(
+      parsePlanExportBundle(badBundle, { knownRecipeIds, knownFoodIds, now }),
+    ).toEqual({ ok: false, error: 'schema' });
+
+    // Coerce drops unknown variant values silently to original
+    const coerced = coercePlan(
+      {
+        days: 5,
+        items: [
+          {
+            id: 'padapt2',
+            date: today,
+            slot: 'dinner',
+            recipeId: 'thai_curry',
+            portions: 2,
+            variant: 'unknown',
+          },
+        ],
+      },
+      { knownRecipeIds, now },
+    );
+    expect(coerced.items[0]?.variant).toBeUndefined();
+  });
+
+  it('encodes and parses share payloads with variant, treats legacy shares without variant as original, and aggregates adapted ingredients', () => {
+    const recipe = makeAdaptableRecipe();
+    const draftAdapted = buildRecipeShare('thai_curry', 4, 'anti_inflammatory');
+    const draftOriginal = buildRecipeShare('thai_curry', 4, 'original');
+    expect(draftAdapted.draft.hash).not.toBe(draftOriginal.draft.hash);
+
+    const payloadAdapted = payloadForShare(
+      draftAdapted.draft,
+      { sid: 'svariant001', rev: 1 },
+      'Kitchen',
+    );
+    expect(payloadAdapted.kind === 'recipe' && payloadAdapted.variant).toBe(
+      'anti_inflammatory',
+    );
+    const payloadOriginal = payloadForShare(
+      draftOriginal.draft,
+      { sid: 'svariant002', rev: 1 },
+      'Kitchen',
+    );
+    expect(payloadOriginal.kind === 'recipe' && payloadOriginal.variant).toBe(
+      'original',
+    );
+
+    const encodedAdapted = encodeShareImport(payloadAdapted);
+    expect(encodedAdapted.ok).toBe(true);
+    if (!encodedAdapted.ok) return;
+    const parsedAdapted = parseShareImport(encodedAdapted.value.fragment);
+    expect(parsedAdapted.ok).toBe(true);
+    if (!parsedAdapted.ok) return;
+    const resolvedAdapted = resolveShareImport(
+      parsedAdapted.value,
+      (id) => id === 'thai_curry',
+    );
+    expect(resolvedAdapted.meals).toEqual([
+      {
+        date: null,
+        day: 0,
+        s: 'dinner',
+        r: 'thai_curry',
+        p: 4,
+        variant: 'anti_inflammatory',
+      },
+    ]);
+
+    // Legacy share without variant field is valid and treated as original
+    const legacyJson = JSON.stringify({
+      v: 1,
+      kind: 'recipe',
+      sid: 'slegacy0001',
+      rev: 1,
+      r: 'thai_curry',
+      p: 4,
+    });
+    const legacyFrag = `${SHARE_IMPORT_ROUTE}${Buffer.from(legacyJson, 'utf8').toString('base64url')}`;
+    const parsedLegacy = parseShareImport(legacyFrag);
+    expect(parsedLegacy.ok).toBe(true);
+    if (!parsedLegacy.ok) return;
+    const resolvedLegacy = resolveShareImport(
+      parsedLegacy.value,
+      (id) => id === 'thai_curry',
+    );
+    expect(resolvedLegacy.meals).toEqual([
+      { date: null, day: 0, s: 'dinner', r: 'thai_curry', p: 4 },
+    ]);
+
+    // Invalid variant in wire payload is rejected with schema error
+    const badJson = JSON.stringify({
+      v: 1,
+      kind: 'recipe',
+      sid: 'sbadvar0001',
+      rev: 1,
+      r: 'thai_curry',
+      p: 4,
+      variant: 'keto',
+    });
+    const badFrag = `${SHARE_IMPORT_ROUTE}${Buffer.from(badJson, 'utf8').toString('base64url')}`;
+    expect(parseShareImport(badFrag)).toEqual({ ok: false, error: 'schema' });
+
+    // Day & week shares carry item-level variant and alter hash
+    const dayAdapted = buildDayShare('2026-12-11', [
+      {
+        id: 'p1',
+        date: '2026-12-11',
+        slot: 'dinner',
+        recipeId: 'thai_curry',
+        portions: 2,
+        variant: 'anti_inflammatory',
+      },
+    ]);
+    const dayOrig = buildDayShare('2026-12-11', [
+      {
+        id: 'p1',
+        date: '2026-12-11',
+        slot: 'dinner',
+        recipeId: 'thai_curry',
+        portions: 2,
+      },
+    ]);
+    expect(dayAdapted?.draft.hash).not.toBe(dayOrig?.draft.hash);
+    const weekAdapted = buildWeekShare(
+      ['2026-12-11', '2026-12-12', '2026-12-13'],
+      [
+        {
+          id: 'p1',
+          date: '2026-12-11',
+          slot: 'dinner',
+          recipeId: 'thai_curry',
+          portions: 2,
+          variant: 'anti_inflammatory',
+        },
+      ],
+    );
+    expect(
+      weekAdapted &&
+        payloadForShare(weekAdapted.draft, { sid: 'sweek000001', rev: 1 }, '')
+          .kind === 'week',
+    ).toBe(true);
+    expect(
+      shareContentHash('recipe', { r: 'thai_curry', p: 4, variant: 'original' }),
+    ).toBe(shareContentHash('recipe', { r: 'thai_curry', p: 4 }));
+
+    // Shared meal quantity aggregation uses adapted ingredients for adapted variant
+    const catalog: SharedMealCatalog = {
+      recipes: {
+        thai_curry: {
+          servings: recipe.servings,
+          ingredients: recipe.ingredients,
+          antiInflammatoryChanges: recipe.antiInflammatory?.changes,
+        },
+      },
+      foodIds: new Set(['chicken_breast', 'jasmine_rice', 'brown_rice', 'sugar']),
+    };
+
+    const aggAdapted = aggregateSharedMealQuantities(
+      [{ recipeId: 'thai_curry', portions: 4, variant: 'anti_inflammatory' }],
+      catalog,
+    );
+    expect(aggAdapted.lines.map((l) => l.food).sort()).toEqual([
+      'brown_rice',
+      'chicken_breast',
+    ]);
+    expect(aggAdapted.lines.every((l) => l.variant === 'anti_inflammatory')).toBe(
+      true,
+    );
+
+    const aggLegacy = aggregateSharedMealQuantities(
+      [{ recipeId: 'thai_curry', portions: 4 }],
+      catalog,
+    );
+    expect(aggLegacy.lines.map((l) => l.food).sort()).toEqual([
+      'chicken_breast',
+      'jasmine_rice',
+      'sugar',
+    ]);
+    expect(aggLegacy.lines.every((l) => l.variant === undefined)).toBe(true);
+
+    // applyReceivedShare tags confirmed shopping items with anti_inflammatory variant
+    const received = applyReceivedShare([], emptyShareHistory(), {
+      sid: 'svariant001',
+      rev: 1,
+      mode: 'confirm',
+      lines: aggAdapted.lines.map((l) => ({
+        food: l.food,
+        unit: l.unit,
+        amount: l.amount,
+        variant: l.variant,
+      })),
+    });
+    expect(received.action).toBe('wrote');
+    expect(
+      received.items.find((i) => i.food === 'brown_rice')?.variant,
+    ).toBe('anti_inflammatory');
   });
 });

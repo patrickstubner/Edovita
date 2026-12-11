@@ -6,6 +6,7 @@ import { Icon, Screen } from '../components/index.ts';
 import {
   SHARE_IMPORT_ROUTE,
   aggregateSharedMealQuantities,
+  normalizeRecipeVariant,
   parseIsoDateLocal,
   parseShareImport,
   planReceiveUpdate,
@@ -18,6 +19,7 @@ import {
   type CatalogRecipeQuantities,
   type PreferenceTag,
   type ReceiveChangeKind,
+  type RecipeVariant,
   type ShareImportError,
   type Unit,
   type SharePayload,
@@ -50,6 +52,7 @@ interface MealRow {
   readonly slotLabel: string;
   readonly title: string;
   readonly portionsLabel: string;
+  readonly variant: RecipeVariant;
   readonly preferenceMismatch: boolean;
 }
 
@@ -68,6 +71,9 @@ function catalogForShare(): SharedMealCatalog {
         amount: ingredient.amount,
         unit: ingredient.unit,
       })),
+      ...(recipe.antiInflammatory?.changes
+        ? { antiInflammatoryChanges: recipe.antiInflammatory.changes }
+        : {}),
     };
   }
   shareCatalog = {
@@ -396,11 +402,16 @@ export function ShareReceivePage() {
         slotLabel,
         title: getRecipeTitle(meal.r, lang) ?? '',
         portionsLabel: t('sh.plan.portions', { n: meal.p }),
+        variant: normalizeRecipeVariant(meal.variant),
         preferenceMismatch: preferenceMismatch(meal.r, excluded),
       };
     });
     const quantities = aggregateSharedMealQuantities(
-      resolved.meals.map((meal) => ({ recipeId: meal.r, portions: meal.p })),
+      resolved.meals.map((meal) => ({
+        recipeId: meal.r,
+        portions: meal.p,
+        ...(meal.variant ? { variant: meal.variant } : {}),
+      })),
       catalogForShare(),
     );
     return {
@@ -522,6 +533,7 @@ export function ShareReceivePage() {
       food: line.food,
       unit: line.unit,
       amount: line.amount,
+      ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
     }));
     const mode = againArmed ? 'again' : 'confirm';
     setBusy(true);
@@ -754,6 +766,21 @@ export function ShareReceivePage() {
                   <bdi>{meal.title}</bdi>
                 </p>
                 <p className="edo-cap">{meal.portionsLabel}</p>
+                <span
+                  className={
+                    meal.variant === 'anti_inflammatory'
+                      ? 'edo-ai-variant-tag edo-ai-variant-adapted'
+                      : 'edo-ai-variant-tag edo-ai-variant-original'
+                  }
+                  data-testid="receive-meal-variant"
+                  data-variant={meal.variant}
+                >
+                  {t(
+                    meal.variant === 'anti_inflammatory'
+                      ? 'ai.variant.adapted'
+                      : 'ai.variant.original',
+                  )}
+                </span>
                 {meal.preferenceMismatch ? (
                   <span className="edo-chip edo-chip-warn" data-testid="receive-pref-chip">
                     {t('sh.rx.noprefs')}

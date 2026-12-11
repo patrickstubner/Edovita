@@ -2913,3 +2913,29 @@ table.edo-weight-table > tbody > tr > td {
   font-size: 14px;
   font-weight: 600;
 }
+
+.edo-ai-variant-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  padding-block: 2px;
+  padding-inline: 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 700;
+  max-inline-size: 100%;
+  margin-block-start: 4px;
+}
+
+.edo-ai-variant-adapted {
+  background: var(--edo-ai-fits-bg);
+  color: var(--edo-ai-fits-text);
+  border-color: var(--edo-ai-fits-border);
+}
+
+.edo-ai-variant-original {
+  background: var(--edo-ai-not-bg);
+  color: var(--edo-ai-not-text);
+  border-color: var(--edo-ai-not-border);
+}

@@ -255,6 +255,7 @@ interface SignedLine {
   readonly food: string;
   readonly unit: string;
   readonly delta: number;
+  readonly variant?: 'anti_inflammatory';
 }
 
 function toLineMap(lines: readonly ShareReceiveLine[]): Map<string, ShareReceiveLine> {
@@ -276,7 +277,12 @@ function diffLines(
     const before = prev.get(key)?.amount ?? 0;
     const delta = roundTenth(line.amount - before);
     if (delta !== 0) {
-      deltas.push({ food: line.food, unit: line.unit, delta });
+      deltas.push({
+        food: line.food,
+        unit: line.unit,
+        delta,
+        ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
+      });
     }
   }
   for (const [key, line] of prev) {
@@ -316,6 +322,7 @@ function applyDelta(list: ShoppingItem[], delta: SignedLine, nowIso: string): vo
       qtyHave: 0,
       recipesPlan: [],
       recipesExtra: [],
+      ...(delta.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
       addedAt: nowIso,
     });
     return;
@@ -341,6 +348,9 @@ function applyDelta(list: ShoppingItem[], delta: SignedLine, nowIso: string): vo
   }
   if (nextAmount > 0) {
     existing.amount = nextAmount;
+  }
+  if (delta.delta > 0 && delta.variant === 'anti_inflammatory') {
+    existing.variant = 'anti_inflammatory';
   }
   if (typeof existing.qtyHave === 'number' && existing.amount !== undefined && existing.qtyHave > existing.amount) {
     existing.qtyHave = existing.amount;
@@ -466,7 +476,12 @@ function legacyMissingDeltas(
     if (present.has(`${line.food}\0${line.unit}`)) {
       continue;
     }
-    deltas.push({ food: line.food, unit: line.unit, delta: line.amount });
+    deltas.push({
+      food: line.food,
+      unit: line.unit,
+      delta: line.amount,
+      ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
+    });
   }
   return deltas;
 }
@@ -526,6 +541,7 @@ export function applyReceivedShare(
       food: line.food,
       unit: line.unit,
       delta: line.amount,
+      ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
     }));
     recorded = sumLines(previous, nextLines);
     revToStore = Math.max(knownRev, input.rev);

@@ -797,5 +797,8 @@
   "ai.hint.omit_processed_meat": "Omettere {from} (evitare carne lavorata).",
   "ai.hint.omit_ultra_processed": "Omettere {from} (evitare ingredienti ultra-processati).",
   "ai.hint.oven_instead_of_frying": "Cuocere al forno o delicatamente invece di friggere.",
-  "ai.hint.poach_instead_of_frying": "Cuocere le uova in camicia o alla coque invece di friggerle."
+  "ai.hint.poach_instead_of_frying": "Cuocere le uova in camicia o alla coque invece di friggerle.",
+  "ai.variant.label": "Versione",
+  "ai.variant.original": "Originale",
+  "ai.variant.adapted": "Antinfiammatoria (adattata)"
 }
