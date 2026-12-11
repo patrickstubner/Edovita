@@ -96,7 +96,7 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     await page.keyboard.press('Escape');
     await expect(listDialog).toHaveCount(0);
 
-    // Filter sheet: enable "Entzündungshemmend" -> shows only fits + fits_with_changes (179)
+    // Filter sheet: enable "Entzündungshemmend" -> shows only fits + fits_with_changes (190)
     await page.getByTestId('recipe-filters-open').click();
     await page.getByTestId('filter-ai-info-btn').click();
     await expect(page.getByTestId('filter-ai-info-note')).toBeVisible();
@@ -107,12 +107,15 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
       page.getByTestId('recipe-filters-chip-prop:anti_inflammatory'),
     ).toBeVisible();
     await expect(page.locator('[data-testid="recipe-list"] article')).toHaveCount(
-      179,
+      190,
     );
     await expect(page.getByTestId('recipe-card-lentil_curry')).toBeVisible();
     await expect(page.getByTestId('recipe-card-thai_curry')).toBeVisible();
+    await expect(page.getByTestId('recipe-card-bresaola_rolls')).toBeVisible();
     await expect(page.getByTestId('recipe-card-pho')).toHaveCount(0);
-    await expect(page.getByTestId('recipe-card-bresaola_rolls')).toHaveCount(0);
+    await expect(page.getByTestId('recipe-card-alpler_magronen_light')).toHaveCount(
+      0,
+    );
 
     // Open thai_curry detail and toggle the "Entzündungshemmend" switch
     const thaiCard = page.getByTestId('recipe-card-thai_curry');

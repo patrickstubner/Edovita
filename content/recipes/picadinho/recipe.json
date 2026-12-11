@@ -123,7 +123,7 @@
       {
         "kind": "replace",
         "fromFood": "beef_stew",
-        "toFood": "chicken_thigh",
+        "toFood": "chicken_breast",
         "hint": "swap_lean_protein"
       }
     ]

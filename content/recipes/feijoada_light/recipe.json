@@ -112,7 +112,7 @@
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
   "antiInflammatory": {
-    "status": "not_suitable",
+    "status": "fits_with_changes",
     "reasons": [
       {
         "rule": "red_meat",
@@ -127,7 +127,7 @@
       {
         "kind": "replace",
         "fromFood": "pork_tenderloin",
-        "toFood": "chicken_thigh",
+        "toFood": "chicken_breast",
         "hint": "swap_lean_protein"
       },
       {

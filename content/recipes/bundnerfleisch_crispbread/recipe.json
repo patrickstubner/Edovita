@@ -69,7 +69,7 @@
   },
   "image": "bundnerfleisch_crispbread",
   "antiInflammatory": {
-    "status": "not_suitable",
+    "status": "fits_with_changes",
     "reasons": [
       {
         "rule": "processed_meat",

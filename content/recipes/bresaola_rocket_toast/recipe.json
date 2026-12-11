@@ -90,7 +90,7 @@
   },
   "image": "bresaola_rocket_toast",
   "antiInflammatory": {
-    "status": "not_suitable",
+    "status": "fits_with_changes",
     "reasons": [
       {
         "rule": "processed_meat",

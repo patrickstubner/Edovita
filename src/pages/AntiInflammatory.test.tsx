@@ -76,14 +76,15 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(chip).toHaveTextContent('Anti-inflammatory');
     expect(screen.getByTestId('recipe-card-lentil_curry')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-card-thai_curry')).toBeInTheDocument();
+    expect(screen.getByTestId('recipe-card-bresaola_rolls')).toBeInTheDocument();
     expect(screen.queryByTestId('recipe-card-pho')).toBeNull();
-    expect(screen.queryByTestId('recipe-card-bresaola_rolls')).toBeNull();
+    expect(screen.queryByTestId('recipe-card-bundner_barley_soup')).toBeNull();
     expect(screen.queryByTestId('recipe-card-alpler_magronen_light')).toBeNull();
 
     const visibleCards = screen
       .getByTestId('recipe-list')
       .querySelectorAll('article');
-    expect(visibleCards).toHaveLength(179);
+    expect(visibleCards).toHaveLength(190);
 
     // Pause chip restores all 200 recipes
     const pauseBtn = within(chip).getAllByRole('button')[0]!;

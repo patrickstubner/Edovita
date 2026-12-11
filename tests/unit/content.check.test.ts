@@ -918,17 +918,21 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
         );
       }
 
-      // Consistent status derivation from negative reasons
+      // Consistent status derivation from negative reasons:
+      // processed meat or red meat alone stays adaptable (fits_with_changes);
+      // not_suitable only when processed meat + 2+ other issues OR red meat + added sugar/frying + 1+ other issue
       const hasProcessedMeat = negReasons.some(
         (r) => r.rule === 'processed_meat',
       );
       const hasRedMeat = negReasons.some((r) => r.rule === 'red_meat');
+      const hasSugarOrFried = negReasons.some(
+        (r) => r.rule === 'added_sugar' || r.rule === 'fried_cooking',
+      );
       const expectedStatus =
         negReasons.length === 0
           ? 'fits'
-          : hasProcessedMeat ||
-              negReasons.length >= 4 ||
-              (hasRedMeat && negReasons.length >= 3)
+          : (hasProcessedMeat && negReasons.length >= 3) ||
+              (hasRedMeat && negReasons.length >= 3 && hasSugarOrFried)
             ? 'not_suitable'
             : 'fits_with_changes';
       if (ai.status !== expectedStatus) {
@@ -936,11 +940,21 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
           `${recipe.id}: expected ${expectedStatus} (got ${ai.status}) for reasons ${JSON.stringify(negReasons)}`,
         );
       }
+
+      // Lean protein swaps only (never swap to chicken_thigh)
+      for (const ch of ai.changes ?? []) {
+        if (ch.toFood === 'chicken_thigh') {
+          violations.push(
+            `${recipe.id}: avoid swapping to fattier cut chicken_thigh`,
+          );
+        }
+      }
     }
 
     expect(violations).toEqual([]);
 
-    // Spot-check previously inconsistent pairs and cured/smoked fish + plain whey protein
+    // Spot-check previously inconsistent pairs, cured/smoked fish, plain whey protein,
+    // and adaptable processed/fatty-meat recipes reclassified as fits_with_changes
     for (const id of [
       'crepioca_chicken',
       'tapioca_egg_cheese',
@@ -960,10 +974,35 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
       'banana_protein_shake',
       'cocoa_protein_milk',
       'protein_energy_balls',
+      'buckwheat_galette',
+      'caldo_verde_beans',
+      'feijoada_light',
+      'veggie_egg_muffins',
+      'kung_pao_chicken',
+      'pad_kra_pao',
+      'mapo_tofu',
+      'bresaola_rolls',
+      'bresaola_rocket_toast',
+      'bundnerfleisch_crispbread',
+      'mozzarella_tomato_skewers',
     ]) {
       const recipe = byId.get(id);
       expect(recipe).toBeDefined();
       expect(recipe!.antiInflammatory!.status).toBe('fits_with_changes');
+    }
+
+    // Dishes that would no longer be the same dish remain not_suitable with hints
+    for (const id of [
+      'alpler_magronen_light',
+      'bundner_barley_soup',
+      'pho',
+    ]) {
+      const recipe = byId.get(id);
+      expect(recipe).toBeDefined();
+      expect(recipe!.antiInflammatory!.status).toBe('not_suitable');
+      expect((recipe!.antiInflammatory!.changes ?? []).length).toBeGreaterThan(
+        0,
+      );
     }
 
     // Cured/smoked fish is never classified as "fits"

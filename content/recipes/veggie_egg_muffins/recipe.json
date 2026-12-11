@@ -93,7 +93,7 @@
   },
   "image": "veggie_egg_muffins",
   "antiInflammatory": {
-    "status": "not_suitable",
+    "status": "fits_with_changes",
     "reasons": [
       {
         "rule": "processed_meat",

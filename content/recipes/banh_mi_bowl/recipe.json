@@ -138,7 +138,7 @@
       {
         "kind": "replace",
         "fromFood": "pork_tenderloin",
-        "toFood": "chicken_thigh",
+        "toFood": "chicken_breast",
         "hint": "swap_lean_protein"
       },
       {
