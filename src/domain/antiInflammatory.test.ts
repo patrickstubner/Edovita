@@ -80,7 +80,8 @@ function makeAdaptableRecipe(): Recipe {
         salt: 1.2,
       },
       isMinimum: false,
-      missingFoods: [],
+      notIncluded: [],
+      proxies: [],
       basis: 'per serving',
     },
     antiInflammatory: {
