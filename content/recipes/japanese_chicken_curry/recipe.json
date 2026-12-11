@@ -126,19 +126,25 @@
     "status": "fits_with_changes",
     "reasons": [
       {
+        "rule": "high_gi_starch",
+        "food": "potato"
+      },
+      {
         "rule": "added_sugar",
         "food": "honey"
       },
       {
         "rule": "refined_grain",
         "food": "sushi_rice"
-      },
-      {
-        "rule": "high_gi_starch",
-        "food": "potato"
       }
     ],
     "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "potato",
+        "toFood": "sweet_potato",
+        "hint": "swap_low_gi"
+      },
       {
         "kind": "omit",
         "fromFood": "honey",
@@ -149,12 +155,6 @@
         "fromFood": "sushi_rice",
         "toFood": "brown_rice",
         "hint": "swap_whole_grain"
-      },
-      {
-        "kind": "replace",
-        "fromFood": "potato",
-        "toFood": "sweet_potato",
-        "hint": "swap_low_gi"
       }
     ]
   },

@@ -111,6 +111,25 @@
         "rule": "added_sugar",
         "food": "sugar"
       }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "beef_steak",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "sushi_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
+      }
     ]
   },
   "review": {

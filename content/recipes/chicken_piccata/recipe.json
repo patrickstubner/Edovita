@@ -126,12 +126,12 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "refined_grain",
-        "food": "pasta"
-      },
-      {
         "rule": "saturated_fat",
         "food": "butter"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "pasta"
       },
       {
         "rule": "fried_cooking"
@@ -140,15 +140,15 @@
     "changes": [
       {
         "kind": "replace",
-        "fromFood": "pasta",
-        "toFood": "soba_noodles",
-        "hint": "swap_whole_grain"
-      },
-      {
-        "kind": "replace",
         "fromFood": "butter",
         "toFood": "olive_oil",
         "hint": "swap_healthy_fat"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "pasta",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
       },
       {
         "kind": "method",

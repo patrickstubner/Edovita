@@ -287,6 +287,7 @@ export const ANTI_INFLAMMATORY_RULES = [
   'sweetened_drink',
   'fried_cooking',
   'processed_meat',
+  'cured_smoked_fish',
   'ultra_processed',
   'refined_grain',
   'high_gi_starch',

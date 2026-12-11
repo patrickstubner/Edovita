@@ -96,7 +96,7 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     await page.keyboard.press('Escape');
     await expect(listDialog).toHaveCount(0);
 
-    // Filter sheet: enable "Entzündungshemmend" -> shows only fits + fits_with_changes (175)
+    // Filter sheet: enable "Entzündungshemmend" -> shows only fits + fits_with_changes (179)
     await page.getByTestId('recipe-filters-open').click();
     await page.getByTestId('filter-ai-info-btn').click();
     await expect(page.getByTestId('filter-ai-info-note')).toBeVisible();
@@ -107,7 +107,7 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
       page.getByTestId('recipe-filters-chip-prop:anti_inflammatory'),
     ).toBeVisible();
     await expect(page.locator('[data-testid="recipe-list"] article')).toHaveCount(
-      175,
+      179,
     );
     await expect(page.getByTestId('recipe-card-lentil_curry')).toBeVisible();
     await expect(page.getByTestId('recipe-card-thai_curry')).toBeVisible();
@@ -154,6 +154,15 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     await page.locator('[data-testid="lang-switch-menu"] [data-lang="en"]').click();
     await expect(page.getByTestId('ai-detail-badge')).toHaveText('With swaps');
     await expect(page.getByTestId('ai-change-hints')).toContainText('brown rice');
+
+    // Open a not_suitable recipe -> concrete change hints are visible without a switch
+    await page.goto('/#/rezept/pho');
+    await expect(page.getByTestId('ai-detail-badge')).toHaveText('Not suitable');
+    await expect(page.getByTestId('ai-detail-switch')).toHaveCount(0);
+    const phoHints = page.getByTestId('ai-change-hints');
+    await expect(phoHints).toBeVisible();
+    await expect(phoHints).toContainText('chicken breast');
+    await expect(phoHints).toContainText('soba noodles');
 
     // Check 360x844 and RTL without horizontal overflow
     await page.setViewportSize({ width: 360, height: 844 });

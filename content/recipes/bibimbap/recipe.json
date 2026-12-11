@@ -134,6 +134,32 @@
       {
         "rule": "fried_cooking"
       }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "beef_steak",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "sushi_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "gochujang",
+        "toFood": "chili_flakes",
+        "toUnit": "tsp",
+        "amountFactor": 0.5,
+        "hint": "swap_less_processed"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
     ]
   },
   "review": {

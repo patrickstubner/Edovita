@@ -135,6 +135,27 @@
         "rule": "saturated_fat",
         "food": "cooking_cream"
       }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "bundnerfleisch",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "ham_cooked",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "cooking_cream",
+        "toFood": "greek_yogurt",
+        "toUnit": "g",
+        "hint": "swap_plain_yogurt"
+      }
     ]
   },
   "review": {

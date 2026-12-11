@@ -73,11 +73,19 @@
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
   "antiInflammatory": {
-    "status": "not_suitable",
+    "status": "fits_with_changes",
     "reasons": [
       {
         "rule": "refined_grain",
         "food": "tapioca_starch"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "tapioca_starch",
+        "toFood": "chickpea_flour",
+        "hint": "swap_whole_grain"
       }
     ]
   },

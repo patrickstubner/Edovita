@@ -72,15 +72,19 @@
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
   "antiInflammatory": {
-    "status": "fits",
+    "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "recommended_veg_base",
-        "food": "cucumber"
-      },
-      {
-        "rule": "recommended_protein",
+        "rule": "cured_smoked_fish",
         "food": "smoked_salmon"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "smoked_salmon",
+        "toFood": "salmon",
+        "hint": "swap_less_processed"
       }
     ]
   },

@@ -131,19 +131,19 @@
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
   "antiInflammatory": {
-    "status": "fits_with_changes",
+    "status": "not_suitable",
     "reasons": [
       {
         "rule": "added_sugar",
         "food": "sugar"
       },
       {
-        "rule": "refined_grain",
-        "food": "jasmine_rice"
-      },
-      {
         "rule": "ultra_processed",
         "food": "cornstarch"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "jasmine_rice"
       },
       {
         "rule": "fried_cooking"
@@ -156,15 +156,15 @@
         "hint": "omit_sugar"
       },
       {
+        "kind": "omit",
+        "fromFood": "cornstarch",
+        "hint": "omit_ultra_processed"
+      },
+      {
         "kind": "replace",
         "fromFood": "jasmine_rice",
         "toFood": "brown_rice",
         "hint": "swap_whole_grain"
-      },
-      {
-        "kind": "omit",
-        "fromFood": "cornstarch",
-        "hint": "omit_ultra_processed"
       },
       {
         "kind": "method",

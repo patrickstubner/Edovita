@@ -779,6 +779,7 @@
   "ai.rule.sweetened_drink": "gesüsstes oder stark verarbeitetes Getränk",
   "ai.rule.fried_cooking": "scharf gebraten oder frittiert",
   "ai.rule.processed_meat": "verarbeitetes Fleisch",
+  "ai.rule.cured_smoked_fish": "geräucherter oder gepökelter Fisch",
   "ai.rule.ultra_processed": "stark verarbeitete Zutat",
   "ai.rule.refined_grain": "raffiniertes Getreide oder Stärke",
   "ai.rule.high_gi_starch": "Stärke mit höherem glykämischem Index",

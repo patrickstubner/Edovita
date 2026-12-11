@@ -125,12 +125,12 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "added_sugar",
-        "food": "maple_syrup"
-      },
-      {
         "rule": "high_gi_starch",
         "food": "potato"
+      },
+      {
+        "rule": "added_sugar",
+        "food": "maple_syrup"
       },
       {
         "rule": "fried_cooking"
@@ -138,15 +138,15 @@
     ],
     "changes": [
       {
-        "kind": "omit",
-        "fromFood": "maple_syrup",
-        "hint": "omit_sugar"
-      },
-      {
         "kind": "replace",
         "fromFood": "potato",
         "toFood": "sweet_potato",
         "hint": "swap_low_gi"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "maple_syrup",
+        "hint": "omit_sugar"
       },
       {
         "kind": "method",

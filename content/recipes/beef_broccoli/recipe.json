@@ -112,15 +112,47 @@
         "food": "beef_steak"
       },
       {
-        "rule": "refined_grain",
-        "food": "jasmine_rice"
-      },
-      {
         "rule": "ultra_processed",
         "food": "oyster_sauce"
       },
       {
+        "rule": "ultra_processed",
+        "food": "cornstarch"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "jasmine_rice"
+      },
+      {
         "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "beef_steak",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "oyster_sauce",
+        "hint": "omit_ultra_processed"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "cornstarch",
+        "hint": "omit_ultra_processed"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "jasmine_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
       }
     ]
   },

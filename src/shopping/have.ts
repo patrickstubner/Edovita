@@ -1,6 +1,7 @@
 import { getRecipe } from '../catalog/index.ts';
 import {
   adaptQuantifiedIngredients,
+  adaptableAntiInflammatoryChanges,
   canAdaptForAntiInflammatory,
   coerceQtyHave,
   computeEffectiveNeed,
@@ -321,10 +322,13 @@ export function buildSourceSummary(
         continue;
       }
       const factor = pitem.portions / recipe.servings;
+      const adaptableChanges = adaptableAntiInflammatoryChanges(recipe);
+      const isAdapted =
+        pitem.variant === 'anti_inflammatory' && adaptableChanges !== undefined;
       const ingredients = adaptQuantifiedIngredients(
         recipe.ingredients,
-        recipe.antiInflammatory?.changes,
-        pitem.variant,
+        adaptableChanges,
+        isAdapted ? 'anti_inflammatory' : 'original',
       );
       let matched = false;
       let total = 0;
@@ -346,9 +350,7 @@ export function buildSourceSummary(
         when: options.formatWhen
           ? options.formatWhen(pitem.date, pitem.slot)
           : undefined,
-        ...(pitem.variant === 'anti_inflammatory'
-          ? { variant: 'anti_inflammatory' as const }
-          : {}),
+        ...(isAdapted ? { variant: 'anti_inflammatory' as const } : {}),
       });
       seenInPlan.add(pitem.recipeId);
     }
@@ -384,7 +386,7 @@ export function buildSourceSummary(
     if (amount === null && recipe) {
       const ingredients = adaptQuantifiedIngredients(
         recipe.ingredients,
-        recipe.antiInflammatory?.changes,
+        adaptableAntiInflammatoryChanges(recipe),
         extraAdapted ? 'anti_inflammatory' : undefined,
       );
       const ing = ingredients.find(

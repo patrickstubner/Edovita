@@ -157,7 +157,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(ingList).toHaveTextContent(/jasmine rice/i);
   });
 
-  it('shows status notes without a switch on fits and not_suitable recipes in German', async () => {
+  it('shows status notes without a switch on fits and shows change hints directly on not_suitable recipes in German', async () => {
     const storage = createMemoryStorage();
     window.location.hash = '#/rezept/lentil_curry';
     render(<App navigatorLanguages={['de-CH']} storage={storage} />);
@@ -167,6 +167,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     ).toBeInTheDocument();
     expect(screen.getByTestId('ai-detail-badge')).toHaveTextContent('Passt');
     expect(screen.queryByTestId('ai-detail-switch')).toBeNull();
+    expect(screen.queryByTestId('ai-change-hints')).toBeNull();
     expect(screen.getByTestId('ai-status-note')).toHaveTextContent(
       /ohne Anpassungen/i,
     );
@@ -184,6 +185,11 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(screen.getByTestId('ai-status-note')).toHaveTextContent(
       /passt nicht gut/i,
     );
+    const phoHints = screen.getByTestId('ai-change-hints');
+    expect(phoHints).toBeInTheDocument();
+    expect(phoHints).toHaveTextContent(/Zucker/i);
+    expect(phoHints).toHaveTextContent(/Sobanudeln/i);
+    expect(phoHints).toHaveTextContent(/Pouletbrust/i);
   });
 
   it('stores adapted variant in the plan, labels it clearly, and builds shopping list with adapted ingredients and labels', async () => {

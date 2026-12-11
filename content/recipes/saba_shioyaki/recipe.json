@@ -101,25 +101,25 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "added_sugar",
-        "food": "sugar"
-      },
-      {
         "rule": "refined_grain",
         "food": "sushi_rice"
+      },
+      {
+        "rule": "added_sugar",
+        "food": "sugar"
       }
     ],
     "changes": [
-      {
-        "kind": "omit",
-        "fromFood": "sugar",
-        "hint": "omit_sugar"
-      },
       {
         "kind": "replace",
         "fromFood": "sushi_rice",
         "toFood": "brown_rice",
         "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
       }
     ]
   },

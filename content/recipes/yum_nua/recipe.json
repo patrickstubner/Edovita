@@ -128,6 +128,25 @@
         "rule": "refined_grain",
         "food": "jasmine_rice"
       }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "beef_steak",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "jasmine_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      }
     ]
   },
   "review": {

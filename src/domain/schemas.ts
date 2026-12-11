@@ -393,18 +393,22 @@ export const antiInflammatoryInfoSchema = z
   })
   .superRefine((data, ctx) => {
     const changeCount = data.changes?.length ?? 0;
-    if (data.status === 'fits_with_changes' && changeCount === 0) {
+    if (
+      (data.status === 'fits_with_changes' ||
+        data.status === 'not_suitable') &&
+      changeCount === 0
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['changes'],
-        message: 'fits_with_changes requires at least one concrete change.',
+        message: `${data.status} requires at least one concrete change hint.`,
       });
     }
-    if (data.status !== 'fits_with_changes' && changeCount > 0) {
+    if (data.status === 'fits' && changeCount > 0) {
       ctx.addIssue({
         code: 'custom',
         path: ['changes'],
-        message: 'Only fits_with_changes recipes may declare changes.',
+        message: 'fits recipes must not declare changes.',
       });
     }
   });

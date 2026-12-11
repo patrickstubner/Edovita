@@ -114,6 +114,10 @@
       {
         "rule": "high_gi_starch",
         "food": "potato"
+      },
+      {
+        "rule": "cured_smoked_fish",
+        "food": "trout_smoked"
       }
     ],
     "changes": [
@@ -122,6 +126,12 @@
         "fromFood": "potato",
         "toFood": "sweet_potato",
         "hint": "swap_low_gi"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "trout_smoked",
+        "toFood": "salmon",
+        "hint": "swap_less_processed"
       }
     ]
   },

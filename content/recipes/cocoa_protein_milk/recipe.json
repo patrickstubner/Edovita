@@ -61,11 +61,8 @@
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
   "antiInflammatory": {
-    "status": "not_suitable",
+    "status": "fits_with_changes",
     "reasons": [
-      {
-        "rule": "sweetened_drink"
-      },
       {
         "rule": "ultra_processed",
         "food": "whey_protein"
@@ -73,6 +70,20 @@
       {
         "rule": "added_sugar",
         "food": "honey"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "whey_protein",
+        "toFood": "skyr",
+        "amountFactor": 4,
+        "hint": "swap_plain_yogurt"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "honey",
+        "hint": "omit_sugar"
       }
     ]
   },

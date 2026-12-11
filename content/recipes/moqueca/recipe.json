@@ -122,26 +122,26 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "refined_grain",
-        "food": "basmati_rice"
-      },
-      {
         "rule": "saturated_fat",
         "food": "dende_oil"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "basmati_rice"
       }
     ],
     "changes": [
       {
         "kind": "replace",
-        "fromFood": "basmati_rice",
-        "toFood": "brown_rice",
-        "hint": "swap_whole_grain"
-      },
-      {
-        "kind": "replace",
         "fromFood": "dende_oil",
         "toFood": "olive_oil",
         "hint": "swap_healthy_fat"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "basmati_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
       }
     ]
   },

@@ -109,16 +109,36 @@
     "status": "not_suitable",
     "reasons": [
       {
-        "rule": "processed_meat",
-        "food": "ham_cooked"
-      },
-      {
         "rule": "refined_grain",
         "food": "pasta"
       },
       {
         "rule": "high_gi_starch",
         "food": "potato"
+      },
+      {
+        "rule": "processed_meat",
+        "food": "ham_cooked"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "pasta",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "potato",
+        "toFood": "sweet_potato",
+        "hint": "swap_low_gi"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "ham_cooked",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
       }
     ]
   },

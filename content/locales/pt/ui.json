@@ -779,6 +779,7 @@
   "ai.rule.sweetened_drink": "bebida adoçada ou processada",
   "ai.rule.fried_cooking": "preparo frito",
   "ai.rule.processed_meat": "carne processada",
+  "ai.rule.cured_smoked_fish": "peixe defumado ou salgado",
   "ai.rule.ultra_processed": "ingrediente ultraprocessado",
   "ai.rule.refined_grain": "grão ou amido refinado",
   "ai.rule.high_gi_starch": "amido de índice glicêmico mais alto",

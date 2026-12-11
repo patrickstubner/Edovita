@@ -26,6 +26,8 @@ export interface AntiInflammatoryPanelProps {
  * - Reasons list (which ingredient, which rule)
  * - For "fits_with_changes": an accessible switch that toggles the adapted
  *   ingredient list and reveals concrete change hints.
+ * - For "not_suitable": shows the status note and concrete change hints
+ *   directly (independent of any switch).
  */
 export function AntiInflammatoryPanel({
   status,
@@ -45,6 +47,9 @@ export function AntiInflammatoryPanel({
   onOpenInfo,
 }: AntiInflammatoryPanelProps) {
   const canAdapt = status === 'fits_with_changes' && changeHints.length > 0;
+  const showHints =
+    changeHints.length > 0 &&
+    ((canAdapt && adaptedMode) || status === 'not_suitable');
 
   return (
     <section
@@ -105,7 +110,7 @@ export function AntiInflammatoryPanel({
         </p>
       ) : null}
 
-      {canAdapt && adaptedMode ? (
+      {showHints ? (
         <div
           className="edo-banner edo-ai-hints"
           role="region"

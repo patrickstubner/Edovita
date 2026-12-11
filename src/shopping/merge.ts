@@ -2,6 +2,7 @@ import { getFood } from '../catalog/index.ts';
 import {
   FOOD_ID_RE,
   adaptIngredientsForAntiInflammatory,
+  adaptableAntiInflammatoryChanges,
   asFoodId,
   isSafeRecordKey,
   mergeRecipeIntoShoppingList,
@@ -83,12 +84,16 @@ export function addRecipe(
   variant?: RecipeVariant,
 ): ShoppingItem[] {
   const scaled = scaleIngredients(recipe, servings);
+  const adaptableChanges = adaptableAntiInflammatoryChanges(recipe);
+  const effectiveVariant: RecipeVariant | undefined =
+    variant === 'anti_inflammatory' && adaptableChanges !== undefined
+      ? 'anti_inflammatory'
+      : variant === 'original'
+        ? 'original'
+        : undefined;
   const ingredients =
-    variant === 'anti_inflammatory'
-      ? adaptIngredientsForAntiInflammatory(
-          scaled,
-          recipe.antiInflammatory?.changes,
-        )
+    effectiveVariant === 'anti_inflammatory'
+      ? adaptIngredientsForAntiInflammatory(scaled, adaptableChanges)
       : scaled;
   return mergeRecipeIntoShoppingList(
     list,
@@ -96,7 +101,7 @@ export function addRecipe(
     ingredients,
     nowIso,
     'extra',
-    variant,
+    effectiveVariant,
   );
 }
 

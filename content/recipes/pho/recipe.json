@@ -155,16 +155,35 @@
     "status": "not_suitable",
     "reasons": [
       {
-        "rule": "red_meat",
-        "food": "beef_sirloin"
+        "rule": "added_sugar",
+        "food": "sugar"
       },
       {
         "rule": "refined_grain",
         "food": "rice_noodles"
       },
       {
-        "rule": "added_sugar",
-        "food": "sugar"
+        "rule": "red_meat",
+        "food": "beef_sirloin"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "rice_noodles",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "beef_sirloin",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
       }
     ]
   },

@@ -5,6 +5,7 @@ import { foodName, getRecipe, getRecipeTitle, listFoods, listRecipes } from '../
 import { Icon, Screen } from '../components/index.ts';
 import {
   SHARE_IMPORT_ROUTE,
+  adaptableAntiInflammatoryChanges,
   aggregateSharedMealQuantities,
   normalizeRecipeVariant,
   parseIsoDateLocal,
@@ -64,6 +65,7 @@ function catalogForShare(): SharedMealCatalog {
   }
   const recipes: Record<string, CatalogRecipeQuantities> = Object.create(null);
   for (const recipe of listRecipes()) {
+    const adaptableChanges = adaptableAntiInflammatoryChanges(recipe);
     recipes[recipe.id] = {
       servings: recipe.servings,
       ingredients: recipe.ingredients.map((ingredient) => ({
@@ -71,8 +73,8 @@ function catalogForShare(): SharedMealCatalog {
         amount: ingredient.amount,
         unit: ingredient.unit,
       })),
-      ...(recipe.antiInflammatory?.changes
-        ? { antiInflammatoryChanges: recipe.antiInflammatory.changes }
+      ...(adaptableChanges
+        ? { antiInflammatoryChanges: adaptableChanges }
         : {}),
     };
   }

@@ -779,6 +779,7 @@
   "ai.rule.sweetened_drink": "甘い飲み物・加工飲料",
   "ai.rule.fried_cooking": "揚げ・高温での炒め調理",
   "ai.rule.processed_meat": "加工肉",
+  "ai.rule.cured_smoked_fish": "燻製または塩漬けの魚",
   "ai.rule.ultra_processed": "超加工食材",
   "ai.rule.refined_grain": "精製穀物・精製でんぷん",
   "ai.rule.high_gi_starch": "高GIのでんぷん",

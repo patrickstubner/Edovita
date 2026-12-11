@@ -714,10 +714,10 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
       expect(ai).toBeDefined();
       expect(ai!.reasons.length).toBeGreaterThanOrEqual(1);
       counts[ai!.status] += 1;
-      if (ai!.status === 'fits_with_changes') {
-        expect((ai!.changes ?? []).length).toBeGreaterThanOrEqual(1);
-      } else {
+      if (ai!.status === 'fits') {
         expect(ai!.changes ?? []).toHaveLength(0);
+      } else {
+        expect((ai!.changes ?? []).length).toBeGreaterThanOrEqual(1);
       }
     }
     expect(counts.fits).toBeGreaterThan(0);
@@ -779,5 +779,197 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
     expect(
       emptyReport.errors.some((e) => e.includes('antiInflammatory.changes')),
     ).toBe(true);
+
+    // Negative: not_suitable without changes breaks content:check
+    const emptyNotSuitable = cloneBundle(base);
+    const pho = emptyNotSuitable.recipes.find(
+      (entry) => entry.folderName === 'pho',
+    )!;
+    (
+      pho.recipe as {
+        antiInflammatory: { changes: unknown[] };
+      }
+    ).antiInflammatory.changes = [];
+    const notSuitableReport = validateContentBundle(emptyNotSuitable);
+    expect(notSuitableReport.ok).toBe(false);
+    expect(
+      notSuitableReport.errors.some((e) =>
+        e.includes('antiInflammatory.changes'),
+      ),
+    ).toBe(true);
+  });
+
+  it('enforces consistent anti-inflammatory treatment for every flagged food across all 200 recipes', () => {
+    const report = validateContentBundle(loadRawContentBundle());
+    expect(report.ok).toBe(true);
+    const recipes = report.validated!.recipes.map((entry) => entry.recipe);
+    const byId = new Map(recipes.map((r) => [r.id as string, r]));
+    const violations: string[] = [];
+
+    const isNegativeRule = (rule: string): boolean =>
+      !rule.startsWith('recommended_');
+
+    // Collect every flagged food's canonical (rule, change signature) across all recipes
+    const foodRule = new Map<string, string>();
+    const foodChange = new Map<string, string>();
+
+    const serializeChange = (c: {
+      readonly kind: string;
+      readonly toFood?: string;
+      readonly toUnit?: string;
+      readonly amountFactor?: number;
+      readonly hint: string;
+    }): string =>
+      JSON.stringify({
+        kind: c.kind,
+        toFood: c.toFood ?? null,
+        toUnit: c.toUnit ?? null,
+        amountFactor: c.amountFactor ?? null,
+        hint: c.hint,
+      });
+
+    for (const recipe of recipes) {
+      const ai = recipe.antiInflammatory!;
+      const negReasons = ai.reasons.filter((r) => isNegativeRule(r.rule));
+      const changeByFrom = new Map(
+        (ai.changes ?? [])
+          .filter((c) => c.fromFood !== undefined)
+          .map((c) => [c.fromFood as string, c]),
+      );
+
+      for (const reason of negReasons) {
+        if (!reason.food) continue;
+        const fid = reason.food as string;
+        const prevRule = foodRule.get(fid);
+        if (prevRule !== undefined && reason.rule !== prevRule) {
+          violations.push(
+            `${recipe.id}: food "${fid}" rule mismatch (${reason.rule} vs ${prevRule})`,
+          );
+        } else if (prevRule === undefined) {
+          foodRule.set(fid, reason.rule);
+        }
+
+        const ch = changeByFrom.get(fid);
+        if (!ch) {
+          violations.push(
+            `${recipe.id}: flagged food "${fid}" must declare a concrete change`,
+          );
+          continue;
+        }
+        const sig = serializeChange(ch);
+        const prevSig = foodChange.get(fid);
+        if (prevSig !== undefined && sig !== prevSig) {
+          violations.push(
+            `${recipe.id}: food "${fid}" change mismatch (${sig} vs ${prevSig})`,
+          );
+        } else if (prevSig === undefined) {
+          foodChange.set(fid, sig);
+        }
+      }
+    }
+
+    // Verify every recipe applies the exact same rule, change, and status derivation
+    for (const recipe of recipes) {
+      const ai = recipe.antiInflammatory!;
+      const negReasons = ai.reasons.filter((r) => isNegativeRule(r.rule));
+      const negByFood = new Map(
+        negReasons
+          .filter((r) => r.food !== undefined)
+          .map((r) => [r.food as string, r.rule]),
+      );
+      const changeByFrom = new Map(
+        (ai.changes ?? [])
+          .filter((c) => c.fromFood !== undefined)
+          .map((c) => [c.fromFood as string, c]),
+      );
+
+      const uniqueIngredients = new Set(
+        recipe.ingredients.map((i) => i.food as string),
+      );
+      for (const fid of uniqueIngredients) {
+        const expectedRule = foodRule.get(fid);
+        if (expectedRule !== undefined) {
+          if (negByFood.get(fid) !== expectedRule) {
+            violations.push(
+              `${recipe.id}: contains flagged food "${fid}" and must flag it with "${expectedRule}"`,
+            );
+          }
+          const ch = changeByFrom.get(fid);
+          if (!ch) {
+            violations.push(
+              `${recipe.id}: contains flagged food "${fid}" and must include its change`,
+            );
+          } else if (serializeChange(ch) !== foodChange.get(fid)) {
+            violations.push(
+              `${recipe.id}: food "${fid}" change differs from canonical treatment`,
+            );
+          }
+        }
+      }
+
+      // fried_cooking reason <-> method change 1:1
+      const hasFried = negReasons.some((r) => r.rule === 'fried_cooking');
+      const methodChanges = (ai.changes ?? []).filter(
+        (c) => c.kind === 'method',
+      );
+      if (methodChanges.length !== (hasFried ? 1 : 0)) {
+        violations.push(
+          `${recipe.id}: fried_cooking must match method change count`,
+        );
+      }
+
+      // Consistent status derivation from negative reasons
+      const hasProcessedMeat = negReasons.some(
+        (r) => r.rule === 'processed_meat',
+      );
+      const hasRedMeat = negReasons.some((r) => r.rule === 'red_meat');
+      const expectedStatus =
+        negReasons.length === 0
+          ? 'fits'
+          : hasProcessedMeat ||
+              negReasons.length >= 4 ||
+              (hasRedMeat && negReasons.length >= 3)
+            ? 'not_suitable'
+            : 'fits_with_changes';
+      if (ai.status !== expectedStatus) {
+        violations.push(
+          `${recipe.id}: expected ${expectedStatus} (got ${ai.status}) for reasons ${JSON.stringify(negReasons)}`,
+        );
+      }
+    }
+
+    expect(violations).toEqual([]);
+
+    // Spot-check previously inconsistent pairs and cured/smoked fish + plain whey protein
+    for (const id of [
+      'crepioca_chicken',
+      'tapioca_egg_cheese',
+      'edamame_hummus',
+      'tuna_rice_cakes',
+      'skyr_berry_bowl',
+      'skyr_berry_bark',
+      'thai_curry',
+      'ca_kho',
+      'beef_fajita_bowl',
+      'beef_kofta_yogurt',
+      'beef_steak_vegetables',
+      'smoked_salmon_bread',
+      'salmon_cucumber_bites',
+      'trout_potato_salad',
+      'bacalhau_grao',
+      'banana_protein_shake',
+      'cocoa_protein_milk',
+      'protein_energy_balls',
+    ]) {
+      const recipe = byId.get(id);
+      expect(recipe).toBeDefined();
+      expect(recipe!.antiInflammatory!.status).toBe('fits_with_changes');
+    }
+
+    // Cured/smoked fish is never classified as "fits"
+    for (const curedFish of ['smoked_salmon', 'trout_smoked', 'salt_cod']) {
+      expect(foodRule.get(curedFish)).toBe('cured_smoked_fish');
+    }
+    expect(foodRule.get('whey_protein')).toBe('ultra_processed');
   });
 });

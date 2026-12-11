@@ -75,6 +75,14 @@
         "rule": "processed_meat",
         "food": "bundnerfleisch"
       }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "bundnerfleisch",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      }
     ]
   },
   "review": {

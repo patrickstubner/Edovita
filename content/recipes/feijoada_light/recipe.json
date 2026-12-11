@@ -112,28 +112,28 @@
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
   "antiInflammatory": {
-    "status": "fits_with_changes",
+    "status": "not_suitable",
     "reasons": [
-      {
-        "rule": "processed_meat",
-        "food": "chorizo"
-      },
       {
         "rule": "red_meat",
         "food": "pork_tenderloin"
+      },
+      {
+        "rule": "processed_meat",
+        "food": "chorizo"
       }
     ],
     "changes": [
-      {
-        "kind": "omit",
-        "fromFood": "chorizo",
-        "hint": "omit_processed_meat"
-      },
       {
         "kind": "replace",
         "fromFood": "pork_tenderloin",
         "toFood": "chicken_thigh",
         "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "chorizo",
+        "hint": "omit_processed_meat"
       }
     ]
   },

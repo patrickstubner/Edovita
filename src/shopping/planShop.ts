@@ -2,6 +2,7 @@ import { getRecipe, listFoods, listRecipes } from '../catalog/index.ts';
 import {
   SHOP_STATES,
   adaptQuantifiedIngredients,
+  adaptableAntiInflammatoryChanges,
   coercePlanPortions,
   isSafeRecordKey,
   newPlanItemId,
@@ -61,11 +62,13 @@ export function ingsForPlanEntry(
     return [];
   }
   const factor = entry.portions / recipe.servings;
-  const isAdapted = entry.variant === 'anti_inflammatory';
+  const adaptableChanges = adaptableAntiInflammatoryChanges(recipe);
+  const isAdapted =
+    entry.variant === 'anti_inflammatory' && adaptableChanges !== undefined;
   const ingredients = adaptQuantifiedIngredients(
     recipe.ingredients,
-    recipe.antiInflammatory?.changes,
-    entry.variant,
+    adaptableChanges,
+    isAdapted ? 'anti_inflammatory' : 'original',
   );
   const out: PlanIngredientEntry[] = [];
   for (const ing of ingredients) {

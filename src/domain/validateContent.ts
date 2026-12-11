@@ -364,10 +364,16 @@ export function validateContentBundle(
     if (recipe.antiInflammatory) {
       const recipeFoods = new Set(recipe.ingredients.map((ing) => ing.food));
       for (const reason of recipe.antiInflammatory.reasons) {
-        if (reason.food && !foodsById.has(reason.food)) {
-          errors.push(
-            `${rid}: antiInflammatory reason food "${reason.food}" is not in catalog`,
-          );
+        if (reason.food) {
+          if (!foodsById.has(reason.food)) {
+            errors.push(
+              `${rid}: antiInflammatory reason food "${reason.food}" is not in catalog`,
+            );
+          } else if (!recipeFoods.has(reason.food)) {
+            errors.push(
+              `${rid}: antiInflammatory reason food "${reason.food}" is not an ingredient of this recipe`,
+            );
+          }
         }
       }
       for (const change of recipe.antiInflammatory.changes ?? []) {

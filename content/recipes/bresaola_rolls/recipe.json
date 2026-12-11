@@ -83,6 +83,14 @@
         "rule": "processed_meat",
         "food": "bresaola"
       }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "bresaola",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      }
     ]
   },
   "review": {

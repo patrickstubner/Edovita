@@ -133,7 +133,7 @@
       {
         "kind": "replace",
         "fromFood": "pasta",
-        "toFood": "pearl_barley",
+        "toFood": "soba_noodles",
         "hint": "swap_whole_grain"
       }
     ]

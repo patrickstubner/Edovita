@@ -779,6 +779,7 @@
   "ai.rule.sweetened_drink": "bevanda zuccherata o trasformata",
   "ai.rule.fried_cooking": "cottura fritta o ad alta temperatura",
   "ai.rule.processed_meat": "carne lavorata",
+  "ai.rule.cured_smoked_fish": "pesce affumicato o sotto sale",
   "ai.rule.ultra_processed": "ingrediente ultra-processato",
   "ai.rule.refined_grain": "cereale o amido raffinato",
   "ai.rule.high_gi_starch": "amido ad alto indice glicemico",

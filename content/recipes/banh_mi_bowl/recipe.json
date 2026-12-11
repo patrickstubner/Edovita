@@ -133,6 +133,29 @@
       {
         "rule": "fried_cooking"
       }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "pork_tenderloin",
+        "toFood": "chicken_thigh",
+        "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "jasmine_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
     ]
   },
   "review": {

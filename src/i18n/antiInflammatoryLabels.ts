@@ -31,6 +31,7 @@ export const ANTI_INFLAMMATORY_RULE_KEYS = {
   sweetened_drink: 'ai.rule.sweetened_drink',
   fried_cooking: 'ai.rule.fried_cooking',
   processed_meat: 'ai.rule.processed_meat',
+  cured_smoked_fish: 'ai.rule.cured_smoked_fish',
   ultra_processed: 'ai.rule.ultra_processed',
   refined_grain: 'ai.rule.refined_grain',
   high_gi_starch: 'ai.rule.high_gi_starch',

@@ -138,25 +138,28 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "refined_grain",
-        "food": "sushi_rice"
-      },
-      {
         "rule": "ultra_processed",
         "food": "gochujang"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "sushi_rice"
       }
     ],
     "changes": [
       {
         "kind": "replace",
+        "fromFood": "gochujang",
+        "toFood": "chili_flakes",
+        "toUnit": "tsp",
+        "amountFactor": 0.5,
+        "hint": "swap_less_processed"
+      },
+      {
+        "kind": "replace",
         "fromFood": "sushi_rice",
         "toFood": "brown_rice",
         "hint": "swap_whole_grain"
-      },
-      {
-        "kind": "omit",
-        "fromFood": "gochujang",
-        "hint": "omit_ultra_processed"
       }
     ]
   },

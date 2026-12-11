@@ -31,7 +31,7 @@ export function isRecipeVariant(value: unknown): value is RecipeVariant {
   return value === 'original' || value === 'anti_inflammatory';
 }
 
-/** True when a recipe declares concrete anti-inflammatory substitutions. */
+/** True when a recipe declares concrete anti-inflammatory substitutions for an adapted variant. */
 export function canAdaptForAntiInflammatory(
   recipe: { readonly antiInflammatory?: AntiInflammatoryInfo } | undefined,
 ): boolean {
@@ -39,6 +39,19 @@ export function canAdaptForAntiInflammatory(
     recipe?.antiInflammatory?.status === 'fits_with_changes' &&
     (recipe.antiInflammatory.changes?.length ?? 0) > 0
   );
+}
+
+/**
+ * Returns a recipe's substitution list only when it supports an adapted variant
+ * (`fits_with_changes`). Change hints on `not_suitable` recipes are informational
+ * and must not be applied to shopping lists or shared-meal quantities.
+ */
+export function adaptableAntiInflammatoryChanges(
+  recipe: { readonly antiInflammatory?: AntiInflammatoryInfo } | undefined,
+): readonly AntiInflammatoryChange[] | undefined {
+  return canAdaptForAntiInflammatory(recipe)
+    ? recipe?.antiInflammatory?.changes
+    : undefined;
 }
 
 /** Resolves an optional variant to `'original'` when absent or not applicable. */

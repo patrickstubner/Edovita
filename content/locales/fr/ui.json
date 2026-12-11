@@ -779,6 +779,7 @@
   "ai.rule.sweetened_drink": "boisson sucrée ou transformée",
   "ai.rule.fried_cooking": "cuisson frite ou saisie à feu vif",
   "ai.rule.processed_meat": "viande transformée",
+  "ai.rule.cured_smoked_fish": "poisson fumé ou salé",
   "ai.rule.ultra_processed": "ingrédient ultra-transformé",
   "ai.rule.refined_grain": "céréale ou féculent raffiné",
   "ai.rule.high_gi_starch": "féculent à index glycémique élevé",

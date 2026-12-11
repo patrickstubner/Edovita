@@ -1,4 +1,7 @@
-import { adaptQuantifiedIngredients } from './antiInflammatory.ts';
+import {
+  adaptQuantifiedIngredients,
+  adaptableAntiInflammatoryChanges,
+} from './antiInflammatory.ts';
 import { coerceQtyHave } from './coerce.ts';
 import {
   PLAN_EXPORT_KIND,
@@ -178,11 +181,13 @@ export function refreshPlanQuantitiesInDomain(
       continue;
     }
     const factor = entry.portions / recipe.servings;
-    const isAdapted = entry.variant === 'anti_inflammatory';
+    const adaptableChanges = adaptableAntiInflammatoryChanges(recipe);
+    const isAdapted =
+      entry.variant === 'anti_inflammatory' && adaptableChanges !== undefined;
     const ingredients = adaptQuantifiedIngredients(
       recipe.ingredients,
-      recipe.antiInflammatory?.changes,
-      entry.variant,
+      adaptableChanges,
+      isAdapted ? 'anti_inflammatory' : 'original',
     );
 
     for (const ing of ingredients) {

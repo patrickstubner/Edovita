@@ -138,27 +138,27 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "refined_grain",
-        "food": "basmati_rice"
-      },
-      {
         "rule": "saturated_fat",
         "food": "cooking_cream"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "basmati_rice"
       }
     ],
     "changes": [
-      {
-        "kind": "replace",
-        "fromFood": "basmati_rice",
-        "toFood": "brown_rice",
-        "hint": "swap_whole_grain"
-      },
       {
         "kind": "replace",
         "fromFood": "cooking_cream",
         "toFood": "greek_yogurt",
         "toUnit": "g",
         "hint": "swap_plain_yogurt"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "basmati_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
       }
     ]
   },

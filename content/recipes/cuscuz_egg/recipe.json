@@ -74,7 +74,7 @@
   },
   "image": "cuscuz_egg",
   "antiInflammatory": {
-    "status": "not_suitable",
+    "status": "fits_with_changes",
     "reasons": [
       {
         "rule": "refined_grain",
@@ -86,6 +86,24 @@
       },
       {
         "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "flocao",
+        "toFood": "quinoa",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "butter",
+        "toFood": "olive_oil",
+        "hint": "swap_healthy_fat"
+      },
+      {
+        "kind": "method",
+        "hint": "poach_instead_of_frying"
       }
     ]
   },

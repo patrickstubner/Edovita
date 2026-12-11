@@ -3,6 +3,7 @@ import {
   SHARE_IMPORT_ROUTE,
   adaptIngredientsForAntiInflammatory,
   adaptQuantifiedIngredients,
+  adaptableAntiInflammatoryChanges,
   aggregateSharedMealQuantities,
   antiInflammatoryInfoSchema,
   applyReceivedShare,
@@ -224,6 +225,45 @@ describe('anti-inflammatory domain logic', () => {
             fromFood: 'jasmine_rice',
             toFood: 'brown_rice',
             hint: 'swap_whole_grain',
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    // not_suitable with concrete change hints is accepted; without changes is rejected
+    expect(
+      antiInflammatoryInfoSchema.safeParse({
+        status: 'not_suitable',
+        reasons: [{ rule: 'processed_meat', food: 'bresaola' }],
+        changes: [
+          {
+            kind: 'replace',
+            fromFood: 'bresaola',
+            toFood: 'chicken_breast',
+            hint: 'swap_processed_meat',
+          },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      antiInflammatoryInfoSchema.safeParse({
+        status: 'not_suitable',
+        reasons: [{ rule: 'processed_meat', food: 'bresaola' }],
+      }).success,
+    ).toBe(false);
+
+    // cured_smoked_fish rule is accepted
+    expect(
+      antiInflammatoryInfoSchema.safeParse({
+        status: 'fits_with_changes',
+        reasons: [{ rule: 'cured_smoked_fish', food: 'smoked_salmon' }],
+        changes: [
+          {
+            kind: 'replace',
+            fromFood: 'smoked_salmon',
+            toFood: 'salmon',
+            hint: 'swap_less_processed',
           },
         ],
       }).success,
@@ -647,5 +687,56 @@ describe('anti-inflammatory domain logic', () => {
     expect(
       received.items.find((i) => i.food === 'brown_rice')?.variant,
     ).toBe('anti_inflammatory');
+  });
+
+  it('does not apply change hints from not_suitable recipes to shopping lists', () => {
+    const now = new Date(2026, 11, 11, 10, 0, 0);
+    const today = '2026-12-11';
+    const base = makeAdaptableRecipe();
+    const notSuitableRecipe: Recipe = {
+      ...base,
+      id: asRecipeId('pho'),
+      antiInflammatory: {
+        status: 'not_suitable',
+        reasons: [{ rule: 'refined_grain', food: asFoodId('jasmine_rice') }],
+        changes: [
+          {
+            kind: 'replace',
+            fromFood: asFoodId('jasmine_rice'),
+            toFood: asFoodId('brown_rice'),
+            hint: 'swap_whole_grain',
+          },
+        ],
+      },
+    };
+
+    expect(adaptableAntiInflammatoryChanges(base)).toBeDefined();
+    expect(adaptableAntiInflammatoryChanges(notSuitableRecipe)).toBeUndefined();
+
+    const plan: MealPlan = {
+      days: 7,
+      items: [
+        {
+          id: 'p_not_suit',
+          date: today,
+          slot: 'dinner',
+          recipeId: asRecipeId('pho'),
+          portions: 2,
+          variant: 'anti_inflammatory',
+        },
+      ],
+    };
+    const items = refreshPlanQuantitiesInDomain(
+      [],
+      plan,
+      (id) => (id === 'pho' ? notSuitableRecipe : undefined),
+      now,
+    );
+    expect(items.map((i) => i.food).sort()).toEqual([
+      'chicken_breast',
+      'jasmine_rice',
+      'sugar',
+    ]);
+    expect(items.every((i) => i.variant === undefined)).toBe(true);
   });
 });

@@ -79,11 +79,19 @@
   },
   "image": "tuna_rice_cakes",
   "antiInflammatory": {
-    "status": "not_suitable",
+    "status": "fits_with_changes",
     "reasons": [
       {
         "rule": "ultra_processed",
         "food": "rice_cakes"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "rice_cakes",
+        "toFood": "crispbread",
+        "hint": "swap_whole_grain"
       }
     ]
   },

@@ -118,12 +118,12 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "added_sugar",
-        "food": "maple_syrup"
-      },
-      {
         "rule": "ultra_processed",
         "food": "gochujang"
+      },
+      {
+        "rule": "added_sugar",
+        "food": "maple_syrup"
       },
       {
         "rule": "fried_cooking"
@@ -131,17 +131,17 @@
     ],
     "changes": [
       {
-        "kind": "omit",
-        "fromFood": "maple_syrup",
-        "hint": "omit_sugar"
-      },
-      {
         "kind": "replace",
         "fromFood": "gochujang",
         "toFood": "chili_flakes",
         "toUnit": "tsp",
         "amountFactor": 0.5,
         "hint": "swap_less_processed"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "maple_syrup",
+        "hint": "omit_sugar"
       },
       {
         "kind": "method",
