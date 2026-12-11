@@ -131,6 +131,15 @@
   opacity: 1;
 }
 
+.edo-shop-nm {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-inline-size: 0;
+  gap: 1px;
+  overflow: hidden;
+}
+
 .edo-shop-nm-col {
   display: flex;
   flex-direction: column;
@@ -140,15 +149,6 @@
 
 .edo-shop-nm-col > .edo-shop-nm {
   inline-size: 100%;
-}
-
-.edo-shop-nm {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  min-inline-size: 0;
-  gap: 1px;
-  overflow: hidden;
 }
 
 .edo-shoprow-nm {
