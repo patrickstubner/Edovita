@@ -110,7 +110,9 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
 
     const ingList = screen.getByTestId('ingredient-list');
     expect(ingList).toHaveTextContent(/jasmine rice/i);
-    expect(ingList).toHaveTextContent(/\bsugar\b/i);
+    expect(screen.getByTestId('ingredient-sugar-8')).toHaveTextContent(
+      /sugar/i,
+    );
 
     // Turn switch ON: jasmine rice swaps to brown rice, sugar is omitted, change hints appear
     fireEvent.click(sw);

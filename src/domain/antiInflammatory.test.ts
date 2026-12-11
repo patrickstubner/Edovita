@@ -105,8 +105,8 @@ describe('anti-inflammatory domain logic', () => {
     expect(adapted[3]).toMatchObject({
       food: 'broccoli',
       scaledAmount: 300,
-      adapted: undefined,
     });
+    expect(adapted[3]?.adapted).toBeUndefined();
   });
 
   it('returns clean copies when no changes are provided', () => {
