@@ -730,7 +730,7 @@ describe('anti-inflammatory domain logic', () => {
       [],
       plan,
       (id) => (id === 'pho' ? notSuitableRecipe : undefined),
-      now,
+      { now, nowIso: '2026-12-11T10:00:00.000Z' },
     );
     expect(items.map((i) => i.food).sort()).toEqual([
       'chicken_breast',
