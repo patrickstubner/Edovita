@@ -83,7 +83,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     const visibleCards = screen
       .getByTestId('recipe-list')
       .querySelectorAll('article');
-    expect(visibleCards).toHaveLength(175);
+    expect(visibleCards).toHaveLength(179);
 
     // Pause chip restores all 200 recipes
     const pauseBtn = within(chip).getAllByRole('button')[0]!;
@@ -188,7 +188,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     const phoHints = screen.getByTestId('ai-change-hints');
     expect(phoHints).toBeInTheDocument();
     expect(phoHints).toHaveTextContent(/Zucker/i);
-    expect(phoHints).toHaveTextContent(/Sobanudeln/i);
+    expect(phoHints).toHaveTextContent(/Soba-Nudeln/i);
     expect(phoHints).toHaveTextContent(/Pouletbrust/i);
   });
 
