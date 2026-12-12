@@ -76,6 +76,14 @@ export {
 } from './filterLabels.ts';
 
 export {
+  ANTI_INFLAMMATORY_BADGE_KEYS,
+  ANTI_INFLAMMATORY_HINT_KEYS,
+  ANTI_INFLAMMATORY_RULE_KEYS,
+  formatAntiInflammatoryChange,
+  formatAntiInflammatoryReason,
+} from './antiInflammatoryLabels.ts';
+
+export {
   COUNTRY_LANG,
   PSEUDO_RTL_LANG,
   PSEUDO_RTL_META,

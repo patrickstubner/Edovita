@@ -89,7 +89,7 @@
       "kcal": 564,
       "fat": 15.6,
       "satFat": 4.7,
-      "carbs": 58.0,
+      "carbs": 58,
       "sugars": 3.6,
       "fiber": 6.8,
       "protein": 44.3,
@@ -103,6 +103,58 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "red_meat",
+        "food": "beef_steak"
+      },
+      {
+        "rule": "ultra_processed",
+        "food": "oyster_sauce"
+      },
+      {
+        "rule": "ultra_processed",
+        "food": "cornstarch"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "jasmine_rice"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "beef_steak",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "oyster_sauce",
+        "hint": "omit_ultra_processed"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "cornstarch",
+        "hint": "omit_ultra_processed"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "jasmine_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

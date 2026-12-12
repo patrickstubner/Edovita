@@ -60,7 +60,7 @@
     "values": {
       "kcal": 390,
       "fat": 7.6,
-      "satFat": 1.0,
+      "satFat": 1,
       "carbs": 48.2,
       "sugars": 29.9,
       "fiber": 8.3,
@@ -75,6 +75,19 @@
       "skyr"
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_whole_grain",
+        "food": "oats"
+      },
+      {
+        "rule": "recommended_fruit_yogurt",
+        "food": "berries"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

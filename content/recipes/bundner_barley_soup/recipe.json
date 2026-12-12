@@ -105,11 +105,11 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 424,
-      "fat": 9.0,
+      "fat": 9,
       "satFat": 3.3,
       "carbs": 50.2,
-      "sugars": 10.0,
-      "fiber": 14.0,
+      "sugars": 10,
+      "fiber": 14,
       "protein": 31.5,
       "salt": 7.1
     },
@@ -119,6 +119,44 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "processed_meat",
+        "food": "bundnerfleisch"
+      },
+      {
+        "rule": "processed_meat",
+        "food": "ham_cooked"
+      },
+      {
+        "rule": "saturated_fat",
+        "food": "cooking_cream"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "bundnerfleisch",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "ham_cooked",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "cooking_cream",
+        "toFood": "greek_yogurt",
+        "toUnit": "g",
+        "hint": "swap_plain_yogurt"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

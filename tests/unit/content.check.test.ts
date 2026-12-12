@@ -702,4 +702,313 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
       expect(parsed.success).toBe(false);
     }
   });
+
+  it('verifies antiInflammatory classification on all 200 recipes and rejects broken references', () => {
+    const base = loadRawContentBundle();
+    const report = validateContentBundle(base);
+    expect(report.ok).toBe(true);
+
+    const counts = { fits: 0, fits_with_changes: 0, not_suitable: 0 };
+    for (const entry of report.validated!.recipes) {
+      const ai = entry.recipe.antiInflammatory;
+      expect(ai).toBeDefined();
+      expect(ai!.reasons.length).toBeGreaterThanOrEqual(1);
+      counts[ai!.status] += 1;
+      if (ai!.status === 'fits') {
+        expect(ai!.changes ?? []).toHaveLength(0);
+      } else {
+        expect((ai!.changes ?? []).length).toBeGreaterThanOrEqual(1);
+      }
+    }
+    expect(counts.fits).toBeGreaterThan(0);
+    expect(counts.fits_with_changes).toBeGreaterThan(0);
+    expect(counts.not_suitable).toBeGreaterThan(0);
+    expect(counts.fits + counts.fits_with_changes + counts.not_suitable).toBe(
+      200,
+    );
+
+    // Negative: unknown toFood breaks content:check
+    const badToFood = cloneBundle(base);
+    const thai = badToFood.recipes.find(
+      (entry) => entry.folderName === 'thai_curry',
+    )!;
+    (
+      thai.recipe as {
+        antiInflammatory: {
+          changes: Array<{ kind: string; toFood?: string }>;
+        };
+      }
+    ).antiInflammatory.changes.find((c) => c.kind === 'replace')!.toFood =
+      'unknown_superfood';
+    const toFoodReport = validateContentBundle(badToFood);
+    expect(toFoodReport.ok).toBe(false);
+    expect(
+      toFoodReport.errors.some((e) => e.includes('unknown_superfood')),
+    ).toBe(true);
+
+    // Negative: fromFood not present in recipe ingredients breaks content:check
+    const badFromFood = cloneBundle(base);
+    const oven = badFromFood.recipes.find(
+      (entry) => entry.folderName === 'oven_salmon',
+    )!;
+    (
+      oven.recipe as {
+        antiInflammatory: {
+          changes: Array<{ fromFood?: string }>;
+        };
+      }
+    ).antiInflammatory.changes[0]!.fromFood = 'jasmine_rice';
+    const fromFoodReport = validateContentBundle(badFromFood);
+    expect(fromFoodReport.ok).toBe(false);
+    expect(
+      fromFoodReport.errors.some((e) => e.includes('not an ingredient')),
+    ).toBe(true);
+
+    // Negative: fits_with_changes with empty changes breaks content:check
+    const emptyChanges = cloneBundle(base);
+    const bircher = emptyChanges.recipes.find(
+      (entry) => entry.folderName === 'birchermuesli',
+    )!;
+    (
+      bircher.recipe as {
+        antiInflammatory: { changes: unknown[] };
+      }
+    ).antiInflammatory.changes = [];
+    const emptyReport = validateContentBundle(emptyChanges);
+    expect(emptyReport.ok).toBe(false);
+    expect(
+      emptyReport.errors.some((e) => e.includes('antiInflammatory.changes')),
+    ).toBe(true);
+
+    // Negative: not_suitable without changes breaks content:check
+    const emptyNotSuitable = cloneBundle(base);
+    const pho = emptyNotSuitable.recipes.find(
+      (entry) => entry.folderName === 'pho',
+    )!;
+    (
+      pho.recipe as {
+        antiInflammatory: { changes: unknown[] };
+      }
+    ).antiInflammatory.changes = [];
+    const notSuitableReport = validateContentBundle(emptyNotSuitable);
+    expect(notSuitableReport.ok).toBe(false);
+    expect(
+      notSuitableReport.errors.some((e) =>
+        e.includes('antiInflammatory.changes'),
+      ),
+    ).toBe(true);
+  });
+
+  it('enforces consistent anti-inflammatory treatment for every flagged food across all 200 recipes', () => {
+    const report = validateContentBundle(loadRawContentBundle());
+    expect(report.ok).toBe(true);
+    const recipes = report.validated!.recipes.map((entry) => entry.recipe);
+    const byId = new Map(recipes.map((r) => [r.id as string, r]));
+    const violations: string[] = [];
+
+    const isNegativeRule = (rule: string): boolean =>
+      !rule.startsWith('recommended_');
+
+    // Collect every flagged food's canonical (rule, change signature) across all recipes
+    const foodRule = new Map<string, string>();
+    const foodChange = new Map<string, string>();
+
+    const serializeChange = (c: {
+      readonly kind: string;
+      readonly toFood?: string;
+      readonly toUnit?: string;
+      readonly amountFactor?: number;
+      readonly hint: string;
+    }): string =>
+      JSON.stringify({
+        kind: c.kind,
+        toFood: c.toFood ?? null,
+        toUnit: c.toUnit ?? null,
+        amountFactor: c.amountFactor ?? null,
+        hint: c.hint,
+      });
+
+    for (const recipe of recipes) {
+      const ai = recipe.antiInflammatory!;
+      const negReasons = ai.reasons.filter((r) => isNegativeRule(r.rule));
+      const changeByFrom = new Map(
+        (ai.changes ?? [])
+          .filter((c) => c.fromFood !== undefined)
+          .map((c) => [c.fromFood as string, c]),
+      );
+
+      for (const reason of negReasons) {
+        if (!reason.food) continue;
+        const fid = reason.food as string;
+        const prevRule = foodRule.get(fid);
+        if (prevRule !== undefined && reason.rule !== prevRule) {
+          violations.push(
+            `${recipe.id}: food "${fid}" rule mismatch (${reason.rule} vs ${prevRule})`,
+          );
+        } else if (prevRule === undefined) {
+          foodRule.set(fid, reason.rule);
+        }
+
+        const ch = changeByFrom.get(fid);
+        if (!ch) {
+          violations.push(
+            `${recipe.id}: flagged food "${fid}" must declare a concrete change`,
+          );
+          continue;
+        }
+        const sig = serializeChange(ch);
+        const prevSig = foodChange.get(fid);
+        if (prevSig !== undefined && sig !== prevSig) {
+          violations.push(
+            `${recipe.id}: food "${fid}" change mismatch (${sig} vs ${prevSig})`,
+          );
+        } else if (prevSig === undefined) {
+          foodChange.set(fid, sig);
+        }
+      }
+    }
+
+    // Verify every recipe applies the exact same rule, change, and status derivation
+    for (const recipe of recipes) {
+      const ai = recipe.antiInflammatory!;
+      const negReasons = ai.reasons.filter((r) => isNegativeRule(r.rule));
+      const negByFood = new Map(
+        negReasons
+          .filter((r) => r.food !== undefined)
+          .map((r) => [r.food as string, r.rule]),
+      );
+      const changeByFrom = new Map(
+        (ai.changes ?? [])
+          .filter((c) => c.fromFood !== undefined)
+          .map((c) => [c.fromFood as string, c]),
+      );
+
+      const uniqueIngredients = new Set(
+        recipe.ingredients.map((i) => i.food as string),
+      );
+      for (const fid of uniqueIngredients) {
+        const expectedRule = foodRule.get(fid);
+        if (expectedRule !== undefined) {
+          if (negByFood.get(fid) !== expectedRule) {
+            violations.push(
+              `${recipe.id}: contains flagged food "${fid}" and must flag it with "${expectedRule}"`,
+            );
+          }
+          const ch = changeByFrom.get(fid);
+          if (!ch) {
+            violations.push(
+              `${recipe.id}: contains flagged food "${fid}" and must include its change`,
+            );
+          } else if (serializeChange(ch) !== foodChange.get(fid)) {
+            violations.push(
+              `${recipe.id}: food "${fid}" change differs from canonical treatment`,
+            );
+          }
+        }
+      }
+
+      // fried_cooking reason <-> method change 1:1
+      const hasFried = negReasons.some((r) => r.rule === 'fried_cooking');
+      const methodChanges = (ai.changes ?? []).filter(
+        (c) => c.kind === 'method',
+      );
+      if (methodChanges.length !== (hasFried ? 1 : 0)) {
+        violations.push(
+          `${recipe.id}: fried_cooking must match method change count`,
+        );
+      }
+
+      // Consistent status derivation from negative reasons:
+      // processed meat or red meat alone stays adaptable (fits_with_changes);
+      // not_suitable only when processed meat + 2+ other issues OR red meat + added sugar/frying + 1+ other issue
+      const hasProcessedMeat = negReasons.some(
+        (r) => r.rule === 'processed_meat',
+      );
+      const hasRedMeat = negReasons.some((r) => r.rule === 'red_meat');
+      const hasSugarOrFried = negReasons.some(
+        (r) => r.rule === 'added_sugar' || r.rule === 'fried_cooking',
+      );
+      const expectedStatus =
+        negReasons.length === 0
+          ? 'fits'
+          : (hasProcessedMeat && negReasons.length >= 3) ||
+              (hasRedMeat && negReasons.length >= 3 && hasSugarOrFried)
+            ? 'not_suitable'
+            : 'fits_with_changes';
+      if (ai.status !== expectedStatus) {
+        violations.push(
+          `${recipe.id}: expected ${expectedStatus} (got ${ai.status}) for reasons ${JSON.stringify(negReasons)}`,
+        );
+      }
+
+      // Lean protein swaps only (never swap to chicken_thigh)
+      for (const ch of ai.changes ?? []) {
+        if (ch.toFood === 'chicken_thigh') {
+          violations.push(
+            `${recipe.id}: avoid swapping to fattier cut chicken_thigh`,
+          );
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+
+    // Spot-check previously inconsistent pairs, cured/smoked fish, plain whey protein,
+    // and adaptable processed/fatty-meat recipes reclassified as fits_with_changes
+    for (const id of [
+      'crepioca_chicken',
+      'tapioca_egg_cheese',
+      'edamame_hummus',
+      'tuna_rice_cakes',
+      'skyr_berry_bowl',
+      'skyr_berry_bark',
+      'thai_curry',
+      'ca_kho',
+      'beef_fajita_bowl',
+      'beef_kofta_yogurt',
+      'beef_steak_vegetables',
+      'smoked_salmon_bread',
+      'salmon_cucumber_bites',
+      'trout_potato_salad',
+      'bacalhau_grao',
+      'banana_protein_shake',
+      'cocoa_protein_milk',
+      'protein_energy_balls',
+      'buckwheat_galette',
+      'caldo_verde_beans',
+      'feijoada_light',
+      'veggie_egg_muffins',
+      'kung_pao_chicken',
+      'pad_kra_pao',
+      'mapo_tofu',
+      'bresaola_rolls',
+      'bresaola_rocket_toast',
+      'bundnerfleisch_crispbread',
+      'mozzarella_tomato_skewers',
+    ]) {
+      const recipe = byId.get(id);
+      expect(recipe).toBeDefined();
+      expect(recipe!.antiInflammatory!.status).toBe('fits_with_changes');
+    }
+
+    // Dishes that would no longer be the same dish remain not_suitable with hints
+    for (const id of [
+      'alpler_magronen_light',
+      'bundner_barley_soup',
+      'pho',
+    ]) {
+      const recipe = byId.get(id);
+      expect(recipe).toBeDefined();
+      expect(recipe!.antiInflammatory!.status).toBe('not_suitable');
+      expect((recipe!.antiInflammatory!.changes ?? []).length).toBeGreaterThan(
+        0,
+      );
+    }
+
+    // Cured/smoked fish is never classified as "fits"
+    for (const curedFish of ['smoked_salmon', 'trout_smoked', 'salt_cod']) {
+      expect(foodRule.get(curedFish)).toBe('cured_smoked_fish');
+    }
+    expect(foodRule.get('whey_protein')).toBe('ultra_processed');
+  });
 });

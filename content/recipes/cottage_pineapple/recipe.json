@@ -39,7 +39,7 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 303,
-      "fat": 14.0,
+      "fat": 14,
       "satFat": 6.3,
       "carbs": 14.6,
       "sugars": 12.9,
@@ -51,6 +51,15 @@
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_fat",
+        "food": "pumpkin_seeds"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

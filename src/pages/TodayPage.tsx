@@ -341,7 +341,14 @@ export function TodayPage() {
                     <button
                       type="button"
                       className="edo-today-meal-main"
-                      onClick={() => void navigate(`/rezept/${item.recipeId}`)}
+                      onClick={() =>
+                        void navigate(`/rezept/${item.recipeId}`, {
+                          state:
+                            item.variant === 'anti_inflammatory'
+                              ? { variant: 'anti_inflammatory' }
+                              : undefined,
+                        })
+                      }
                     >
                       <span className="edo-today-meal-thumb" aria-hidden="true">
                         {photo ? (
@@ -362,6 +369,15 @@ export function TodayPage() {
                           {t('heute.meal.portions', { n: item.portions })}
                         </small>
                         <b>{title}</b>
+                        {item.variant === 'anti_inflammatory' ? (
+                          <span
+                            className="edo-ai-variant-tag edo-ai-variant-adapted"
+                            data-testid={`today-variant-${item.id}`}
+                            data-variant="anti_inflammatory"
+                          >
+                            {t('ai.variant.adapted')}
+                          </span>
+                        ) : null}
                         <small>
                           {t('recipe.kcal', {
                             n: fmtNumber(nutrition.kcal, 0),

@@ -1,4 +1,4 @@
-import type { FoodId, ShopState, TextDir, Unit } from '../domain/index.ts';
+import type { FoodId, RecipeVariant, ShopState, TextDir, Unit } from '../domain/index.ts';
 import { BilingualName } from './BilingualName.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -10,6 +10,8 @@ export interface ShopRowProps {
   readonly secondaryName?: string | null;
   readonly secondaryLocale?: string;
   readonly secondaryDir?: TextDir;
+  readonly variantLabel?: string;
+  readonly variantTone?: RecipeVariant;
   readonly amountText: string;
   readonly buyAmountText?: string;
   readonly isPartial: boolean;
@@ -45,6 +47,8 @@ export function ShopRow({
   secondaryName,
   secondaryLocale,
   secondaryDir,
+  variantLabel,
+  variantTone,
   amountText,
   buyAmountText,
   isPartial,
@@ -83,7 +87,7 @@ export function ShopRow({
       </span>
     ) : null;
 
-  const nameColumn = (
+  const bilingualName = (
     <BilingualName
       layout="stacked"
       main={name}
@@ -92,6 +96,25 @@ export function ShopRow({
       secondaryDir={secondaryDir}
       trailing={qtyBlock}
     />
+  );
+
+  const nameColumn = variantLabel ? (
+    <span className="edo-shop-nm-col edo-grow">
+      {bilingualName}
+      <span
+        className={
+          variantTone === 'anti_inflammatory'
+            ? 'edo-ai-variant-tag edo-ai-variant-adapted'
+            : 'edo-ai-variant-tag edo-ai-variant-original'
+        }
+        data-testid={`shop-variant-${id}`}
+        data-variant={variantTone}
+      >
+        {variantLabel}
+      </span>
+    </span>
+  ) : (
+    bilingualName
   );
 
   const sourceBtn = hasSource ? (

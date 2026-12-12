@@ -87,7 +87,7 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 378,
-      "fat": 13.0,
+      "fat": 13,
       "satFat": 3.3,
       "carbs": 44.4,
       "sugars": 5.9,
@@ -102,6 +102,20 @@
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "image": "hummus_wrap",
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "tomato"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "chickpeas"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",
@@ -114,6 +128,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "hummus_wrap"
+  }
 }

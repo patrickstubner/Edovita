@@ -11,6 +11,7 @@ export interface IngredientRowItem {
   readonly secondaryDir?: TextDir;
   readonly missingName?: boolean;
   readonly note?: string;
+  readonly adaptedLabel?: string;
   readonly optional?: boolean;
   readonly strained?: boolean;
   readonly allergens: readonly string[];
@@ -60,8 +61,13 @@ export function IngredientList({
         {items.map((item) => (
           <li
             key={item.key}
-            className="edo-ing-row"
+            className={
+              item.adaptedLabel
+                ? 'edo-ing-row edo-ing-row-adapted'
+                : 'edo-ing-row'
+            }
             data-testid={`ingredient-${item.key}`}
+            data-adapted={item.adaptedLabel ? 'true' : undefined}
           >
             <span className="edo-ing-amount">{item.amountText}</span>
             <div className="edo-grow">
@@ -94,6 +100,10 @@ export function IngredientList({
                   <span className="edo-cap"> · {strainedLabel}</span>
                 ) : null}
               </div>
+
+              {item.adaptedLabel ? (
+                <p className="edo-ing-adapted-note">{item.adaptedLabel}</p>
+              ) : null}
 
               {item.note ? <p className="edo-cap">{item.note}</p> : null}
 

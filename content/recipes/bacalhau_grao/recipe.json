@@ -87,7 +87,7 @@
       "fat": 19.5,
       "satFat": 3.3,
       "carbs": 38.3,
-      "sugars": 5.0,
+      "sugars": 5,
       "fiber": 19.3,
       "protein": 49.4,
       "salt": 0.6
@@ -101,6 +101,24 @@
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "image": "bacalhau_grao",
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "cured_smoked_fish",
+        "food": "salt_cod"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "salt_cod",
+        "toFood": "cod",
+        "hint": "swap_less_processed"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",
@@ -113,6 +131,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "bacalhau_grao"
+  }
 }

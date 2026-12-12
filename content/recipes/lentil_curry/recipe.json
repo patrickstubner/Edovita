@@ -125,6 +125,19 @@
     "proxies": [],
     "basis": "CH-NWD 7.1, pro 100 g essbarer Anteil, roh; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "spinach"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "red_lentils"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-15",

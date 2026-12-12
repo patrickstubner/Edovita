@@ -65,13 +65,26 @@
       "carbs": 49.9,
       "sugars": 14.9,
       "fiber": 12.2,
-      "protein": 26.0,
+      "protein": 26,
       "salt": 0.5
     },
     "isMinimum": false,
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_whole_grain",
+        "food": "oats"
+      },
+      {
+        "rule": "recommended_fruit_yogurt",
+        "food": "soy_yogurt"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

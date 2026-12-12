@@ -48,7 +48,7 @@
       "fat": 9.2,
       "satFat": 2.3,
       "carbs": 17.4,
-      "sugars": 16.0,
+      "sugars": 16,
       "fiber": 3.7,
       "protein": 17.2,
       "salt": 0.1
@@ -57,6 +57,22 @@
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "honey"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "honey",
+        "hint": "omit_sugar"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

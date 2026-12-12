@@ -4,6 +4,7 @@ import {
   PLAN_PORTIONS_MIN,
   type PlanSlot,
   type RecipeId,
+  type RecipeVariant,
 } from '../domain/index.ts';
 import { Icon } from './Icon.tsx';
 
@@ -20,6 +21,11 @@ export interface PlanDayOption {
 
 export interface PlanSlotOption {
   readonly slot: PlanSlot;
+  readonly label: string;
+}
+
+export interface PlanVariantOption {
+  readonly value: RecipeVariant;
   readonly label: string;
 }
 
@@ -42,12 +48,16 @@ export interface PlanSheetProps {
   readonly portionsHeading?: string;
   readonly portionsDecLabel?: string;
   readonly portionsIncLabel?: string;
+  readonly variantHeading?: string;
+  readonly variantOptions?: readonly PlanVariantOption[];
+  readonly selectedVariant?: RecipeVariant;
   readonly confirmLabel?: string;
   readonly cancelLabel?: string;
   readonly onPickRecipe?: (recipeId: RecipeId) => void;
   readonly onSelectDate?: (iso: string) => void;
   readonly onSelectSlot?: (slot: PlanSlot) => void;
   readonly onChangePortions?: (next: number) => void;
+  readonly onSelectVariant?: (variant: RecipeVariant) => void;
   readonly onConfirm?: () => void;
   readonly onClose: () => void;
 }
@@ -55,7 +65,7 @@ export interface PlanSheetProps {
 /**
  * Modales Plan-Sheet (Prototyp `#planSheet`, E10 / Issue #35, Suche E12 / Issue #39):
  * - Modus `pick`: Rezeptwahl gefiltert nach Slot plus einfache lokale Titelsuche.
- * - Modus `form`: Tag, Mahlzeit, Portionen-Stepper 1–8 (`aria-live`), Hinzufügen / Abbrechen.
+ * - Modus `form`: Tag, Mahlzeit, Portionen-Stepper 1–8 (`aria-live`), optionale Rezeptversion, Hinzufügen / Abbrechen.
  * Schliesst per Escape, Hintergrundklick oder Schliessen-Knopf und gibt Fokus zurück.
  */
 export function PlanSheet({
@@ -77,12 +87,16 @@ export function PlanSheet({
   portionsHeading,
   portionsDecLabel,
   portionsIncLabel,
+  variantHeading,
+  variantOptions = [],
+  selectedVariant = 'original',
   confirmLabel,
   cancelLabel,
   onPickRecipe,
   onSelectDate,
   onSelectSlot,
   onChangePortions,
+  onSelectVariant,
   onConfirm,
   onClose,
 }: PlanSheetProps) {
@@ -315,6 +329,35 @@ export function PlanSheet({
                   >
                     +
                   </button>
+                </div>
+              </div>
+            ) : null}
+
+            {variantHeading && variantOptions.length > 0 ? (
+              <div className="edo-stack edo-stack-sm">
+                <p className="edo-section-heading">{variantHeading}</p>
+                <div
+                  className="edo-segmented edo-plan-seg"
+                  role="group"
+                  aria-label={variantHeading}
+                  data-testid="plan-variant-group"
+                >
+                  {variantOptions.map((opt) => {
+                    const active = opt.value === selectedVariant;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className="edo-seg-btn"
+                        aria-pressed={active}
+                        data-plan-variant={opt.value}
+                        data-testid={`plan-variant-opt-${opt.value}`}
+                        onClick={() => onSelectVariant?.(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}

@@ -65,7 +65,7 @@
     "values": {
       "kcal": 356,
       "fat": 24.7,
-      "satFat": 5.0,
+      "satFat": 5,
       "carbs": 4.8,
       "sugars": 1.6,
       "fiber": 1.4,
@@ -79,6 +79,15 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_protein",
+        "food": "eggs"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

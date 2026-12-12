@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { foodName, getRecipeText, listFoods } from '../catalog/index.ts';
+import { foodName, getRecipe, getRecipeText, listFoods } from '../catalog/index.ts';
 import {
   BilingualText,
   BrandsSheet,
@@ -21,6 +21,7 @@ import {
   type ShopSourceLineItem,
 } from '../components/index.ts';
 import {
+  canAdaptForAntiInflammatory,
   emptyFilterState,
   parseShopImport,
   receiveLineKey,
@@ -560,6 +561,9 @@ export function ShoppingListPage() {
         })
       : undefined;
 
+    const adaptedLabel =
+      item.variant === 'anti_inflammatory' ? t('ai.variant.adapted') : undefined;
+
     return (
       <ShopRow
         key={item.id}
@@ -570,6 +574,8 @@ export function ShoppingListPage() {
         secondaryName={secondaryName}
         secondaryLocale={secondMeta?.locale}
         secondaryDir={secondMeta?.dir}
+        variantLabel={adaptedLabel}
+        variantTone={adaptedLabel ? 'anti_inflammatory' : undefined}
         amountText={needText}
         buyAmountText={buyAmountText}
         isPartial={partial}
@@ -614,6 +620,10 @@ export function ShoppingListPage() {
         line.amount !== null && line.unit
           ? fmtAmount(line.amount, line.unit)
           : missingLabel;
+      const sourceRecipe = getRecipe(line.recipeId);
+      const isAdapted = line.variant === 'anti_inflammatory';
+      const showOriginal =
+        !isAdapted && canAdaptForAntiInflammatory(sourceRecipe);
       return {
         key: `${line.recipeId}-${idx}`,
         recipeTitle,
@@ -621,6 +631,17 @@ export function ShoppingListPage() {
         qtyText: line.when
           ? t('shop.src.whenqty', { when: line.when, qty })
           : qty,
+        ...(isAdapted
+          ? {
+              variantLabel: t('ai.variant.adapted'),
+              variantTone: 'anti_inflammatory' as const,
+            }
+          : showOriginal
+            ? {
+                variantLabel: t('ai.variant.original'),
+                variantTone: 'original' as const,
+              }
+            : {}),
       };
     });
     const sumQty =

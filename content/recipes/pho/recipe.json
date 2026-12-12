@@ -151,6 +151,42 @@
     ],
     "basis": "CH-NWD 7.1, pro 100 g essbarer Anteil, roh; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "sugar"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "rice_noodles"
+      },
+      {
+        "rule": "red_meat",
+        "food": "beef_sirloin"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "rice_noodles",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "beef_sirloin",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-15",

@@ -104,9 +104,9 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 543,
-      "fat": 13.0,
+      "fat": 13,
       "satFat": 2.6,
-      "carbs": 58.0,
+      "carbs": 58,
       "sugars": 10.6,
       "fiber": 8.4,
       "protein": 44.1,
@@ -120,6 +120,29 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "maple_syrup"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "maple_syrup",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "method",
+        "hint": "poach_instead_of_frying"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

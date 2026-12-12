@@ -106,8 +106,8 @@
       "kcal": 698,
       "fat": 27.6,
       "satFat": 5.6,
-      "carbs": 59.0,
-      "sugars": 4.0,
+      "carbs": 59,
+      "sugars": 4,
       "fiber": 3.2,
       "protein": 54.2,
       "salt": 4.6
@@ -123,6 +123,42 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "red_meat",
+        "food": "pork_mince_lean"
+      },
+      {
+        "rule": "ultra_processed",
+        "food": "cornstarch"
+      },
+      {
+        "rule": "refined_grain",
+        "food": "jasmine_rice"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "pork_mince_lean",
+        "toFood": "turkey_mince",
+        "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "cornstarch",
+        "hint": "omit_ultra_processed"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "jasmine_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

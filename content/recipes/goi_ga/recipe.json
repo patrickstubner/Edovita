@@ -93,9 +93,9 @@
       "kcal": 307,
       "fat": 7.8,
       "satFat": 1.7,
-      "carbs": 14.0,
+      "carbs": 14,
       "sugars": 11.5,
-      "fiber": 7.0,
+      "fiber": 7,
       "protein": 42.1,
       "salt": 0.2
     },
@@ -107,6 +107,22 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "sugar"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

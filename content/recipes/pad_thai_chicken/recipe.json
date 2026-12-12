@@ -131,6 +131,39 @@
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "rice_noodles"
+      },
+      {
+        "rule": "added_sugar",
+        "food": "sugar"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "rice_noodles",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",

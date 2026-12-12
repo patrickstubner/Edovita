@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { getRecipePhoto, listRecipes, recipeMatches } from '../catalog/index.ts';
 import {
+  AntiInflammatoryInfoDialog,
   FilterChipBar,
   Icon,
   RecipeCard,
@@ -29,6 +30,7 @@ import {
   useTodayEnergy,
 } from '../hooks/index.ts';
 import {
+  ANTI_INFLAMMATORY_BADGE_KEYS,
   MEAL_LABEL_KEYS,
   displayFilterChips,
   filterOpenLabel,
@@ -80,6 +82,7 @@ export function RecipesPage() {
   const filters = useRecipeFilters(profile.excludedPreferences, profileLoading);
   const [senderName, setSenderName] = useState<string | null>(null);
   const [senderPaused, setSenderPaused] = useState(false);
+  const [aiInfoOpen, setAiInfoOpen] = useState(false);
   const [toast, setToast] = useState<RecipesToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -236,7 +239,16 @@ export function RecipesPage() {
           >
             <Icon name="left" />
           </button>
-          <h1>{t('rezepte.rezepte_fur_dich')}</h1>
+          <h1 className="edo-grow">{t('rezepte.rezepte_fur_dich')}</h1>
+          <button
+            type="button"
+            className="edo-ai-infobtn"
+            aria-label={t('ai.info.open')}
+            data-testid="recipes-ai-info-btn"
+            onClick={() => setAiInfoOpen(true)}
+          >
+            <Icon name="info" size="sm" />
+          </button>
         </div>
       }
       actions={
@@ -298,6 +310,10 @@ export function RecipesPage() {
                 recipe.nutritionPerServing.values.protein,
               );
               const shareCaption = share.recipeCaption(recipe.id);
+              const aiStatus = recipe.antiInflammatory?.status;
+              const aiBadgeLabel = aiStatus
+                ? t(ANTI_INFLAMMATORY_BADGE_KEYS[aiStatus])
+                : undefined;
 
               return (
                 <RecipeCard
@@ -318,6 +334,17 @@ export function RecipesPage() {
                   )}
                   openLabel={t('rezepte.open_recipe', { title })}
                   topLabel={index === 0 ? t('recipe.top') : undefined}
+                  antiInflammatory={
+                    aiStatus && aiBadgeLabel
+                      ? {
+                          status: aiStatus,
+                          label: aiBadgeLabel,
+                          ariaLabel: t('ai.badge.aria', {
+                            status: aiBadgeLabel,
+                          }),
+                        }
+                      : undefined
+                  }
                   featured={index === 0}
                   tone={toneForRecipe(recipe.id, index)}
                   rating={rating}
@@ -394,6 +421,15 @@ export function RecipesPage() {
           setSenderPaused(name === null ? false : paused);
         }}
         onClose={() => filters.setOpen(false)}
+      />
+      <AntiInflammatoryInfoDialog
+        open={aiInfoOpen}
+        title={t('ai.info.title')}
+        disclaimer={t('ai.info.disclaimer')}
+        recommended={t('ai.info.recommended')}
+        avoid={t('ai.info.avoid')}
+        closeLabel={t('dialog.close')}
+        onClose={() => setAiInfoOpen(false)}
       />
       <Toast
         message={toast?.message ?? null}

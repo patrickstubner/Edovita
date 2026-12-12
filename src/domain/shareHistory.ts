@@ -10,7 +10,7 @@
 
 import { cleanShareName } from './parseShareImport.ts';
 import { FOOD_ID_RE, RECIPE_ID_RE, hasForbiddenOwnKey, isSafeRecordKey } from './schemas.ts';
-import { UNITS, type ShareKind } from './types.ts';
+import { UNITS, type RecipeVariant, type ShareKind } from './types.ts';
 
 export const SHARE_HISTORY_MAX_LABELS = 8;
 export const SHARE_HISTORY_MAX_ENTRIES = 60;
@@ -34,6 +34,7 @@ export interface ShareReceiveLine {
   readonly food: string;
   readonly unit: string;
   readonly amount: number;
+  readonly variant?: RecipeVariant;
 }
 
 export type ShareEntryStatus = 'same' | 'changed';
@@ -172,6 +173,7 @@ export function normalizeReceiveLines(raw: unknown): ShareReceiveLine[] {
     const food = own(item, 'food');
     const unit = own(item, 'unit');
     const amount = own(item, 'amount');
+    const rawVariant = own(item, 'variant');
     if (typeof food !== 'string' || !FOOD_ID_RE.test(food) || !isSafeRecordKey(food)) {
       continue;
     }
@@ -195,7 +197,14 @@ export function normalizeReceiveLines(raw: unknown): ShareReceiveLine[] {
     if (summed <= 0 || summed > RECEIVE_AMOUNT_MAX) {
       continue;
     }
-    map.set(key, { food, unit, amount: summed });
+    const adapted =
+      prev?.variant === 'anti_inflammatory' || rawVariant === 'anti_inflammatory';
+    map.set(key, {
+      food,
+      unit,
+      amount: summed,
+      ...(adapted ? { variant: 'anti_inflammatory' as const } : {}),
+    });
   }
   return [...map.values()];
 }
@@ -208,6 +217,7 @@ function cloneLines(lines: readonly ShareReceiveLine[] | undefined): ShareReceiv
     food: line.food,
     unit: line.unit,
     amount: line.amount,
+    ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
   }));
 }
 

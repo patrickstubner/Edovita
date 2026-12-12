@@ -110,7 +110,7 @@
       "sugars": 16.4,
       "fiber": 12.7,
       "protein": 53.5,
-      "salt": 3.0
+      "salt": 3
     },
     "isMinimum": true,
     "notIncluded": [
@@ -118,6 +118,20 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "image": "poulet_provencal",
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "zucchini"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "chicken_breast"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",
@@ -131,6 +145,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "poulet_provencal"
+  }
 }

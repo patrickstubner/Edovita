@@ -269,6 +269,83 @@ export interface RecipePhoto {
   readonly height: number;
 }
 
+export const ANTI_INFLAMMATORY_STATUSES = [
+  'fits',
+  'fits_with_changes',
+  'not_suitable',
+] as const;
+export type AntiInflammatoryStatus =
+  (typeof ANTI_INFLAMMATORY_STATUSES)[number];
+
+export const ANTI_INFLAMMATORY_RULES = [
+  'recommended_veg_base',
+  'recommended_protein',
+  'recommended_fat',
+  'recommended_whole_grain',
+  'recommended_fruit_yogurt',
+  'added_sugar',
+  'sweetened_drink',
+  'fried_cooking',
+  'processed_meat',
+  'cured_smoked_fish',
+  'ultra_processed',
+  'refined_grain',
+  'high_gi_starch',
+  'saturated_fat',
+  'red_meat',
+  'alcohol',
+] as const;
+export type AntiInflammatoryRule = (typeof ANTI_INFLAMMATORY_RULES)[number];
+
+export const ANTI_INFLAMMATORY_CHANGE_KINDS = [
+  'replace',
+  'omit',
+  'reduce',
+  'method',
+] as const;
+export type AntiInflammatoryChangeKind =
+  (typeof ANTI_INFLAMMATORY_CHANGE_KINDS)[number];
+
+export const ANTI_INFLAMMATORY_HINTS = [
+  'swap_whole_grain',
+  'swap_low_gi',
+  'swap_processed_meat',
+  'swap_lean_protein',
+  'swap_healthy_fat',
+  'swap_plain_yogurt',
+  'swap_less_processed',
+  'omit_sugar',
+  'reduce_sugar',
+  'omit_processed_meat',
+  'omit_ultra_processed',
+  'oven_instead_of_frying',
+  'poach_instead_of_frying',
+] as const;
+export type AntiInflammatoryHint = (typeof ANTI_INFLAMMATORY_HINTS)[number];
+
+export interface AntiInflammatoryReason {
+  readonly rule: AntiInflammatoryRule;
+  readonly food?: FoodId;
+}
+
+export interface AntiInflammatoryChange {
+  readonly kind: AntiInflammatoryChangeKind;
+  readonly fromFood?: FoodId;
+  readonly toFood?: FoodId;
+  readonly toUnit?: Unit;
+  readonly amountFactor?: number;
+  readonly hint: AntiInflammatoryHint;
+}
+
+export interface AntiInflammatoryInfo {
+  readonly status: AntiInflammatoryStatus;
+  readonly reasons: readonly AntiInflammatoryReason[];
+  readonly changes?: readonly AntiInflammatoryChange[];
+}
+
+export const RECIPE_VARIANTS = ['original', 'anti_inflammatory'] as const;
+export type RecipeVariant = (typeof RECIPE_VARIANTS)[number];
+
 export interface Recipe {
   format: 1;
   id: RecipeId;
@@ -285,6 +362,8 @@ export interface Recipe {
   allergens: Allergen[];
   allergensToCheck: Allergen[];
   nutritionPerServing: NutritionSummary;
+  /** Anti-inflammatory classification, reasons, and concrete substitutions. */
+  antiInflammatory?: AntiInflammatoryInfo;
   review: RecipeReview;
 }
 
@@ -318,6 +397,8 @@ export interface ShoppingItem {
   recipeAmounts?: Record<string, number>;
   /** Sicher geprüfte Anzeige-Bezeichnung für importierte Nicht-Katalog-Artikel. */
   customLabel?: string;
+  /** Optional recipe variant when contributed by an anti-inflammatory adapted recipe or share. */
+  variant?: RecipeVariant;
   addedAt: string;
 }
 
@@ -393,6 +474,7 @@ export interface ExportBundleV1 {
         slot: Meal;
         recipeId: RecipeId;
         portions: number;
+        variant?: RecipeVariant;
       }>;
     };
   };
@@ -439,12 +521,14 @@ export interface ShareRecipePayload extends SharePayloadBase {
   readonly kind: 'recipe';
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareDayItem {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareDayPayload extends SharePayloadBase {
@@ -458,6 +542,7 @@ export interface ShareWeekItem {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareWeekPayload extends SharePayloadBase {
@@ -483,6 +568,7 @@ export interface ShareResolvedMeal {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareResolveResult {
@@ -496,11 +582,13 @@ export interface ShareContentItem {
   readonly s: Meal;
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareRecipeContentSpec {
   readonly r: string;
   readonly p: number;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShareDayContentSpec {

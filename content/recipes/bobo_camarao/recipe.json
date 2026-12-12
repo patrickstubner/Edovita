@@ -91,7 +91,7 @@
       "kcal": 527,
       "fat": 15.6,
       "satFat": 11.4,
-      "carbs": 59.0,
+      "carbs": 59,
       "sugars": 13.2,
       "fiber": 6.1,
       "protein": 34.5,
@@ -104,6 +104,33 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "high_gi_starch",
+        "food": "cassava"
+      },
+      {
+        "rule": "saturated_fat",
+        "food": "dende_oil"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "cassava",
+        "toFood": "sweet_potato",
+        "hint": "swap_low_gi"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "dende_oil",
+        "toFood": "olive_oil",
+        "hint": "swap_healthy_fat"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

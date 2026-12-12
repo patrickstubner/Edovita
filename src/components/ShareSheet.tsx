@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { SHARE_MAX_NAME_LENGTH } from '../domain/index.ts';
+import { SHARE_MAX_NAME_LENGTH, type RecipeVariant } from '../domain/index.ts';
 import { Icon } from './Icon.tsx';
 import { QrCodeSvg } from './QrCodeSvg.tsx';
 
@@ -9,6 +9,11 @@ export interface ShareHistoryRowView {
   readonly label: string;
   readonly text: string;
   readonly changed: boolean;
+}
+
+export interface ShareVariantOption {
+  readonly value: RecipeVariant;
+  readonly label: string;
 }
 
 export interface ShareSheetProps {
@@ -22,6 +27,10 @@ export interface ShareSheetProps {
   readonly portionsMinusLabel: string;
   readonly portionsPlusLabel: string;
   readonly onPortions: (next: number) => void;
+  readonly variantHeading?: string;
+  readonly variantOptions?: readonly ShareVariantOption[];
+  readonly selectedVariant?: RecipeVariant;
+  readonly onSelectVariant?: (variant: RecipeVariant) => void;
   readonly omittedHint: string;
   readonly historyTitle: string;
   readonly history: readonly ShareHistoryRowView[];
@@ -265,6 +274,36 @@ function ComposeFields(props: ShareSheetProps) {
             >
               +
             </button>
+          </div>
+        </div>
+      ) : null}
+
+      {props.variantHeading && props.variantOptions && props.variantOptions.length > 0 ? (
+        <div className="edo-stack edo-stack-sm">
+          <span className="edo-share-label">{props.variantHeading}</span>
+          <div
+            className="edo-segmented edo-plan-seg"
+            role="group"
+            aria-label={props.variantHeading}
+            data-testid="share-variant-group"
+          >
+            {props.variantOptions.map((opt) => {
+              const active = opt.value === (props.selectedVariant ?? 'original');
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className="edo-seg-btn"
+                  aria-pressed={active}
+                  disabled={props.busy}
+                  data-share-variant={opt.value}
+                  data-testid={`share-variant-opt-${opt.value}`}
+                  onClick={() => props.onSelectVariant?.(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}

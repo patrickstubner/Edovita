@@ -472,4 +472,37 @@ describe('recipe filter core', () => {
     );
     expect(FILTER_TRI_GROUPS.flatMap((group) => group.items)).toContain('onion');
   });
+
+  it('anti_inflammatory prop filters to fits and fits_with_changes, supports pause, and is not persisted', () => {
+    const fitsItem = recipe({ id: 'fits', ai: 'fits' });
+    const changesItem = recipe({ id: 'changes', ai: 'fits_with_changes' });
+    const notItem = recipe({ id: 'not', ai: 'not_suitable' });
+    const missingItem = recipe({ id: 'missing' });
+    const pool = [fitsItem, changesItem, notItem, missingItem];
+
+    const state = toggleProp(emptyFilterState(), 'anti_inflammatory');
+    expect(chips(state)).toEqual([
+      {
+        key: 'prop:anti_inflammatory',
+        type: 'prop',
+        ids: ['anti_inflammatory'],
+        mode: 'in',
+        paused: false,
+      },
+    ]);
+    expect(
+      pool.filter((item) => matchesFilter(item, state)).map((item) => item.id),
+    ).toEqual(['fits', 'changes']);
+
+    togglePause(state, 'prop:anti_inflammatory');
+    expect(
+      pool.filter((item) => matchesFilter(item, state)).map((item) => item.id),
+    ).toEqual(['fits', 'changes', 'not', 'missing']);
+
+    expect(exclusionsOnly(state).prop.anti_inflammatory).toBeUndefined();
+    expect(serializeExclusions(state)).toBeNull();
+    expect(
+      sanitizeFilterState({ prop: { anti_inflammatory: true, bad: true } }).prop,
+    ).toEqual({ anti_inflammatory: true });
+  });
 });

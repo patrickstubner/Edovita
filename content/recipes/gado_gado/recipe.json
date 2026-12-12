@@ -107,7 +107,7 @@
       "satFat": 5.5,
       "carbs": 30.8,
       "sugars": 10.6,
-      "fiber": 8.0,
+      "fiber": 8,
       "protein": 34.1,
       "salt": 1.6
     },
@@ -120,6 +120,39 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "high_gi_starch",
+        "food": "potato"
+      },
+      {
+        "rule": "added_sugar",
+        "food": "maple_syrup"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "potato",
+        "toFood": "sweet_potato",
+        "hint": "swap_low_gi"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "maple_syrup",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

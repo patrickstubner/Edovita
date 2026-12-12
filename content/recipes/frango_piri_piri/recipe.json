@@ -101,12 +101,25 @@
       "sugars": 13.5,
       "fiber": 7.6,
       "protein": 38.3,
-      "salt": 2.0
+      "salt": 2
     },
     "isMinimum": false,
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "rocket"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "chicken_thigh"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

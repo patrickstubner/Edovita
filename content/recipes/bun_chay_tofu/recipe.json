@@ -107,7 +107,7 @@
       "satFat": 3.8,
       "carbs": 63.9,
       "sugars": 7.8,
-      "fiber": 4.0,
+      "fiber": 4,
       "protein": 35.9,
       "salt": 2.5
     },
@@ -122,6 +122,32 @@
       "rice_noodles"
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "rice_noodles"
+      },
+      {
+        "rule": "added_sugar",
+        "food": "maple_syrup"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "rice_noodles",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "maple_syrup",
+        "hint": "omit_sugar"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

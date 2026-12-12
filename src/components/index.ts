@@ -2,6 +2,18 @@ export {
   AdaptConfirmDialog,
   type AdaptConfirmDialogProps,
 } from './AdaptConfirmDialog.tsx';
+export {
+  AntiInflammatoryBadge,
+  type AntiInflammatoryBadgeProps,
+} from './AntiInflammatoryBadge.tsx';
+export {
+  AntiInflammatoryInfoDialog,
+  type AntiInflammatoryInfoDialogProps,
+} from './AntiInflammatoryInfoDialog.tsx';
+export {
+  AntiInflammatoryPanel,
+  type AntiInflammatoryPanelProps,
+} from './AntiInflammatoryPanel.tsx';
 export { BilingualName, type BilingualNameProps } from './BilingualName.tsx';
 export { BilingualText, type BilingualTextProps } from './BilingualText.tsx';
 export { BottomActions, type BottomActionsProps } from './BottomActions.tsx';
@@ -54,6 +66,7 @@ export {
   type PlanPickOption,
   type PlanSheetProps,
   type PlanSlotOption,
+  type PlanVariantOption,
 } from './PlanSheet.tsx';
 export {
   ProteinBarCard,
@@ -67,6 +80,7 @@ export {
 export { QrSheet, type QrSheetProps } from './QrSheet.tsx';
 export {
   RecipeCard,
+  type RecipeCardAntiInflammatory,
   type RecipeCardProps,
   type RecipePaletteTone,
 } from './RecipeCard.tsx';
@@ -80,7 +94,11 @@ export {
 export { SaveButton, type SaveButtonProps } from './SaveButton.tsx';
 export { SenderFilterSheet, type SenderFilterSheetProps } from './SenderFilterSheet.tsx';
 export { Screen, type ScreenProps } from './Screen.tsx';
-export { ShareSheet, type ShareSheetProps } from './ShareSheet.tsx';
+export {
+  ShareSheet,
+  type ShareSheetProps,
+  type ShareVariantOption,
+} from './ShareSheet.tsx';
 export {
   SecondLangSwitcher,
   type SecondLangOptionValue,

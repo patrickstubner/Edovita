@@ -48,9 +48,9 @@
     "values": {
       "kcal": 219,
       "fat": 1.5,
-      "satFat": 1.0,
+      "satFat": 1,
       "carbs": 22.6,
-      "sugars": 20.0,
+      "sugars": 20,
       "fiber": 2.6,
       "protein": 27.7,
       "salt": 0.4
@@ -59,6 +59,33 @@
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "ultra_processed",
+        "food": "whey_protein"
+      },
+      {
+        "rule": "added_sugar",
+        "food": "honey"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "whey_protein",
+        "toFood": "skyr",
+        "amountFactor": 4,
+        "hint": "swap_plain_yogurt"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "honey",
+        "hint": "omit_sugar"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

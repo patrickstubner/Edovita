@@ -12,6 +12,7 @@
  * this device and are counted in `omittedSnacks`.
  */
 
+import { normalizeRecipeVariant } from './antiInflammatory.ts';
 import {
   PLAN_PORTIONS_DEFAULT,
   PLAN_PORTIONS_MAX,
@@ -34,6 +35,7 @@ import {
   type ShareHistoryStore,
 } from './shareHistory.ts';
 import type {
+  RecipeVariant,
   ShareDayContentSpec,
   ShareDayItem,
   ShareKind,
@@ -49,6 +51,7 @@ export interface SharePlanRow {
   readonly slot: PlanSlot;
   readonly recipeId: string;
   readonly portions: number;
+  readonly variant?: RecipeVariant;
 }
 
 export type ShareDraft =
@@ -170,13 +173,19 @@ function dayItem(row: SharePlanRow): ShareDayItem {
     s: row.slot,
     r: row.recipeId,
     p: clampSharePortions(row.portions),
+    variant: normalizeRecipeVariant(row.variant),
   };
 }
 
-export function buildRecipeShare(recipeId: string, portions: number): ShareBuilt {
+export function buildRecipeShare(
+  recipeId: string,
+  portions: number,
+  variant?: RecipeVariant,
+): ShareBuilt {
   const spec: ShareRecipeContentSpec = {
     r: recipeId,
     p: clampSharePortions(portions),
+    variant: normalizeRecipeVariant(variant),
   };
   return {
     omittedSnacks: 0,
@@ -235,6 +244,7 @@ export function buildWeekShare(
     s: row.slot,
     r: row.recipeId,
     p: clampSharePortions(row.portions),
+    variant: normalizeRecipeVariant(row.variant),
   }));
   const spec: ShareWeekContentSpec = {
     start,
@@ -267,6 +277,7 @@ export function payloadForShare(
       kind: 'recipe',
       r: draft.spec.r,
       p: draft.spec.p,
+      variant: normalizeRecipeVariant(draft.spec.variant),
     };
   }
   if (draft.kind === 'day') {
@@ -274,7 +285,12 @@ export function payloadForShare(
       ...envelope,
       kind: 'day',
       date: draft.spec.date,
-      items: draft.spec.items.map((item) => ({ s: item.s, r: item.r, p: item.p })),
+      items: draft.spec.items.map((item) => ({
+        s: item.s,
+        r: item.r,
+        p: item.p,
+        variant: normalizeRecipeVariant(item.variant),
+      })),
     };
   }
   return {
@@ -287,6 +303,7 @@ export function payloadForShare(
       s: item.s,
       r: item.r,
       p: item.p,
+      variant: normalizeRecipeVariant(item.variant),
     })),
   };
 }

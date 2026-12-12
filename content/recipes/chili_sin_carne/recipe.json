@@ -119,7 +119,7 @@
       "carbs": 92.7,
       "sugars": 24.3,
       "fiber": 25.8,
-      "protein": 38.0,
+      "protein": 38,
       "salt": 2.2
     },
     "isMinimum": true,
@@ -131,6 +131,20 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "image": "chili_sin_carne",
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "red_bell_pepper"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "black_beans"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",
@@ -144,6 +158,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "chili_sin_carne"
+  }
 }
