@@ -38,20 +38,34 @@ async function findVisibleCardTestId(page: Page): Promise<string> {
     );
     if (!body) return null;
     const bodyRect = body.getBoundingClientRect();
+    const bodyMid = (bodyRect.top + bodyRect.bottom) / 2;
     const cards = Array.from(
       body.querySelectorAll<HTMLElement>(
         'article[data-testid^="recipe-card-"]',
       ),
     );
+    let bestId: string | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
     for (const card of cards) {
-      const btn = card.querySelector<HTMLElement>('button');
+      const btn =
+        card.querySelector<HTMLElement>('.edo-recipe-title-btn') ??
+        card.querySelector<HTMLElement>('button');
       if (!btn) continue;
       const rect = btn.getBoundingClientRect();
-      if (rect.top >= bodyRect.top + 4 && rect.bottom <= bodyRect.bottom - 4) {
-        return card.getAttribute('data-testid');
+      if (
+        rect.height > 0 &&
+        rect.top >= bodyRect.top + 8 &&
+        rect.bottom <= bodyRect.bottom - 8
+      ) {
+        const mid = (rect.top + rect.bottom) / 2;
+        const dist = Math.abs(mid - bodyMid);
+        if (dist < bestDistance) {
+          bestDistance = dist;
+          bestId = card.getAttribute('data-testid');
+        }
       }
     }
-    return null;
+    return bestId;
   });
   expect(testId).not.toBeNull();
   return testId!;
@@ -91,7 +105,10 @@ test.describe('Recipe list scroll restoration (390x844, light & dark)', () => {
     const scrolledTop = await scrollBodyTo(page, 1400);
     expect(scrolledTop).toBeGreaterThanOrEqual(1000);
     const visibleCardId = await findVisibleCardTestId(page);
-    await page.getByTestId(visibleCardId).locator('button').first().click();
+    await page
+      .getByTestId(visibleCardId)
+      .locator('.edo-recipe-title-btn')
+      .click();
 
     await expect(page.getByTestId('ingredient-list')).toBeVisible();
 
@@ -104,7 +121,10 @@ test.describe('Recipe list scroll restoration (390x844, light & dark)', () => {
     expect(Math.abs(afterHeaderBack - scrolledTop)).toBeLessThanOrEqual(2);
 
     // 2. Open the card again and go back via browser/system back -> scroll position restored
-    await page.getByTestId(visibleCardId).locator('button').first().click();
+    await page
+      .getByTestId(visibleCardId)
+      .locator('.edo-recipe-title-btn')
+      .click();
     await expect(page.getByTestId('ingredient-list')).toBeVisible();
 
     await page.goBack();
@@ -132,7 +152,10 @@ test.describe('Recipe list scroll restoration (390x844, light & dark)', () => {
     const filteredTop = await scrollBodyTo(page, 1100);
     expect(filteredTop).toBeGreaterThanOrEqual(800);
     const filteredCardId = await findVisibleCardTestId(page);
-    await page.getByTestId(filteredCardId).locator('button').first().click();
+    await page
+      .getByTestId(filteredCardId)
+      .locator('.edo-recipe-title-btn')
+      .click();
     await expect(page.getByTestId('ingredient-list')).toBeVisible();
 
     await page.goBack();
