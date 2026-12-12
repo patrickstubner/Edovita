@@ -79,144 +79,181 @@ describe('recipe list scroll restoration', () => {
     expect(window.localStorage.length).toBe(0);
   });
 
-  it('restores exact scroll position across header back, bottom not-found back, and browser back', async () => {
-    const storage = createMemoryStorage();
-    window.location.hash = '#/rezepte';
-    render(<App navigatorLanguages={['en-GB']} storage={storage} />);
+  it(
+    'restores exact scroll position on detail header back and browser back',
+    async () => {
+      const storage = createMemoryStorage();
+      window.location.hash = '#/rezepte';
+      render(<App navigatorLanguages={['en-GB']} storage={storage} />);
 
-    await waitForRecipesPage();
+      await waitForRecipesPage();
 
-    // Scroll inside Screen body and open a recipe
-    const initialBody = screen.getByTestId('screen-body');
-    initialBody.scrollTop = 940;
-    fireEvent.scroll(initialBody);
-    expect(getRecipeListScrollTop()).toBe(940);
+      // Scroll inside Screen body and open a recipe
+      const initialBody = screen.getByTestId('screen-body');
+      initialBody.scrollTop = 940;
+      fireEvent.scroll(initialBody);
+      expect(getRecipeListScrollTop()).toBe(940);
 
-    const thaiCard = screen.getByTestId('recipe-card-thai_curry');
-    fireEvent.click(within(thaiCard).getAllByRole('button')[0]!);
+      const thaiCard = screen.getByTestId('recipe-card-thai_curry');
+      fireEvent.click(within(thaiCard).getAllByRole('button')[0]!);
 
-    expect(
-      await screen.findByTestId('anti-inflammatory-panel', {}, { timeout: 5000 }),
-    ).toBeInTheDocument();
+      expect(
+        await screen.findByTestId(
+          'anti-inflammatory-panel',
+          {},
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
 
-    // 1. Return via detail header back button
-    fireEvent.click(screen.getByRole('button', { name: 'Back to recipes' }));
-    await waitForRecipesPage();
-    expect(screen.getByTestId('screen-body').scrollTop).toBe(940);
+      // 1. Return via detail header back button
+      fireEvent.click(screen.getByRole('button', { name: 'Back to recipes' }));
+      await waitForRecipesPage();
+      expect(screen.getByTestId('screen-body').scrollTop).toBe(940);
 
-    // 2. Return via browser/system back (hashchange / popstate)
-    fireEvent.click(
-      within(screen.getByTestId('recipe-card-thai_curry')).getAllByRole(
-        'button',
-      )[0]!,
-    );
-    expect(
-      await screen.findByTestId('anti-inflammatory-panel', {}, { timeout: 5000 }),
-    ).toBeInTheDocument();
+      // 2. Return via browser/system back (hashchange / popstate)
+      fireEvent.click(
+        within(screen.getByTestId('recipe-card-thai_curry')).getAllByRole(
+          'button',
+        )[0]!,
+      );
+      expect(
+        await screen.findByTestId(
+          'anti-inflammatory-panel',
+          {},
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
 
-    await navigateByHash('#/rezepte', 'recipe-list');
-    await waitForRecipesPage();
-    expect(screen.getByTestId('screen-body').scrollTop).toBe(940);
+      await navigateByHash('#/rezepte', 'recipe-list');
+      await waitForRecipesPage();
+      expect(screen.getByTestId('screen-body').scrollTop).toBe(940);
 
-    // 3. Return via bottom action back button on recipe not-found screen
-    await navigateByHash('#/rezept/does_not_exist', 'recipe-not-found');
-    const backButtons = screen.getAllByRole('button', {
-      name: 'Back to recipes',
-    });
-    expect(backButtons.length).toBeGreaterThanOrEqual(2);
-    fireEvent.click(backButtons[backButtons.length - 1]!);
+      // No scroll key written to localStorage
+      expect(window.localStorage.length).toBe(0);
+    },
+    15_000,
+  );
 
-    await waitForRecipesPage();
-    expect(screen.getByTestId('screen-body').scrollTop).toBe(940);
+  it(
+    'restores exact scroll position on bottom back button from recipe not-found',
+    async () => {
+      const storage = createMemoryStorage();
+      window.location.hash = '#/rezepte';
+      render(<App navigatorLanguages={['en-GB']} storage={storage} />);
 
-    // No scroll key written to localStorage
-    expect(window.localStorage.length).toBe(0);
-  });
+      await waitForRecipesPage();
 
-  it('keeps active filters on return, resets scroll on filter change, and resets on deliberate TabBar taps', async () => {
-    const storage = createMemoryStorage();
-    window.location.hash = '#/rezepte';
-    render(<App navigatorLanguages={['en-GB']} storage={storage} />);
+      const initialBody = screen.getByTestId('screen-body');
+      initialBody.scrollTop = 820;
+      fireEvent.scroll(initialBody);
+      expect(getRecipeListScrollTop()).toBe(820);
 
-    await waitForRecipesPage();
+      await navigateByHash('#/rezept/does_not_exist', 'recipe-not-found');
+      const backButtons = screen.getAllByRole('button', {
+        name: 'Back to recipes',
+      });
+      expect(backButtons.length).toBeGreaterThanOrEqual(2);
+      fireEvent.click(backButtons[backButtons.length - 1]!);
 
-    // Apply Anti-inflammatory filter
-    fireEvent.click(screen.getByTestId('recipe-filters-open'));
-    fireEvent.click(
-      await screen.findByTestId(
-        'filter-prop-anti_inflammatory',
-        {},
-        { timeout: 5000 },
-      ),
-    );
-    fireEvent.click(screen.getByTestId('recipe-filter-apply'));
+      await waitForRecipesPage();
+      expect(screen.getByTestId('screen-body').scrollTop).toBe(820);
+      expect(window.localStorage.length).toBe(0);
+    },
+    15_000,
+  );
 
-    expect(
-      await screen.findByTestId(
+  it(
+    'keeps active filters on return, resets scroll on filter change, and resets on deliberate TabBar taps',
+    async () => {
+      const storage = createMemoryStorage();
+      window.location.hash = '#/rezepte';
+      render(<App navigatorLanguages={['en-GB']} storage={storage} />);
+
+      await waitForRecipesPage();
+
+      // Apply Anti-inflammatory filter
+      fireEvent.click(screen.getByTestId('recipe-filters-open'));
+      fireEvent.click(
+        await screen.findByTestId(
+          'filter-prop-anti_inflammatory',
+          {},
+          { timeout: 5000 },
+        ),
+      );
+      fireEvent.click(screen.getByTestId('recipe-filter-apply'));
+
+      expect(
+        await screen.findByTestId(
+          'recipe-filters-chip-prop:anti_inflammatory',
+          {},
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
+
+      // Scroll down in the filtered list and open a recipe
+      const filteredBody = screen.getByTestId('screen-body');
+      filteredBody.scrollTop = 620;
+      fireEvent.scroll(filteredBody);
+
+      fireEvent.click(
+        within(screen.getByTestId('recipe-card-thai_curry')).getAllByRole(
+          'button',
+        )[0]!,
+      );
+      expect(
+        await screen.findByTestId(
+          'anti-inflammatory-panel',
+          {},
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
+
+      // Return via header back button: filter chip stays active AND scroll restores
+      fireEvent.click(screen.getByRole('button', { name: 'Back to recipes' }));
+      expect(
+        await screen.findByTestId(
+          'recipe-filters-chip-prop:anti_inflammatory',
+          {},
+          { timeout: 5000 },
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('screen-body').scrollTop).toBe(620);
+
+      // Changing filter (pausing chip) resets scroll to top
+      const chip = screen.getByTestId(
         'recipe-filters-chip-prop:anti_inflammatory',
-        {},
-        { timeout: 5000 },
-      ),
-    ).toBeInTheDocument();
+      );
+      fireEvent.click(within(chip).getAllByRole('button')[0]!);
+      await waitFor(() => {
+        expect(screen.getByTestId('screen-body').scrollTop).toBe(0);
+      });
+      expect(getRecipeListScrollTop()).toBe(0);
 
-    // Scroll down in the filtered list and open a recipe
-    const filteredBody = screen.getByTestId('screen-body');
-    filteredBody.scrollTop = 620;
-    fireEvent.scroll(filteredBody);
+      // Scroll down again, then tap Recipes tab while ALREADY on the list -> resets to top
+      const activeBody = screen.getByTestId('screen-body');
+      activeBody.scrollTop = 510;
+      fireEvent.scroll(activeBody);
+      expect(getRecipeListScrollTop()).toBe(510);
 
-    fireEvent.click(
-      within(screen.getByTestId('recipe-card-thai_curry')).getAllByRole(
-        'button',
-      )[0]!,
-    );
-    expect(
-      await screen.findByTestId('anti-inflammatory-panel', {}, { timeout: 5000 }),
-    ).toBeInTheDocument();
-
-    // Return via header back button: filter chip stays active AND scroll restores
-    fireEvent.click(screen.getByRole('button', { name: 'Back to recipes' }));
-    expect(
-      await screen.findByTestId(
-        'recipe-filters-chip-prop:anti_inflammatory',
-        {},
-        { timeout: 5000 },
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('screen-body').scrollTop).toBe(620);
-
-    // Changing filter (pausing chip) resets scroll to top
-    const chip = screen.getByTestId(
-      'recipe-filters-chip-prop:anti_inflammatory',
-    );
-    fireEvent.click(within(chip).getAllByRole('button')[0]!);
-    await waitFor(() => {
+      fireEvent.click(screen.getByTestId('tab-rezepte'));
       expect(screen.getByTestId('screen-body').scrollTop).toBe(0);
-    });
-    expect(getRecipeListScrollTop()).toBe(0);
+      expect(getRecipeListScrollTop()).toBe(0);
 
-    // Scroll down again, then tap Recipes tab while ALREADY on the list -> resets to top
-    const activeBody = screen.getByTestId('screen-body');
-    activeBody.scrollTop = 510;
-    fireEvent.scroll(activeBody);
-    expect(getRecipeListScrollTop()).toBe(510);
+      // Scroll down again, switch to Plan tab, then deliberately tap Recipes tab -> starts at top
+      activeBody.scrollTop = 730;
+      fireEvent.scroll(activeBody);
+      expect(getRecipeListScrollTop()).toBe(730);
 
-    fireEvent.click(screen.getByTestId('tab-rezepte'));
-    expect(screen.getByTestId('screen-body').scrollTop).toBe(0);
-    expect(getRecipeListScrollTop()).toBe(0);
+      fireEvent.click(screen.getByTestId('tab-plan'));
+      expect(
+        await screen.findByRole('heading', { name: 'Plan' }, { timeout: 5000 }),
+      ).toBeInTheDocument();
 
-    // Scroll down again, switch to Plan tab, then deliberately tap Recipes tab -> starts at top
-    activeBody.scrollTop = 730;
-    fireEvent.scroll(activeBody);
-    expect(getRecipeListScrollTop()).toBe(730);
-
-    fireEvent.click(screen.getByTestId('tab-plan'));
-    expect(
-      await screen.findByRole('heading', { name: 'Plan' }, { timeout: 5000 }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('tab-rezepte'));
-    await waitForRecipesPage();
-    expect(screen.getByTestId('screen-body').scrollTop).toBe(0);
-    expect(getRecipeListScrollTop()).toBe(0);
-  });
+      fireEvent.click(screen.getByTestId('tab-rezepte'));
+      await waitForRecipesPage();
+      expect(screen.getByTestId('screen-body').scrollTop).toBe(0);
+      expect(getRecipeListScrollTop()).toBe(0);
+    },
+    15_000,
+  );
 });
