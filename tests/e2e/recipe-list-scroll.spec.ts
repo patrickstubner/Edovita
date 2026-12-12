@@ -44,8 +44,10 @@ async function findVisibleCardTestId(page: Page): Promise<string> {
       ),
     );
     for (const card of cards) {
-      const rect = card.getBoundingClientRect();
-      if (rect.top >= bodyRect.top + 8 && rect.bottom <= bodyRect.bottom - 8) {
+      const btn = card.querySelector<HTMLElement>('button');
+      if (!btn) continue;
+      const rect = btn.getBoundingClientRect();
+      if (rect.top >= bodyRect.top + 4 && rect.bottom <= bodyRect.bottom - 4) {
         return card.getAttribute('data-testid');
       }
     }
