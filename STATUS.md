@@ -1,4 +1,13 @@
-# STATUS.md – As of 11.12.2026, base `main` `3d8676bb0812493ad2583ec03e7c028aaa045e14`
+# STATUS.md – As of 12.12.2026, base `main` `9e5c5edf799dc39a14768687e4e00522cfd60212`
+
+## Addendum 12.12.2026: Recipe list scroll restoration
+
+Against base `main` `9e5c5edf799dc39a14768687e4e00522cfd60212`. No new packages. No new `localStorage` keys. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **In-memory scroll restoration (`src/hooks/useRecipeListScroll.ts`):** `Screen` exposes optional `bodyRef` and `onBodyScroll` props on `.edo-screen-body` without breaking ADR-001 component purity. `RecipesPage` saves the scroll offset of `.edo-screen-body` in module-level memory alongside the active filter signature (`filterKey`) and restores it synchronously in `useLayoutEffect` before paint when returning from `#/rezept/:id` via any path (detail header back button, not-found bottom action back button, or browser/system back).
+- **Filter and sender persistence + intentional resets:** Active filters (including the in-memory sender filter moved into `useRecipeFilters.ts`) remain active on return. Changing filters resets scroll to the top. Deliberately tapping the Recipes tab in `TabBar` (`Shell.tsx` `handleSelectTab('rezepte')`) calls `resetRecipeListScroll()`, resetting scroll to `0` both when switching from another tab and when tapping the Recipes tab again while already on `#/rezepte`.
+- **Tests:** Added unit and UI integration tests (`src/pages/RecipeListScroll.test.tsx`) and Playwright E2E tests (`tests/e2e/recipe-list-scroll.spec.ts`, `390x844`, light and dark, covering header back, browser back, active filter preservation, filter change reset, and TabBar reset).
+- **Local tools:** `rg` and file reads. Outbound npm registry access is disabled in the remote devbox, so full lint, unit, build, audit, gitleaks, and Playwright checks run in GitHub Actions CI on the draft PR. No cloud-agent subagents and no on-demand compute.
 
 ## Addendum 11.12.2026: Anti-inflammatory diet feature
 

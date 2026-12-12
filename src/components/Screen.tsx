@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref, UIEventHandler } from 'react';
 import { BottomActions } from './BottomActions.tsx';
 
 export interface ScreenProps {
@@ -6,22 +6,31 @@ export interface ScreenProps {
   children: ReactNode;
   actions?: ReactNode;
   actionsLabel?: string;
+  bodyRef?: Ref<HTMLDivElement>;
+  onBodyScroll?: UIEventHandler<HTMLDivElement>;
 }
 
 /**
- * Basis-Screen-Baustein gemäss bausteine.md:
- * optionaler Kopf, scrollbarer Körper und fixe Aktionsleiste unten.
+ * Base screen layout container: optional fixed header, scrollable body
+ * (`.edo-screen-body`), and fixed bottom action bar.
  */
 export function Screen({
   header,
   children,
   actions,
   actionsLabel,
+  bodyRef,
+  onBodyScroll,
 }: ScreenProps) {
   return (
     <section className="edo-screen">
       {header ? <header className="edo-screen-header">{header}</header> : null}
-      <div className="edo-screen-body" data-testid="screen-body">
+      <div
+        className="edo-screen-body"
+        data-testid="screen-body"
+        ref={bodyRef}
+        onScroll={onBodyScroll}
+      >
         {children}
       </div>
       {actions ? (

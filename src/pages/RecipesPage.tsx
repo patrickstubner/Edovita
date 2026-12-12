@@ -25,6 +25,7 @@ import {
   useProfile,
   useRatings,
   useRecipeFilters,
+  useRecipeListScroll,
   useRecipes,
   useShareHistory,
   useTodayEnergy,
@@ -80,12 +81,23 @@ export function RecipesPage() {
   const share = useMealShare();
   const { store: shareStore } = useShareHistory();
   const filters = useRecipeFilters(profile.excludedPreferences, profileLoading);
-  const [senderName, setSenderName] = useState<string | null>(null);
-  const [senderPaused, setSenderPaused] = useState(false);
+  const { senderName, senderPaused, setSenderFilter, toggleSenderPaused } =
+    filters;
   const [aiInfoOpen, setAiInfoOpen] = useState(false);
   const [toast, setToast] = useState<RecipesToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const filterKey = useMemo(
+    () =>
+      JSON.stringify({
+        filters: filters.state,
+        senderName,
+        senderPaused,
+      }),
+    [filters.state, senderName, senderPaused],
+  );
+  const { bodyRef, handleBodyScroll, saveNow } = useRecipeListScroll(filterKey);
 
   const senderList = useMemo(() => {
     const groups = senderGroups(shareStore);
@@ -158,9 +170,10 @@ export function RecipesPage() {
 
   const handleOpen = useCallback(
     (id: RecipeId) => {
+      saveNow();
       navigate(`/rezept/${id}`);
     },
-    [navigate],
+    [navigate, saveNow],
   );
 
   const handleRate = useCallback(
@@ -229,6 +242,8 @@ export function RecipesPage() {
 
   return (
     <Screen
+      bodyRef={bodyRef}
+      onBodyScroll={handleBodyScroll}
       header={
         <div className="edo-row">
           <button
@@ -283,15 +298,14 @@ export function RecipesPage() {
           onOpen={() => filters.setOpen(true)}
           onPause={(key) => {
             if (key === 'from') {
-              setSenderPaused((prev) => !prev);
+              toggleSenderPaused();
               return;
             }
             filters.pause(key);
           }}
           onRemove={(key) => {
             if (key === 'from') {
-              setSenderName(null);
-              setSenderPaused(false);
+              setSenderFilter(null, false);
               return;
             }
             filters.remove(key);
@@ -386,8 +400,6 @@ export function RecipesPage() {
                 className="edo-btn edo-btn-secondary"
                 onClick={() => {
                   filters.reset();
-                  setSenderName(null);
-                  setSenderPaused(false);
                 }}
               >
                 {t('ef.none.reset')}
@@ -417,8 +429,7 @@ export function RecipesPage() {
         t={t}
         onApply={(next, name, paused) => {
           filters.apply(next);
-          setSenderName(name);
-          setSenderPaused(name === null ? false : paused);
+          setSenderFilter(name, paused);
         }}
         onClose={() => filters.setOpen(false)}
       />
