@@ -55,7 +55,7 @@ export function resetRecipeListScroll(): void {
  * returning with the same filters active, and resets to the top when filters
  * change or when `resetRecipeListScroll()` is triggered via the bottom tab bar.
  */
-export function useRecipeListScroll(filterKey: string, ready: boolean) {
+export function useRecipeListScroll(filterKey: string) {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const filterKeyRef = useRef(filterKey);
   const lastAppliedKeyRef = useRef<string | null>(null);
@@ -63,9 +63,6 @@ export function useRecipeListScroll(filterKey: string, ready: boolean) {
 
   useLayoutEffect(() => {
     filterKeyRef.current = filterKey;
-    if (!ready) {
-      return;
-    }
     const el = bodyRef.current;
 
     if (!restoredRef.current) {
@@ -76,10 +73,12 @@ export function useRecipeListScroll(filterKey: string, ready: boolean) {
           el.scrollTop = scrollState.scrollTop;
         }
       } else {
-        scrollState.scrollTop = 0;
         scrollState.filterKey = filterKey;
-        if (el) {
-          el.scrollTop = 0;
+        if (scrollState.scrollTop > 0) {
+          scrollState.scrollTop = 0;
+          if (el) {
+            el.scrollTop = 0;
+          }
         }
       }
       return;
@@ -93,7 +92,7 @@ export function useRecipeListScroll(filterKey: string, ready: boolean) {
         el.scrollTop = 0;
       }
     }
-  }, [filterKey, ready]);
+  }, [filterKey]);
 
   useEffect(() => {
     const onReset = () => {

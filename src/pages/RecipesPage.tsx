@@ -97,10 +97,7 @@ export function RecipesPage() {
       }),
     [filters.state, senderName, senderPaused],
   );
-  const { bodyRef, handleBodyScroll, saveNow } = useRecipeListScroll(
-    filterKey,
-    !profileLoading,
-  );
+  const { bodyRef, handleBodyScroll, saveNow } = useRecipeListScroll(filterKey);
 
   const senderList = useMemo(() => {
     const groups = senderGroups(shareStore);
