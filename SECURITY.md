@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: recipe list scroll restoration
+
+Reviewed against base `main` `9e5c5edf799dc39a14768687e4e00522cfd60212`. No new packages, no new storage keys, no new user inputs, no new routes, and no network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | No new external or user text input. Scroll offset is read directly from `.edo-screen-body.scrollTop`, normalized to a finite non-negative number (`normalizeScrollTop`), and written back only to `element.scrollTop`. No DOM HTML sinks. | no finding | None. |
+| 2 | Secrets and personal data | Scroll offset and sender filter state stay in module-level memory only (`src/hooks/useRecipeListScroll.ts`, `src/hooks/useRecipeFilters.ts`). No new `localStorage`, IndexedDB, export, share, or QR fields. Cleared on reload and test session resets. | no finding | Keep scroll position memory-only. |
+| 3 | Access control | Device-only UI state; no change to routes, health-data boundaries, or confirmation flows. | no finding | None. |
+| 4 | Dependencies | `package.json`, `pnpm-lock.yaml`, `.npmrc`, `pnpm-workspace.yaml`, and workflows are unchanged. | no finding | None. |
+| 5 | Error messages | No new error paths or logs. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, storage key, or service-worker cache rule. `Screen` remains a pure presentation component (ADR-001). | no finding | None. |
+
+---
+
 ## Security review: anti-inflammatory diet feature
 
 Reviewed against base `main` `3d8676bb0812493ad2583ec03e7c028aaa045e14`. No new packages. No new route, storage key, or network call. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
