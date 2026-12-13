@@ -233,12 +233,16 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     expect(decoded.items?.[0]?.variant).toBe('anti_inflammatory');
     await page.getByTestId('share-done').click();
 
-    // Build shopping list from plan -> adapted ingredients + adapted label
+    // Build shopping list from plan -> adapted ingredients, tagging ONLY changed rows (L4)
     await page.getByTestId('plan-make-shop-btn').click();
     await expect(page.getByTestId('shop-row-brown_rice__g')).toBeVisible();
     await expect(page.getByTestId('shop-variant-brown_rice__g')).toContainText(
       'Entzündungshemmend (angepasst)',
     );
+    await expect(page.getByTestId('shop-row-chicken_breast__g')).toBeVisible();
+    await expect(
+      page.getByTestId('shop-variant-chicken_breast__g'),
+    ).toHaveCount(0);
     await expect(page.getByTestId('shop-row-jasmine_rice__g')).toHaveCount(0);
     await expect(page.getByTestId('shop-row-sugar__g')).toHaveCount(0);
 
@@ -271,6 +275,112 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     await expect(page.locator('[data-food="jasmine_rice"]')).toHaveCount(1);
     await expect(page.locator('[data-food="sugar"]')).toHaveCount(1);
     await expect(page.locator('[data-food="brown_rice"]')).toHaveCount(0);
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('L5 & M2/M3: German version selector fits cleanly at 360x780 and 390x844 (light & dark) and bresaola_rolls adapts nutrition and steps', async ({
+    page,
+  }, testInfo) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(String(err)));
+
+    await page.goto('/#/rezept/bresaola_rolls');
+    await expect(page.getByTestId('nutrition-per-kcal')).toContainText('216');
+    await expect(page.getByTestId('step-list')).toContainText('Bresaola');
+
+    // Toggle adapted switch -> adapted nutrition & food-safe adapted steps
+    await page.getByTestId('ai-detail-switch').click();
+    await expect(page.getByTestId('nutrition-per-kcal')).not.toContainText(
+      '216',
+    );
+    await expect(page.getByTestId('step-list')).not.toContainText('Bresaola');
+    await expect(page.getByTestId('step-list')).toContainText('durchgaren');
+
+    // L5: Check German version selector in PlanSheet & ShareSheet at 390x844 and 360x780
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 360, height: 780 },
+    ]) {
+      await page.setViewportSize(vp);
+
+      await page.getByTestId('add-to-plan-btn').click();
+      const planGroup = page.getByTestId('plan-variant-group');
+      await expect(planGroup).toBeVisible();
+      const planCheck = await planGroup.evaluate((el) => {
+        const gRect = el.getBoundingClientRect();
+        const buttons = Array.from(el.querySelectorAll('button'));
+        return buttons.map((btn) => {
+          const r = btn.getBoundingClientRect();
+          return {
+            text: btn.textContent?.trim() ?? '',
+            textOverflow: btn.scrollWidth > btn.clientWidth + 1,
+            outsideGroup: r.left < gRect.left - 1 || r.right > gRect.right + 1,
+            outsideViewport: r.right > window.innerWidth + 1,
+          };
+        });
+      });
+      expect(planCheck.length).toBe(2);
+      for (const item of planCheck) {
+        expect(item.textOverflow, `${vp.width}px plan "${item.text}"`).toBe(
+          false,
+        );
+        expect(item.outsideGroup, `${vp.width}px plan "${item.text}"`).toBe(
+          false,
+        );
+        expect(item.outsideViewport, `${vp.width}px plan "${item.text}"`).toBe(
+          false,
+        );
+      }
+      await testInfo.attach(
+        `plan-variant-${vp.width}x${vp.height}-${testInfo.project.name}.png`,
+        {
+          body: await planGroup.screenshot(),
+          contentType: 'image/png',
+        },
+      );
+      await page.keyboard.press('Escape');
+
+      await page.getByTestId('share-recipe-detail').click();
+      const shareGroup = page.getByTestId('share-variant-group');
+      await expect(shareGroup).toBeVisible();
+      const shareCheck = await shareGroup.evaluate((el) => {
+        const gRect = el.getBoundingClientRect();
+        const buttons = Array.from(el.querySelectorAll('button'));
+        return buttons.map((btn) => {
+          const r = btn.getBoundingClientRect();
+          return {
+            text: btn.textContent?.trim() ?? '',
+            textOverflow: btn.scrollWidth > btn.clientWidth + 1,
+            outsideGroup: r.left < gRect.left - 1 || r.right > gRect.right + 1,
+            outsideViewport: r.right > window.innerWidth + 1,
+          };
+        });
+      });
+      expect(shareCheck.length).toBe(2);
+      for (const item of shareCheck) {
+        expect(item.textOverflow, `${vp.width}px share "${item.text}"`).toBe(
+          false,
+        );
+        expect(item.outsideGroup, `${vp.width}px share "${item.text}"`).toBe(
+          false,
+        );
+        expect(item.outsideViewport, `${vp.width}px share "${item.text}"`).toBe(
+          false,
+        );
+      }
+      await testInfo.attach(
+        `share-variant-${vp.width}x${vp.height}-${testInfo.project.name}.png`,
+        {
+          body: await shareGroup.screenshot(),
+          contentType: 'image/png',
+        },
+      );
+      await page.keyboard.press('Escape');
+    }
 
     expect(consoleErrors).toEqual([]);
   });

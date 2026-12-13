@@ -81,7 +81,10 @@ export function ingsForPlanEntry(
       qty,
       unit: ing.unit,
       recipeId: entry.recipeId,
-      ...(isAdapted ? { variant: 'anti_inflammatory' as const } : {}),
+      ...(isAdapted &&
+      (ing.adapted === 'replaced' || ing.adapted === 'reduced')
+        ? { variant: 'anti_inflammatory' as const }
+        : {}),
     });
   }
   return out;

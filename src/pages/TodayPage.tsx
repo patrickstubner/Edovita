@@ -328,7 +328,12 @@ export function TodayPage() {
                 const title =
                   getRecipeTitle(item.recipeId, lang) ??
                   t('detail.missing_recipe_text');
-                const nutrition = nutrientsForServings(recipe, item.portions);
+                const nutrition = nutrientsForServings(
+                  recipe,
+                  item.portions,
+                  undefined,
+                  item.variant,
+                );
                 const photo = getRecipePhoto(item.recipeId, 'thumb');
                 const isEaten = item.eaten === true;
 

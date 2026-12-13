@@ -301,7 +301,6 @@ export function aggregateSharedMealQuantities(
     }
 
     const factor = meal.portions / recipe.servings;
-    const isAdapted = meal.variant === 'anti_inflammatory';
     const rawValid: Array<{ readonly food: FoodId; readonly amount: number; readonly unit: Unit }> = [];
     for (const ingredient of recipe.ingredients) {
       const parsed = parseIngredient(ingredient, foodIds);
@@ -321,9 +320,12 @@ export function aggregateSharedMealQuantities(
     }
 
     const changesRaw = ownValue(recipe, 'antiInflammatoryChanges');
-    const changes = Array.isArray(changesRaw)
-      ? (changesRaw as readonly AntiInflammatoryChange[])
-      : undefined;
+    const changes =
+      Array.isArray(changesRaw) && changesRaw.length > 0
+        ? (changesRaw as readonly AntiInflammatoryChange[])
+        : undefined;
+    const isAdapted =
+      meal.variant === 'anti_inflammatory' && changes !== undefined;
     const effectiveIngredients = isAdapted
       ? adaptQuantifiedIngredients(rawValid, changes, 'anti_inflammatory')
       : rawValid;
@@ -357,7 +359,11 @@ export function aggregateSharedMealQuantities(
         totals.set(key, line);
       }
       line.raw += raw;
-      if (isAdapted) {
+      if (
+        isAdapted &&
+        'adapted' in ingredient &&
+        (ingredient.adapted === 'replaced' || ingredient.adapted === 'reduced')
+      ) {
         line.hasAdapted = true;
       }
       if (!line.seenRecipes.has(meal.recipeId)) {

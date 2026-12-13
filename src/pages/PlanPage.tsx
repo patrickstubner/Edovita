@@ -454,7 +454,12 @@ export function PlanPage() {
                         const title = recipeTitle(it.recipeId);
                         const photo = rec ? getRecipePhoto(rec, 'thumb') : null;
                         const itemTotals = rec
-                          ? nutrientsForServings(rec, it.portions)
+                          ? nutrientsForServings(
+                              rec,
+                              it.portions,
+                              undefined,
+                              it.variant,
+                            )
                           : null;
                         const metaText = itemTotals
                           ? `${t('plan.portions')} · ${it.portions} · ${t(

@@ -792,6 +792,7 @@
   "ai.hint.swap_lean_protein": "{from}の代わりに{to}を使う（おすすめのたんぱく質）。",
   "ai.hint.swap_healthy_fat": "{from}の代わりに{to}を使う（オリーブオイル）。",
   "ai.hint.swap_plain_yogurt": "{from}の代わりに{to}を使う（プレーンヨーグルト）。",
+  "ai.hint.swap_yogurt_off_heat": "{from}の代わりに{to}を使う（分離を防ぐため火を止めてから混ぜる）。",
   "ai.hint.swap_less_processed": "{from}の代わりに{to}を使う（加工が少ない食材）。",
   "ai.hint.omit_sugar": "{from}を省く（添加糖を避ける）。",
   "ai.hint.reduce_sugar": "{from}を控えめにする（添加糖を減らす）。",

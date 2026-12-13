@@ -282,7 +282,7 @@ function ComposeFields(props: ShareSheetProps) {
         <div className="edo-stack edo-stack-sm">
           <span className="edo-share-label">{props.variantHeading}</span>
           <div
-            className="edo-segmented edo-plan-seg"
+            className="edo-segmented edo-plan-seg edo-variant-seg"
             role="group"
             aria-label={props.variantHeading}
             data-testid="share-variant-group"

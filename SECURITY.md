@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: anti-inflammatory follow-ups (issue #146)
+
+Reviewed against base `main` `9e5c5edf799dc39a14768687e4e00522cfd60212`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `parsePlanExportBundle` now rejects `variant: null` with fixed error code `'schema'` on both `plan.items` and `shopItems`, matching `parseShareImport` (N3). `encodeShareImport` and `shareCompose` omit `"variant"` for original meals and emit `"variant": "anti_inflammatory"` only for adapted meals, restoring pre-variant wire lengths and QR error-correction headroom on original-only weeks while `parseShareImport` still accepts omitted `variant`, `"original"`, and `"anti_inflammatory"` (L2). `ShareReceivePage` and `aggregateSharedMealQuantities` gate adapted labels and row tags on `canAdaptForAntiInflammatory` / non-empty `antiInflammatoryChanges`, so a crafted share link cannot display adapted labels or tag shopping rows on `fits` or `not_suitable` recipes (L3). Optional `adaptedSteps` on recipe locale files are validated by strict jitless `recipeLocaleTextSchema` (`safeContentStringSchema`, rejecting HTML/control characters and blank entries) with 7-language parity checks in `validateContentBundle` and rendered strictly as React text nodes. The new `ai.hint.swap_yogurt_off_heat` key across 7 locales contains plain text only. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the `variant: null` rejection tests, crafted-share L3 tests, and 7-language `adaptedSteps` content checks. |
+| 2 | Secrets and personal data | No new `localStorage` keys, IndexedDB tables, or exported fields. Share links carry even less data for original meals because `"variant": "original"` is no longer emitted on the wire. Allergen safety is strengthened across all 200 recipes: a catalog-wide test guarantees no adapted variant introduces any allergen (`allergens` or `allergensToCheck`) absent from the original recipe (M1). No secrets, personal names, or local paths in docs. | no finding | Keep the M1 allergen-regression test in CI. |
+| 3 | Access control | Viewing or canceling a received share still writes nothing. Adapted nutrition calculations (`src/nutrition/sum.ts`) run purely in memory from bundled catalog food data (ADR-005). | no finding | None. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. `.npmrc` (`ignore-scripts=true`) and `pnpm-workspace.yaml` (`minimumReleaseAge: 5760`) are unchanged. | no finding | None. |
+| 5 | Error messages | Rejected `variant: null` in both share import and plan export returns fixed error code `'schema'` without echoing input. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, or service-worker cache rule. CSS changes are logical properties only (`padding-inline`, `min-inline-size`, wrapping/hyphenation). | no finding | None. |
+
 ## Security review: anti-inflammatory diet feature
 
 Reviewed against base `main` `3d8676bb0812493ad2583ec03e7c028aaa045e14`. No new packages. No new route, storage key, or network call. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.

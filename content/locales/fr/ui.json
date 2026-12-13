@@ -792,6 +792,7 @@
   "ai.hint.swap_lean_protein": "Utiliser {to} à la place de {from} (protéine maigre recommandée).",
   "ai.hint.swap_healthy_fat": "Utiliser {to} à la place de {from} (huile d’olive vierge extra).",
   "ai.hint.swap_plain_yogurt": "Utiliser {to} à la place de {from} (base de yogourt nature).",
+  "ai.hint.swap_yogurt_off_heat": "Utiliser {to} à la place de {from} (incorporer hors du feu pour éviter qu’il ne tranche).",
   "ai.hint.swap_less_processed": "Utiliser {to} à la place de {from} (peu transformé).",
   "ai.hint.omit_sugar": "Supprimer {from} (éviter le sucre ajouté).",
   "ai.hint.reduce_sugar": "Mettre moins de {from} (réduire le sucre ajouté).",

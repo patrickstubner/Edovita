@@ -313,6 +313,7 @@ export const ANTI_INFLAMMATORY_HINTS = [
   'swap_lean_protein',
   'swap_healthy_fat',
   'swap_plain_yogurt',
+  'swap_yogurt_off_heat',
   'swap_less_processed',
   'omit_sugar',
   'reduce_sugar',
@@ -370,6 +371,7 @@ export interface Recipe {
 export interface RecipeLocaleText {
   title: string;
   steps: string[];
+  adaptedSteps?: string[];
   notes: Record<string, string>;
 }
 

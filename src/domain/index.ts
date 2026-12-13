@@ -126,6 +126,7 @@ export {
 export {
   adaptIngredientsForAntiInflammatory,
   adaptQuantifiedIngredients,
+  adaptRecipeIngredients,
   adaptableAntiInflammatoryChanges,
   canAdaptForAntiInflammatory,
   isAntiInflammatoryMatch,

@@ -419,7 +419,7 @@ describe('anti-inflammatory domain logic', () => {
     expect(toggled.items[0]?.variant).toBe('anti_inflammatory');
     expect(toggled.items[0]?.eaten).toBe(true);
 
-    // Plan -> shopping uses adapted ingredients and tags rows
+    // Plan -> shopping uses adapted ingredients and tags ONLY replaced/reduced rows (L4)
     const shopItems = refreshPlanQuantitiesInDomain(
       [],
       withAdapted,
@@ -430,8 +430,12 @@ describe('anti-inflammatory domain logic', () => {
       'brown_rice',
       'chicken_breast',
     ]);
-    expect(shopItems.every((i) => i.variant === 'anti_inflammatory')).toBe(true);
-    expect(coerceShoppingItem(shopItems[0])?.variant).toBe('anti_inflammatory');
+    const brownRiceItem = shopItems.find((i) => i.food === 'brown_rice');
+    const chickenItem = shopItems.find((i) => i.food === 'chicken_breast');
+    expect(brownRiceItem?.variant).toBe('anti_inflammatory');
+    expect(chickenItem?.variant).toBeUndefined();
+    expect(coerceShoppingItem(brownRiceItem)?.variant).toBe('anti_inflammatory');
+    expect(coerceShoppingItem(chickenItem)?.variant).toBeUndefined();
 
     // Switching back to original restores jasmine_rice + sugar and clears variant
     const asOriginal = upsertPlanItem(
@@ -460,7 +464,7 @@ describe('anti-inflammatory domain logic', () => {
     ]);
     expect(origShop.every((i) => i.variant === undefined)).toBe(true);
 
-    // Export / import bundle round-trips variant and rejects unknown variant values
+    // Export / import bundle round-trips variant and rejects unknown or null variant values (N3)
     const exported = buildPlanExportBundle(toggled, { knownRecipeIds, now });
     expect(exported.plan?.items[0]?.variant).toBe('anti_inflammatory');
     expect(exported.plan?.items[0]?.eaten).toBeUndefined();
@@ -474,26 +478,56 @@ describe('anti-inflammatory domain logic', () => {
       expect(parsed.value.plan?.items[0]?.variant).toBe('anti_inflammatory');
     }
 
-    const badBundle = JSON.stringify({
-      v: 1,
-      kind: 'edovita-prototype-export',
-      plan: {
-        days: 5,
-        items: [
+    for (const badVariant of ['bogus', null]) {
+      const badPlanBundle = JSON.stringify({
+        v: 1,
+        kind: 'edovita-prototype-export',
+        plan: {
+          days: 5,
+          items: [
+            {
+              id: 'padapt1',
+              date: today,
+              slot: 'dinner',
+              recipeId: 'thai_curry',
+              portions: 4,
+              variant: badVariant,
+            },
+          ],
+        },
+      });
+      expect(
+        parsePlanExportBundle(badPlanBundle, {
+          knownRecipeIds,
+          knownFoodIds,
+          now,
+        }),
+      ).toEqual({ ok: false, error: 'schema' });
+
+      const badShopBundle = JSON.stringify({
+        v: 1,
+        kind: 'edovita-prototype-export',
+        shopItems: [
           {
-            id: 'padapt1',
-            date: today,
-            slot: 'dinner',
-            recipeId: 'thai_curry',
-            portions: 4,
-            variant: 'bogus',
+            id: 'brown_rice',
+            unit: 'g',
+            qtyPlan: 180,
+            qtyExtra: 0,
+            qtyHave: 0,
+            recipesPlan: ['thai_curry'],
+            recipesExtra: [],
+            variant: badVariant,
           },
         ],
-      },
-    });
-    expect(
-      parsePlanExportBundle(badBundle, { knownRecipeIds, knownFoodIds, now }),
-    ).toEqual({ ok: false, error: 'schema' });
+      });
+      expect(
+        parsePlanExportBundle(badShopBundle, {
+          knownRecipeIds,
+          knownFoodIds,
+          now,
+        }),
+      ).toEqual({ ok: false, error: 'schema' });
+    }
 
     // Coerce drops unknown variant values silently to original
     const coerced = coercePlan(
@@ -515,7 +549,7 @@ describe('anti-inflammatory domain logic', () => {
     expect(coerced.items[0]?.variant).toBeUndefined();
   });
 
-  it('encodes and parses share payloads with variant, treats legacy shares without variant as original, and aggregates adapted ingredients', () => {
+  it('encodes variant only for anti_inflammatory (L2), keeps original-only week URLs unchanged, ignores non-adaptable shares (L3), and tags only replaced/reduced rows (L4)', () => {
     const recipe = makeAdaptableRecipe();
     const draftAdapted = buildRecipeShare('thai_curry', 4, 'anti_inflammatory');
     const draftOriginal = buildRecipeShare('thai_curry', 4, 'original');
@@ -534,9 +568,8 @@ describe('anti-inflammatory domain logic', () => {
       { sid: 'svariant002', rev: 1 },
       'Kitchen',
     );
-    expect(payloadOriginal.kind === 'recipe' && payloadOriginal.variant).toBe(
-      'original',
-    );
+    // L2: original shares omit "variant" on the wire
+    expect('variant' in payloadOriginal).toBe(false);
 
     const encodedAdapted = encodeShareImport(payloadAdapted);
     expect(encodedAdapted.ok).toBe(true);
@@ -559,41 +592,93 @@ describe('anti-inflammatory domain logic', () => {
       },
     ]);
 
-    // Legacy share without variant field is valid and treated as original
-    const legacyJson = JSON.stringify({
-      v: 1,
-      kind: 'recipe',
-      sid: 'slegacy0001',
-      rev: 1,
-      r: 'thai_curry',
-      p: 4,
-    });
-    const legacyFrag = `${SHARE_IMPORT_ROUTE}${Buffer.from(legacyJson, 'utf8').toString('base64url')}`;
-    const parsedLegacy = parseShareImport(legacyFrag);
-    expect(parsedLegacy.ok).toBe(true);
-    if (!parsedLegacy.ok) return;
-    const resolvedLegacy = resolveShareImport(
-      parsedLegacy.value,
-      (id) => id === 'thai_curry',
+    // L2: 28-meal original-only week produces identical wire length to legacy pre-variant week
+    const weekDates = [
+      '2026-12-11',
+      '2026-12-12',
+      '2026-12-13',
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+    ];
+    const slots = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+    const weekRows = weekDates.flatMap((date, di) =>
+      slots.map((slot, si) => ({
+        id: `pw${di}${si}`,
+        date,
+        slot,
+        recipeId: 'thai_curry',
+        portions: 2,
+        variant: 'original' as const,
+      })),
     );
-    expect(resolvedLegacy.meals).toEqual([
-      { date: null, day: 0, s: 'dinner', r: 'thai_curry', p: 4 },
-    ]);
-
-    // Invalid variant in wire payload is rejected with schema error
-    const badJson = JSON.stringify({
-      v: 1,
-      kind: 'recipe',
-      sid: 'sbadvar0001',
+    const weekOriginalBuilt = buildWeekShare(weekDates, weekRows);
+    expect(weekOriginalBuilt).not.toBeNull();
+    const weekOriginalPayload = payloadForShare(
+      weekOriginalBuilt!.draft,
+      { sid: 'sweekorig01', rev: 1 },
+      'Kitchen',
+    );
+    const weekOriginalEncoded = encodeShareImport(weekOriginalPayload);
+    expect(weekOriginalEncoded.ok).toBe(true);
+    const legacyWeekPayload = {
+      v: 1 as const,
+      sid: 'sweekorig01',
       rev: 1,
-      r: 'thai_curry',
-      p: 4,
-      variant: 'keto',
-    });
-    const badFrag = `${SHARE_IMPORT_ROUTE}${Buffer.from(badJson, 'utf8').toString('base64url')}`;
-    expect(parseShareImport(badFrag)).toEqual({ ok: false, error: 'schema' });
+      from: 'Kitchen',
+      kind: 'week' as const,
+      start: '2026-12-11',
+      days: 7,
+      items: weekDates.flatMap((_, di) =>
+        slots.map((slot) => ({ i: di, s: slot, r: 'thai_curry', p: 2 })),
+      ),
+    };
+    const legacyWeekEncoded = encodeShareImport(legacyWeekPayload);
+    expect(legacyWeekEncoded.ok).toBe(true);
+    if (weekOriginalEncoded.ok && legacyWeekEncoded.ok) {
+      expect(weekOriginalEncoded.value.fragment).toBe(
+        legacyWeekEncoded.value.fragment,
+      );
+      expect(weekOriginalEncoded.value.jsonLength).toBe(
+        legacyWeekEncoded.value.jsonLength,
+      );
+      expect(weekOriginalEncoded.value.base64Length).toBe(
+        legacyWeekEncoded.value.base64Length,
+      );
+    }
 
-    // Day & week shares carry item-level variant and alter hash
+    // Legacy share without variant field AND share with explicit variant: "original" are both accepted
+    for (const raw of [
+      { v: 1, kind: 'recipe', sid: 'slegacy0001', rev: 1, r: 'thai_curry', p: 4 },
+      { v: 1, kind: 'recipe', sid: 'slegacy0002', rev: 1, r: 'thai_curry', p: 4, variant: 'original' },
+    ]) {
+      const frag = `${SHARE_IMPORT_ROUTE}${Buffer.from(JSON.stringify(raw), 'utf8').toString('base64url')}`;
+      const parsed = parseShareImport(frag);
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) return;
+      const resolved = resolveShareImport(parsed.value, (id) => id === 'thai_curry');
+      expect(resolved.meals).toEqual([
+        { date: null, day: 0, s: 'dinner', r: 'thai_curry', p: 4 },
+      ]);
+    }
+
+    // Invalid or null variant in wire payload is rejected with schema error (N3)
+    for (const badVariant of ['keto', null]) {
+      const badJson = JSON.stringify({
+        v: 1,
+        kind: 'recipe',
+        sid: 'sbadvar0001',
+        rev: 1,
+        r: 'thai_curry',
+        p: 4,
+        variant: badVariant,
+      });
+      const badFrag = `${SHARE_IMPORT_ROUTE}${Buffer.from(badJson, 'utf8').toString('base64url')}`;
+      expect(parseShareImport(badFrag)).toEqual({ ok: false, error: 'schema' });
+    }
+
+    // Day & week shares carry item-level variant only when adapted and alter hash
     const dayAdapted = buildDayShare('2026-12-11', [
       {
         id: 'p1',
@@ -614,35 +699,21 @@ describe('anti-inflammatory domain logic', () => {
       },
     ]);
     expect(dayAdapted?.draft.hash).not.toBe(dayOrig?.draft.hash);
-    const weekAdapted = buildWeekShare(
-      ['2026-12-11', '2026-12-12', '2026-12-13'],
-      [
-        {
-          id: 'p1',
-          date: '2026-12-11',
-          slot: 'dinner',
-          recipeId: 'thai_curry',
-          portions: 2,
-          variant: 'anti_inflammatory',
-        },
-      ],
-    );
-    expect(
-      weekAdapted &&
-        payloadForShare(weekAdapted.draft, { sid: 'sweek000001', rev: 1 }, '')
-          .kind === 'week',
-    ).toBe(true);
     expect(
       shareContentHash('recipe', { r: 'thai_curry', p: 4, variant: 'original' }),
     ).toBe(shareContentHash('recipe', { r: 'thai_curry', p: 4 }));
 
-    // Shared meal quantity aggregation uses adapted ingredients for adapted variant
+    // Shared meal quantity aggregation uses adapted ingredients and tags ONLY replaced/reduced lines (L4)
     const catalog: SharedMealCatalog = {
       recipes: {
         thai_curry: {
           servings: recipe.servings,
           ingredients: recipe.ingredients,
           antiInflammatoryChanges: recipe.antiInflammatory?.changes,
+        },
+        lentil_curry: {
+          servings: 2,
+          ingredients: [{ food: 'chicken_breast', amount: 200, unit: 'g' }],
         },
       },
       foodIds: new Set(['chicken_breast', 'jasmine_rice', 'brown_rice', 'sugar']),
@@ -656,9 +727,19 @@ describe('anti-inflammatory domain logic', () => {
       'brown_rice',
       'chicken_breast',
     ]);
-    expect(aggAdapted.lines.every((l) => l.variant === 'anti_inflammatory')).toBe(
-      true,
+    expect(
+      aggAdapted.lines.find((l) => l.food === 'brown_rice')?.variant,
+    ).toBe('anti_inflammatory');
+    expect(
+      aggAdapted.lines.find((l) => l.food === 'chicken_breast')?.variant,
+    ).toBeUndefined();
+
+    // L3: crafted share with variant: 'anti_inflammatory' on a recipe without changes is NOT tagged adapted
+    const aggCrafted = aggregateSharedMealQuantities(
+      [{ recipeId: 'lentil_curry', portions: 2, variant: 'anti_inflammatory' }],
+      catalog,
     );
+    expect(aggCrafted.lines.every((l) => l.variant === undefined)).toBe(true);
 
     const aggLegacy = aggregateSharedMealQuantities(
       [{ recipeId: 'thai_curry', portions: 4 }],
@@ -671,7 +752,7 @@ describe('anti-inflammatory domain logic', () => {
     ]);
     expect(aggLegacy.lines.every((l) => l.variant === undefined)).toBe(true);
 
-    // applyReceivedShare tags confirmed shopping items with anti_inflammatory variant
+    // applyReceivedShare preserves per-line variant tags (only replaced/reduced rows)
     const received = applyReceivedShare([], emptyShareHistory(), {
       sid: 'svariant001',
       rev: 1,
@@ -687,6 +768,119 @@ describe('anti-inflammatory domain logic', () => {
     expect(
       received.items.find((i) => i.food === 'brown_rice')?.variant,
     ).toBe('anti_inflammatory');
+    expect(
+      received.items.find((i) => i.food === 'chicken_breast')?.variant,
+    ).toBeUndefined();
+  });
+
+  it('N1: merges duplicate ingredient rows created by substitutions in detail and quantified lists', () => {
+    // chicken_piccata: butter (1 tsp) -> olive_oil + existing olive_oil (2 tsp) => single 3 tsp row
+    const piccataAdapted = adaptIngredientsForAntiInflammatory(
+      [
+        scaled('butter', 1, 'tsp', 5),
+        scaled('olive_oil', 2, 'tsp', 9),
+        scaled('chicken_breast', 320, 'g', 320),
+      ],
+      [
+        {
+          kind: 'replace',
+          fromFood: asFoodId('butter'),
+          toFood: asFoodId('olive_oil'),
+          hint: 'swap_healthy_fat',
+        },
+      ],
+    );
+    const oilRows = piccataAdapted.filter((i) => i.food === 'olive_oil');
+    expect(oilRows).toHaveLength(1);
+    expect(oilRows[0]?.scaledAmount).toBe(3);
+    expect(oilRows[0]?.scaledGrams).toBe(14);
+    expect(oilRows[0]?.adapted).toBe('replaced');
+    expect(oilRows[0]?.originalFood).toBe('butter');
+
+    // tikka_masala_light: greek_yogurt (150 g) + cooking_cream (50 ml -> 50 g greek_yogurt) => single 200 g row
+    const tikkaAdapted = adaptIngredientsForAntiInflammatory(
+      [
+        scaled('greek_yogurt', 150, 'g', 150),
+        scaled('cooking_cream', 50, 'ml', 51),
+      ],
+      [
+        {
+          kind: 'replace',
+          fromFood: asFoodId('cooking_cream'),
+          toFood: asFoodId('greek_yogurt'),
+          toUnit: 'g',
+          hint: 'swap_yogurt_off_heat',
+        },
+      ],
+    );
+    expect(tikkaAdapted).toHaveLength(1);
+    expect(tikkaAdapted[0]?.scaledAmount).toBe(200);
+    expect(tikkaAdapted[0]?.scaledGrams).toBe(201);
+    expect(tikkaAdapted[0]?.adapted).toBe('replaced');
+
+    // sundubu_jjigae: gochujang (1 tbsp -> 0.5 tsp chili_flakes) + chili_flakes (1 tsp) => 1.5 tsp
+    const sundubuAdapted = adaptIngredientsForAntiInflammatory(
+      [
+        scaled('gochujang', 1, 'tbsp', 20),
+        scaled('chili_flakes', 1, 'tsp', 2),
+      ],
+      [
+        {
+          kind: 'replace',
+          fromFood: asFoodId('gochujang'),
+          toFood: asFoodId('chili_flakes'),
+          toUnit: 'tsp',
+          amountFactor: 0.5,
+          hint: 'swap_less_processed',
+        },
+      ],
+    );
+    expect(sundubuAdapted).toHaveLength(1);
+    expect(sundubuAdapted[0]?.scaledAmount).toBe(1.5);
+    expect(sundubuAdapted[0]?.unit).toBe('tsp');
+
+    // mushroom_polenta: butter (1 tsp -> olive_oil) + olive_oil (1 tbsp = 3 tsp) => 4 tsp
+    const polentaAdapted = adaptIngredientsForAntiInflammatory(
+      [
+        scaled('butter', 1, 'tsp', 5),
+        scaled('olive_oil', 1, 'tbsp', 13.5),
+      ],
+      [
+        {
+          kind: 'replace',
+          fromFood: asFoodId('butter'),
+          toFood: asFoodId('olive_oil'),
+          hint: 'swap_healthy_fat',
+        },
+      ],
+    );
+    expect(polentaAdapted).toHaveLength(1);
+    expect(polentaAdapted[0]?.unit).toBe('tsp');
+    expect(polentaAdapted[0]?.scaledAmount).toBe(4);
+    expect(polentaAdapted[0]?.scaledGrams).toBe(18.5);
+
+    // Quantified ingredients also merge duplicates and preserve adapted flag
+    const quantified = adaptQuantifiedIngredients(
+      [
+        { food: asFoodId('greek_yogurt'), amount: 150, unit: 'g' },
+        { food: asFoodId('cooking_cream'), amount: 50, unit: 'ml' },
+        { food: asFoodId('chicken_breast'), amount: 320, unit: 'g' },
+      ],
+      [
+        {
+          kind: 'replace',
+          fromFood: asFoodId('cooking_cream'),
+          toFood: asFoodId('greek_yogurt'),
+          toUnit: 'g',
+          hint: 'swap_yogurt_off_heat',
+        },
+      ],
+      'anti_inflammatory',
+    );
+    expect(quantified).toEqual([
+      { food: 'greek_yogurt', amount: 200, unit: 'g', adapted: 'replaced' },
+      { food: 'chicken_breast', amount: 320, unit: 'g' },
+    ]);
   });
 
   it('does not apply change hints from not_suitable recipes to shopping lists', () => {

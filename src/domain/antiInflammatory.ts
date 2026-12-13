@@ -9,6 +9,7 @@ import type {
   AntiInflammatoryInfo,
   AntiInflammatoryStatus,
   FoodId,
+  RecipeIngredient,
   RecipeVariant,
   ScaledIngredient,
   Unit,
@@ -24,6 +25,7 @@ export interface QuantifiedIngredient {
   readonly food: FoodId;
   readonly amount: number;
   readonly unit: Unit;
+  readonly adapted?: 'replaced' | 'reduced';
 }
 
 /** Strict allow-list check for recipe preparation variants. */
@@ -92,12 +94,96 @@ function roundAdaptedAmount(rawAmount: number, unit: Unit): number {
   }
 }
 
+function roundTenth(value: number): number {
+  return Math.round((value + Number.EPSILON) * 10) / 10;
+}
+
 function roundGrams(rawGrams: number): number {
   return Math.max(0.1, Math.round((rawGrams + Number.EPSILON) * 10) / 10);
 }
 
+function mergeAdaptedFlag(
+  a: 'replaced' | 'reduced' | undefined,
+  b: 'replaced' | 'reduced' | undefined,
+): 'replaced' | 'reduced' | undefined {
+  if (a === 'replaced' || b === 'replaced') return 'replaced';
+  if (a === 'reduced' || b === 'reduced') return 'reduced';
+  return undefined;
+}
+
+function canMergeUnits(a: Unit, b: Unit): Unit | null {
+  if (a === b) return a;
+  if ((a === 'tsp' && b === 'tbsp') || (a === 'tbsp' && b === 'tsp')) {
+    return 'tsp';
+  }
+  return null;
+}
+
+function toMergedAmount(amount: number, fromUnit: Unit, targetUnit: Unit): number {
+  if (fromUnit === targetUnit) return amount;
+  if (fromUnit === 'tbsp' && targetUnit === 'tsp') return amount * 3;
+  return amount;
+}
+
+function mergeDuplicateAdaptedIngredients(
+  rows: readonly AdaptedIngredient[],
+): AdaptedIngredient[] {
+  const merged: AdaptedIngredient[] = [];
+  for (const row of rows) {
+    let targetIdx = -1;
+    let targetUnit: Unit | null = null;
+    for (let i = 0; i < merged.length; i += 1) {
+      const existing = merged[i]!;
+      if (
+        existing.food === row.food &&
+        Boolean(existing.optional) === Boolean(row.optional) &&
+        Boolean(existing.strained) === Boolean(row.strained)
+      ) {
+        const unit = canMergeUnits(existing.unit, row.unit);
+        if (unit !== null) {
+          targetIdx = i;
+          targetUnit = unit;
+          break;
+        }
+      }
+    }
+    if (targetIdx === -1 || targetUnit === null) {
+      merged.push(row);
+      continue;
+    }
+    const existing = merged[targetIdx]!;
+    const sumAmount = roundTenth(
+      toMergedAmount(existing.amount, existing.unit, targetUnit) +
+        toMergedAmount(row.amount, row.unit, targetUnit),
+    );
+    const sumScaledAmount = roundTenth(
+      toMergedAmount(existing.scaledAmount, existing.unit, targetUnit) +
+        toMergedAmount(row.scaledAmount, row.unit, targetUnit),
+    );
+    const sumGrams = roundGrams(existing.grams + row.grams);
+    const sumScaledGrams = roundGrams(existing.scaledGrams + row.scaledGrams);
+    const adapted = mergeAdaptedFlag(existing.adapted, row.adapted);
+    const originalFood = existing.originalFood ?? row.originalFood;
+    const changeHint = existing.changeHint ?? row.changeHint;
+    merged[targetIdx] = {
+      ...existing,
+      unit: targetUnit,
+      amount: sumAmount,
+      grams: sumGrams,
+      scaledAmount: sumScaledAmount,
+      scaledGrams: sumScaledGrams,
+      noteKey: existing.noteKey ?? row.noteKey,
+      ...(adapted ? { adapted } : {}),
+      ...(originalFood ? { originalFood } : {}),
+      ...(changeHint ? { changeHint } : {}),
+    };
+  }
+  return merged;
+}
+
 /**
- * Applies concrete anti-inflammatory ingredient substitutions to a scaled ingredient list.
+ * Applies concrete anti-inflammatory ingredient substitutions to a scaled ingredient list
+ * and merges duplicate ingredient rows produced by swaps (N1).
  * - `replace`: substitutes `fromFood` with `toFood` (and optional `toUnit` / `amountFactor`).
  * - `omit`: removes `fromFood` from the adapted list.
  * - `reduce`: scales `fromFood` down by `amountFactor`.
@@ -138,6 +224,12 @@ export function adaptIngredientsForAntiInflammatory(
         change.amountFactor > 0
           ? change.amountFactor
           : 1;
+      const amount =
+        factor === 1
+          ? ing.amount
+          : roundAdaptedAmount(ing.amount * factor, unit);
+      const grams =
+        factor === 1 ? ing.grams : roundGrams(ing.grams * factor);
       const scaledAmount =
         factor === 1
           ? ing.scaledAmount
@@ -148,6 +240,8 @@ export function adaptIngredientsForAntiInflammatory(
         ...ing,
         food: change.toFood,
         unit,
+        amount,
+        grams,
         noteKey: undefined,
         scaledAmount,
         scaledGrams,
@@ -167,6 +261,8 @@ export function adaptIngredientsForAntiInflammatory(
     ) {
       adapted.push({
         ...ing,
+        amount: roundAdaptedAmount(ing.amount * change.amountFactor, ing.unit),
+        grams: roundGrams(ing.grams * change.amountFactor),
         scaledAmount: roundAdaptedAmount(
           ing.scaledAmount * change.amountFactor,
           ing.unit,
@@ -181,12 +277,42 @@ export function adaptIngredientsForAntiInflammatory(
     adapted.push({ ...ing });
   }
 
-  return adapted;
+  return mergeDuplicateAdaptedIngredients(adapted);
+}
+
+/**
+ * Applies concrete anti-inflammatory substitutions to base `RecipeIngredient[]`
+ * (used for adapted nutrition calculation, M2) and merges duplicate rows (N1).
+ */
+export function adaptRecipeIngredients(
+  ingredients: readonly RecipeIngredient[],
+  changes: readonly AntiInflammatoryChange[] | undefined,
+): RecipeIngredient[] {
+  if (!changes || changes.length === 0) {
+    return ingredients.map((ing) => ({ ...ing }));
+  }
+  const scaledLike: ScaledIngredient[] = ingredients.map((ing) => ({
+    ...ing,
+    scaledAmount: ing.amount,
+    scaledGrams: ing.grams,
+  }));
+  return adaptIngredientsForAntiInflammatory(scaledLike, changes).map(
+    ({ food, amount, unit, grams, optional, strained, noteKey }) => ({
+      food,
+      amount,
+      unit,
+      grams,
+      ...(optional ? { optional } : {}),
+      ...(strained ? { strained } : {}),
+      ...(noteKey ? { noteKey } : {}),
+    }),
+  );
 }
 
 /**
  * Applies anti-inflammatory substitutions to base quantified ingredients when
- * `variant === 'anti_inflammatory'`. Returns original ingredients otherwise.
+ * `variant === 'anti_inflammatory'`, merging duplicate `(food, unit)` rows (N1)
+ * and tagging only replaced or reduced rows with `adapted` (L4).
  * Shared across plan-to-shopping sync, source summaries, and shared-meal aggregation.
  */
 export function adaptQuantifiedIngredients(
@@ -209,11 +335,11 @@ export function adaptQuantifiedIngredients(
     }
   }
 
-  const out: QuantifiedIngredient[] = [];
+  const raw: QuantifiedIngredient[] = [];
   for (const ing of ingredients) {
     const change = byFood.get(ing.food);
     if (!change) {
-      out.push({ food: ing.food, amount: ing.amount, unit: ing.unit });
+      raw.push({ food: ing.food, amount: ing.amount, unit: ing.unit });
       continue;
     }
 
@@ -233,7 +359,7 @@ export function adaptQuantifiedIngredients(
         factor === 1
           ? ing.amount
           : roundAdaptedAmount(ing.amount * factor, unit);
-      out.push({ food: change.toFood, amount, unit });
+      raw.push({ food: change.toFood, amount, unit, adapted: 'replaced' });
       continue;
     }
 
@@ -244,16 +370,37 @@ export function adaptQuantifiedIngredients(
       change.amountFactor > 0 &&
       change.amountFactor < 1
     ) {
-      out.push({
+      raw.push({
         food: ing.food,
         amount: roundAdaptedAmount(ing.amount * change.amountFactor, ing.unit),
         unit: ing.unit,
+        adapted: 'reduced',
       });
       continue;
     }
 
-    out.push({ food: ing.food, amount: ing.amount, unit: ing.unit });
+    raw.push({ food: ing.food, amount: ing.amount, unit: ing.unit });
   }
 
-  return out;
+  const merged: QuantifiedIngredient[] = [];
+  const indexByKey = new Map<string, number>();
+  for (const row of raw) {
+    const key = `${row.food}\0${row.unit}`;
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx === undefined) {
+      indexByKey.set(key, merged.length);
+      merged.push(row);
+      continue;
+    }
+    const existing = merged[existingIdx]!;
+    const adapted = mergeAdaptedFlag(existing.adapted, row.adapted);
+    merged[existingIdx] = {
+      food: existing.food,
+      unit: existing.unit,
+      amount: roundTenth(existing.amount + row.amount),
+      ...(adapted ? { adapted } : {}),
+    };
+  }
+
+  return merged;
 }

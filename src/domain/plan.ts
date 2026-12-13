@@ -610,7 +610,7 @@ export function parsePlanExportBundle(
             return { ok: false, error: 'plan-portions' };
           }
         }
-        if (it.variant !== undefined && it.variant !== null) {
+        if (it.variant !== undefined) {
           if (!isRecipeVariant(it.variant)) {
             return { ok: false, error: 'schema' };
           }
@@ -701,7 +701,7 @@ export function parsePlanExportBundle(
       }
 
       let variant: RecipeVariant | undefined;
-      if (it.variant !== undefined && it.variant !== null) {
+      if (it.variant !== undefined) {
         if (!isRecipeVariant(it.variant)) {
           return { ok: false, error: 'schema' };
         }

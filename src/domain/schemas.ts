@@ -435,6 +435,7 @@ export const recipeSchema = z.strictObject({
 export const recipeLocaleTextSchema = z.strictObject({
   title: safeContentStringSchema,
   steps: z.array(safeContentStringSchema).min(1),
+  adaptedSteps: z.array(safeContentStringSchema).min(1).optional(),
   notes: z.record(z.string(), safeContentStringSchema),
 });
 

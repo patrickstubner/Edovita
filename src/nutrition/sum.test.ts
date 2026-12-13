@@ -1,7 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
 import { getRecipe, listRecipes } from '../catalog/index.ts';
 import { NUTRIENT_KEYS } from '../domain/index.ts';
-import { nutrientsForServings, nutrientsPerServing } from './sum.ts';
+import {
+  dayPlanNutrition,
+  nutrientsForServings,
+  nutrientsPerServing,
+} from './sum.ts';
 
 describe('nutrientsPerServing', () => {
   it('stimmt für alle 200 Rezepte mit den geprüften Rezept-Nährwerten überein (±2 %)', () => {
@@ -53,5 +57,65 @@ describe('nutrientsPerServing', () => {
     expect(two.kcal).toBe(1442);
     expect(two.protein).toBe(84.6);
     expect(() => nutrientsForServings(salmon, 0)).toThrow(RangeError);
+  });
+
+  it('M2: computes adapted nutrition from substituted/omitted ingredients for bresaola_rolls, caldo_verde_beans, and dayPlanNutrition', () => {
+    const bresaola = getRecipe('bresaola_rolls')!;
+    const bresaolaOrig = nutrientsPerServing(bresaola, undefined, 'original');
+    const bresaolaAdapted = nutrientsPerServing(
+      bresaola,
+      undefined,
+      'anti_inflammatory',
+    );
+    expect(bresaolaOrig.values.kcal).toBe(216);
+    expect(bresaolaOrig.values.salt).toBe(5);
+    expect(bresaolaAdapted.values.kcal).toBeLessThan(bresaolaOrig.values.kcal);
+    expect(bresaolaAdapted.values.salt).toBeLessThan(1);
+
+    const caldo = getRecipe('caldo_verde_beans')!;
+    const caldoOrig = nutrientsPerServing(caldo, undefined, 'original');
+    const caldoAdapted = nutrientsPerServing(
+      caldo,
+      undefined,
+      'anti_inflammatory',
+    );
+    // Omitting chorizo drops calories and salt significantly
+    expect(caldoAdapted.values.kcal).toBeLessThan(caldoOrig.values.kcal - 50);
+    expect(caldoAdapted.values.salt).toBeLessThan(caldoOrig.values.salt);
+
+    // Non-adaptable recipes keep original nutrition even if anti_inflammatory is requested
+    const pho = getRecipe('pho')!;
+    expect(nutrientsPerServing(pho, undefined, 'anti_inflammatory').values).toEqual(
+      nutrientsPerServing(pho, undefined, 'original').values,
+    );
+
+    // dayPlanNutrition sums adapted nutrition when item.variant === 'anti_inflammatory'
+    const dayOrig = dayPlanNutrition(
+      [
+        { recipeId: 'bresaola_rolls', portions: 1 },
+        { recipeId: 'caldo_verde_beans', portions: 2 },
+      ],
+      getRecipe,
+    );
+    const dayAdapted = dayPlanNutrition(
+      [
+        {
+          recipeId: 'bresaola_rolls',
+          portions: 1,
+          variant: 'anti_inflammatory',
+        },
+        {
+          recipeId: 'caldo_verde_beans',
+          portions: 2,
+          variant: 'anti_inflammatory',
+        },
+      ],
+      getRecipe,
+    );
+    expect(dayAdapted.kcal).toBe(
+      nutrientsForServings(bresaola, 1, undefined, 'anti_inflammatory').kcal +
+        nutrientsForServings(caldo, 2, undefined, 'anti_inflammatory').kcal,
+    );
+    expect(dayAdapted.kcal).toBeLessThan(dayOrig.kcal - 100);
   });
 });

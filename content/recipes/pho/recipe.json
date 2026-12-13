@@ -176,7 +176,7 @@
       {
         "kind": "replace",
         "fromFood": "rice_noodles",
-        "toFood": "soba_noodles",
+        "toFood": "brown_rice",
         "hint": "swap_whole_grain"
       },
       {

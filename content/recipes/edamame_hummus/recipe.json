@@ -95,8 +95,9 @@
       {
         "kind": "replace",
         "fromFood": "rice_cakes",
-        "toFood": "crispbread",
-        "hint": "swap_whole_grain"
+        "toFood": "corn_tortilla",
+        "hint": "swap_whole_grain",
+        "amountFactor": 0.5
       }
     ]
   },
