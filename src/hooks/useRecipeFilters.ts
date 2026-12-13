@@ -27,11 +27,15 @@ import {
   type RecipeFilterState,
 } from '../domain/index.ts';
 
+import { resetRecipeListScroll } from './useRecipeListScroll.ts';
+
 const exclusionMemory = new Map<string, string>();
 
 interface FilterStore {
   memory: ProfileExclusionMemory;
   session: RecipeFilterState;
+  senderName: string | null;
+  senderPaused: boolean;
   seen: string[] | null;
   hydrated: boolean;
   pendingDiscard: boolean;
@@ -41,6 +45,8 @@ interface FilterStore {
 const store: FilterStore = {
   memory: emptyProfileExclusionMemory(),
   session: emptyFilterState(),
+  senderName: null,
+  senderPaused: false,
   seen: null,
   hydrated: false,
   pendingDiscard: false,
@@ -53,12 +59,16 @@ interface FilterSnapshot {
   readonly version: number;
   readonly memory: ProfileExclusionMemory;
   readonly session: RecipeFilterState;
+  readonly senderName: string | null;
+  readonly senderPaused: boolean;
 }
 
 let snapshot: FilterSnapshot = {
   version: store.version,
   memory: store.memory,
   session: store.session,
+  senderName: store.senderName,
+  senderPaused: store.senderPaused,
 };
 
 function readFilterExclusionsRaw(): string | null {
@@ -113,6 +123,8 @@ function emit(): void {
     version: store.version,
     memory: store.memory,
     session: store.session,
+    senderName: store.senderName,
+    senderPaused: store.senderPaused,
   };
   for (const listener of listeners) {
     listener();
@@ -132,6 +144,8 @@ function hydrateFromStorage(): void {
     version: store.version,
     memory: store.memory,
     session: store.session,
+    senderName: store.senderName,
+    senderPaused: store.senderPaused,
   };
 }
 
@@ -141,15 +155,18 @@ function persistMemory(memory: ProfileExclusionMemory): void {
 }
 
 /**
- * Clears the in-memory filter session. Stored exclusions stay.
+ * Clears the in-memory filter and scroll session. Stored exclusions stay.
  * Tests use this to simulate a reload.
  */
 export function resetRecipeFilterSession(): void {
   store.memory = emptyProfileExclusionMemory();
   store.session = emptyFilterState();
+  store.senderName = null;
+  store.senderPaused = false;
   store.seen = null;
   store.hydrated = false;
   store.pendingDiscard = false;
+  resetRecipeListScroll();
   emit();
 }
 
@@ -264,9 +281,40 @@ export function useRecipeFilters(
   const reset = useCallback(() => {
     const tags = store.seen ?? profileTags;
     store.session = emptyFilterState();
+    store.senderName = null;
+    store.senderPaused = false;
     persistMemory(memoryAfterReset(tags));
     emit();
   }, [profileTags]);
 
-  return { state, open, setOpen, apply, pause, remove, reset };
+  const setSenderFilter = useCallback(
+    (name: string | null, paused: boolean) => {
+      store.senderName = name;
+      store.senderPaused = name === null ? false : paused;
+      emit();
+    },
+    [],
+  );
+
+  const toggleSenderPaused = useCallback(() => {
+    if (store.senderName === null) {
+      return;
+    }
+    store.senderPaused = !store.senderPaused;
+    emit();
+  }, []);
+
+  return {
+    state,
+    open,
+    setOpen,
+    apply,
+    pause,
+    remove,
+    reset,
+    senderName: stored.senderName,
+    senderPaused: stored.senderPaused,
+    setSenderFilter,
+    toggleSenderPaused,
+  };
 }
