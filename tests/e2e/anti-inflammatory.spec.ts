@@ -165,7 +165,7 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     const phoHints = page.getByTestId('ai-change-hints');
     await expect(phoHints).toBeVisible();
     await expect(phoHints).toContainText('chicken breast');
-    await expect(phoHints).toContainText('soba noodles');
+    await expect(phoHints).toContainText('brown rice');
 
     // Check 360x844 and RTL without horizontal overflow
     await page.setViewportSize({ width: 360, height: 844 });

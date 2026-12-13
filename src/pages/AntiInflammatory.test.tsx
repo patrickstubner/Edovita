@@ -196,7 +196,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     const phoHints = screen.getByTestId('ai-change-hints');
     expect(phoHints).toBeInTheDocument();
     expect(phoHints).toHaveTextContent(/Zucker/i);
-    expect(phoHints).toHaveTextContent(/Soba-Nudeln/i);
+    expect(phoHints).toHaveTextContent(/Vollkornreis/i);
     expect(phoHints).toHaveTextContent(/Pouletbrust/i);
   });
 
