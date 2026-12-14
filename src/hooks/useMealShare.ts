@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getRecipe, getRecipeText } from '../catalog/index.ts';
 import type { ShareSheetProps } from '../components/ShareSheet.tsx';
 import {
@@ -97,11 +97,11 @@ export function useMealShare() {
   const storeRef = useRef<ShareHistoryStore>(store);
   const textRef = useRef('');
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     sessionRef.current = session;
   }, [session]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     storeRef.current = store;
   }, [store]);
 
