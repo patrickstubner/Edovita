@@ -8,6 +8,7 @@ import {
   EXPECTED_RECIPE_UI_LANGS,
   PREFERENCE_TAGS,
   RECIPE_IMAGE_BUDGET_BYTES,
+  adaptRecipeIngredients,
   blankCatalogStringKeys,
   blankRecipeLocaleParts,
   recipeSchema,
@@ -782,11 +783,11 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
 
     // Negative: not_suitable without changes breaks content:check
     const emptyNotSuitable = cloneBundle(base);
-    const pho = emptyNotSuitable.recipes.find(
-      (entry) => entry.folderName === 'pho',
+    const bulgogi = emptyNotSuitable.recipes.find(
+      (entry) => entry.folderName === 'bulgogi',
     )!;
     (
-      pho.recipe as {
+      bulgogi.recipe as {
         antiInflammatory: { changes: unknown[] };
       }
     ).antiInflammatory.changes = [];
@@ -953,17 +954,23 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
 
     expect(violations).toEqual([]);
 
+    // Gluten-free rice-noodle / rice-cake dishes without other negative flags are "fits"
+    for (const id of ['tom_yum_shrimp', 'edamame_hummus', 'tuna_rice_cakes']) {
+      const recipe = byId.get(id);
+      expect(recipe).toBeDefined();
+      expect(recipe!.antiInflammatory!.status).toBe('fits');
+    }
+
     // Spot-check previously inconsistent pairs, cured/smoked fish, plain whey protein,
     // and adaptable processed/fatty-meat recipes reclassified as fits_with_changes
     for (const id of [
       'crepioca_chicken',
       'tapioca_egg_cheese',
-      'edamame_hummus',
-      'tuna_rice_cakes',
       'skyr_berry_bowl',
       'skyr_berry_bark',
       'thai_curry',
       'ca_kho',
+      'pho',
       'beef_fajita_bowl',
       'beef_kofta_yogurt',
       'beef_steak_vegetables',
@@ -995,7 +1002,7 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
     for (const id of [
       'alpler_magronen_light',
       'bundner_barley_soup',
-      'pho',
+      'bulgogi',
     ]) {
       const recipe = byId.get(id);
       expect(recipe).toBeDefined();
@@ -1010,13 +1017,21 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
       expect(foodRule.get(curedFish)).toBe('cured_smoked_fish');
     }
     expect(foodRule.get('whey_protein')).toBe('ultra_processed');
+    expect(foodRule.has('rice_noodles')).toBe(false);
+    expect(foodRule.has('rice_cakes')).toBe(false);
   });
 
-  it('M1: no adapted variant or change introduces an allergen the original recipe does not have', () => {
+  it('M1: no adapted variant or change introduces an allergen the original recipe does not have, and rice noodles / rice cakes stay untouched', () => {
     const report = validateContentBundle(loadRawContentBundle());
     expect(report.ok).toBe(true);
     const foodsById = new Map(
       report.validated!.catalog.foods.map((food) => [food.id as string, food]),
+    );
+    const recipesById = new Map(
+      report.validated!.recipes.map((entry) => [
+        entry.recipe.id as string,
+        entry.recipe,
+      ]),
     );
     const regressions: string[] = [];
 
@@ -1046,25 +1061,72 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
           );
         }
       }
-
-      // Specifically enforce gluten-free swaps for rice_noodles and rice_cakes
-      for (const ch of recipe.antiInflammatory?.changes ?? []) {
-        if (ch.fromFood === 'rice_noodles') {
-          expect(ch.toFood).not.toBe('soba_noodles');
-          expect(foodsById.get(ch.toFood as string)?.allergens).not.toContain(
-            'gluten',
-          );
-        }
-        if (ch.fromFood === 'rice_cakes') {
-          expect(ch.toFood).not.toBe('crispbread');
-          expect(foodsById.get(ch.toFood as string)?.allergens).not.toContain(
-            'gluten',
-          );
-        }
-      }
     }
 
     expect(regressions).toEqual([]);
+
+    // Rice noodles and rice cakes are already gluten-free and must NOT be swapped in these 8 recipes
+    const riceNoodleRecipes = [
+      'summer_rolls',
+      'pho',
+      'pad_thai_chicken',
+      'tom_yum_shrimp',
+      'bun_chay_tofu',
+      'miso_salmon',
+    ] as const;
+    const riceCakeRecipes = ['edamame_hummus', 'tuna_rice_cakes'] as const;
+
+    for (const [ids, keptFood] of [
+      [riceNoodleRecipes, 'rice_noodles'],
+      [riceCakeRecipes, 'rice_cakes'],
+    ] as const) {
+      for (const rid of ids) {
+        const recipe = recipesById.get(rid)!;
+        expect(recipe).toBeDefined();
+        const changes = recipe.antiInflammatory?.changes ?? [];
+        expect(
+          changes.some((ch) => ch.fromFood === keptFood),
+          `${rid} must not swap ${keptFood}`,
+        ).toBe(false);
+        expect(
+          recipe.antiInflammatory?.reasons.some((r) => r.food === keptFood),
+          `${rid} must not flag ${keptFood}`,
+        ).toBe(false);
+
+        const origRow = recipe.ingredients.find((i) => i.food === keptFood);
+        expect(origRow).toBeDefined();
+        const adapted = adaptRecipeIngredients(recipe);
+        const adaptedRow = adapted.find((i) => i.food === keptFood);
+        expect(adaptedRow).toEqual(origRow);
+      }
+    }
+
+    // Remaining adaptations on the 5 adaptable rice-noodle recipes still apply
+    expect(
+      adaptRecipeIngredients(recipesById.get('summer_rolls')!).some(
+        (i) => i.food === 'sugar',
+      ),
+    ).toBe(false);
+    expect(
+      adaptRecipeIngredients(recipesById.get('bun_chay_tofu')!).some(
+        (i) => i.food === 'maple_syrup',
+      ),
+    ).toBe(false);
+    expect(
+      adaptRecipeIngredients(recipesById.get('miso_salmon')!).some(
+        (i) => i.food === 'honey',
+      ),
+    ).toBe(false);
+    expect(
+      adaptRecipeIngredients(recipesById.get('pad_thai_chicken')!).some(
+        (i) => i.food === 'sugar',
+      ),
+    ).toBe(false);
+    const adaptedPho = adaptRecipeIngredients(recipesById.get('pho')!);
+    expect(adaptedPho.some((i) => i.food === 'sugar')).toBe(false);
+    expect(adaptedPho.some((i) => i.food === 'beef_sirloin')).toBe(false);
+    expect(adaptedPho.some((i) => i.food === 'chicken_breast')).toBe(true);
+    expect(adaptedPho.some((i) => i.food === 'rice_noodles')).toBe(true);
   });
 
   it('M3 & N2: adapted steps cover all affected recipes in 7 languages, omit removed ingredients, cook raw poultry/fish, and hint yoghurt off heat', () => {
@@ -1087,6 +1149,7 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
       feijoada_light: [/\bpork\b/i, /\bschwein/i, /\bchouri[cç]o\b/i, /\bchorizo\b/i],
       picadinho: [/\bbeef\b/i, /\brind/i, /\b30\s*(?:min|Minuten)/i],
       pad_kra_pao: [/\boyster\b/i, /\bausternsauce\b/i, /\bsugar\b/i, /\bzucker\b/i],
+      pho: [/\bbeef\b/i, /\brind/i, /\bsugar\b/i, /\bzucker\b/i],
       smoked_salmon_bread: [/\bsmoked\b/i, /\bgeräuchert/i],
       salmon_cucumber_bites: [/\bsmoked\b/i, /\bgeräuchert/i],
       trout_potato_salad: [/\btrout\b/i, /\bforelle\b/i, /(?<!sweet )\bpotato(?:es)?\b/i, /(?<!süss)kartoffel/i],

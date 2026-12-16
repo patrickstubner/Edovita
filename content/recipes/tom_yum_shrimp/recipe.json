@@ -123,19 +123,14 @@
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
   "antiInflammatory": {
-    "status": "fits_with_changes",
+    "status": "fits",
     "reasons": [
       {
-        "rule": "refined_grain",
-        "food": "rice_noodles"
-      }
-    ],
-    "changes": [
+        "rule": "recommended_veg_base"
+      },
       {
-        "kind": "replace",
-        "fromFood": "rice_noodles",
-        "toFood": "brown_rice",
-        "hint": "swap_whole_grain"
+        "rule": "recommended_protein",
+        "food": "shrimp"
       }
     ]
   },

@@ -57,9 +57,13 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(thaiBadge).toHaveAttribute('data-ai-status', 'fits_with_changes');
     expect(thaiBadge).toHaveTextContent('With swaps');
 
+    const bulgogiBadge = screen.getByTestId('ai-badge-bulgogi');
+    expect(bulgogiBadge).toHaveAttribute('data-ai-status', 'not_suitable');
+    expect(bulgogiBadge).toHaveTextContent('Not suitable');
+
     const phoBadge = screen.getByTestId('ai-badge-pho');
-    expect(phoBadge).toHaveAttribute('data-ai-status', 'not_suitable');
-    expect(phoBadge).toHaveTextContent('Not suitable');
+    expect(phoBadge).toHaveAttribute('data-ai-status', 'fits_with_changes');
+    expect(phoBadge).toHaveTextContent('With swaps');
 
     // Open filter sheet and toggle Anti-inflammatory
     fireEvent.click(screen.getByTestId('recipe-filters-open'));
@@ -84,19 +88,20 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(screen.getByTestId('recipe-card-lentil_curry')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-card-thai_curry')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-card-bresaola_rolls')).toBeInTheDocument();
-    expect(screen.queryByTestId('recipe-card-pho')).toBeNull();
+    expect(screen.getByTestId('recipe-card-pho')).toBeInTheDocument();
+    expect(screen.queryByTestId('recipe-card-bulgogi')).toBeNull();
     expect(screen.queryByTestId('recipe-card-bundner_barley_soup')).toBeNull();
     expect(screen.queryByTestId('recipe-card-alpler_magronen_light')).toBeNull();
 
     const visibleCards = screen
       .getByTestId('recipe-list')
       .querySelectorAll('article');
-    expect(visibleCards).toHaveLength(190);
+    expect(visibleCards).toHaveLength(191);
 
     // Pause chip restores all 200 recipes
     const pauseBtn = within(chip).getAllByRole('button')[0]!;
     fireEvent.click(pauseBtn);
-    expect(screen.getByTestId('recipe-card-pho')).toBeInTheDocument();
+    expect(screen.getByTestId('recipe-card-bulgogi')).toBeInTheDocument();
     expect(
       screen.getByTestId('recipe-list').querySelectorAll('article'),
     ).toHaveLength(200);
@@ -181,7 +186,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     );
 
     cleanup();
-    window.location.hash = '#/rezept/pho';
+    window.location.hash = '#/rezept/bulgogi';
     render(<App navigatorLanguages={['de-CH']} storage={storage} />);
     expect(
       await screen.findByTestId('anti-inflammatory-panel'),
@@ -193,11 +198,11 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(screen.getByTestId('ai-status-note')).toHaveTextContent(
       /passt nicht gut/i,
     );
-    const phoHints = screen.getByTestId('ai-change-hints');
-    expect(phoHints).toBeInTheDocument();
-    expect(phoHints).toHaveTextContent(/Zucker/i);
-    expect(phoHints).toHaveTextContent(/Vollkornreis/i);
-    expect(phoHints).toHaveTextContent(/Pouletbrust/i);
+    const bulgogiHints = screen.getByTestId('ai-change-hints');
+    expect(bulgogiHints).toBeInTheDocument();
+    expect(bulgogiHints).toHaveTextContent(/Zucker/i);
+    expect(bulgogiHints).toHaveTextContent(/Vollkornreis/i);
+    expect(bulgogiHints).toHaveTextContent(/Pouletbrust/i);
   });
 
   it('stores adapted variant in the plan, labels it clearly, and builds shopping list with adapted ingredients and labels', async () => {
@@ -415,7 +420,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
   });
 
   it('L3: crafted share with anti_inflammatory on a fits or not_suitable recipe renders as Original', async () => {
-    for (const rid of ['lentil_curry', 'pho']) {
+    for (const rid of ['lentil_curry', 'bulgogi']) {
       cleanup();
       resetRememberedShareFragment();
       const crafted = JSON.stringify({
@@ -436,6 +441,26 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
       expect(badge).toHaveAttribute('data-variant', 'original');
       expect(badge).toHaveTextContent('Original');
     }
+  });
+
+  it('keeps original rice noodles in adapted pho while swapping beef to chicken breast and omitting sugar', async () => {
+    const storage = createMemoryStorage();
+    window.location.hash = '#/rezept/pho';
+    render(<App navigatorLanguages={['en-GB']} storage={storage} />);
+
+    fireEvent.click(await screen.findByTestId('ai-detail-switch'));
+
+    const listText = screen.getByTestId('ingredient-list').textContent ?? '';
+    expect(listText).toMatch(/rice noodles/i);
+    expect(listText).not.toMatch(/brown rice/i);
+    expect(listText).toMatch(/chicken breast/i);
+    expect(listText).not.toMatch(/\bsugar\b/i);
+
+    const stepsText = screen.getByTestId('step-list').textContent ?? '';
+    expect(stepsText).toMatch(/chicken/i);
+    expect(stepsText).toMatch(/5–7 minutes/i);
+    expect(stepsText).not.toMatch(/\bbeef\b/i);
+    expect(stepsText).not.toMatch(/\bsugar\b/i);
   });
 
   it('N1 & N2: tikka_masala_light merges Greek yoghurt rows and shows the off-heat yoghurt hint', async () => {

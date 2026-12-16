@@ -111,21 +111,11 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "refined_grain",
-        "food": "rice_noodles"
-      },
-      {
         "rule": "added_sugar",
         "food": "sugar"
       }
     ],
     "changes": [
-      {
-        "kind": "replace",
-        "fromFood": "rice_noodles",
-        "toFood": "brown_rice",
-        "hint": "swap_whole_grain"
-      },
       {
         "kind": "omit",
         "fromFood": "sugar",

@@ -84,10 +84,10 @@ describe('nutrientsPerServing', () => {
     expect(caldoAdapted.values.salt).toBeLessThan(caldoOrig.values.salt);
 
     // Non-adaptable recipes keep original nutrition even if anti_inflammatory is requested
-    const pho = getRecipe('pho')!;
-    expect(nutrientsPerServing(pho, undefined, 'anti_inflammatory').values).toEqual(
-      nutrientsPerServing(pho, undefined, 'original').values,
-    );
+    const bulgogi = getRecipe('bulgogi')!;
+    expect(
+      nutrientsPerServing(bulgogi, undefined, 'anti_inflammatory').values,
+    ).toEqual(nutrientsPerServing(bulgogi, undefined, 'original').values);
 
     // dayPlanNutrition sums adapted nutrition when item.variant === 'anti_inflammatory'
     const dayOrig = dayPlanNutrition(
