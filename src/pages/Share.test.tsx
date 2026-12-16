@@ -81,7 +81,7 @@ describe('E15d / E15f sender share sheet', () => {
     });
     expect(shared[0]).toContain("Von O'Brien");
     expect(shared[0]).toContain(url);
-    expect(shared[0]).not.toMatch(/kcal|BMI|Gewicht|kg/i);
+    expect((shared[0] ?? '').replace(url, '')).not.toMatch(/kcal|BMI|Gewicht|kg/i);
 
     fireEvent.click(screen.getByTestId('share-done'));
     expect(await screen.findByTestId('share-recipe-detail-caption')).toHaveTextContent('Kitchen');

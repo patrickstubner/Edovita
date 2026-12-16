@@ -20,7 +20,12 @@ import {
   type SecondLangSwitcherOption,
   type TabBarItem,
 } from '../components/index.ts';
-import { useI18n, useRecipeFilterProfileSync, useSecondLang } from '../hooks/index.ts';
+import {
+  resetRecipeListScroll,
+  useI18n,
+  useRecipeFilterProfileSync,
+  useSecondLang,
+} from '../hooks/index.ts';
 import {
   defaultPwaUpdateController,
   type PwaUpdateState,
@@ -131,6 +136,9 @@ export function Shell() {
     (tabId: NavTabId) => {
       const target = resolveNavTabPath(tabId);
       if (!target) return;
+      if (tabId === 'rezepte') {
+        resetRecipeListScroll();
+      }
       setActiveMenu(null);
       void navigate(target);
     },

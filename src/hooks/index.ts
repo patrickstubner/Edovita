@@ -21,6 +21,12 @@ export {
   useRecipeFilters,
 } from './useRecipeFilters.ts';
 export {
+  getRecipeListScrollTop,
+  resetRecipeListScroll,
+  saveRecipeListScroll,
+  useRecipeListScroll,
+} from './useRecipeListScroll.ts';
+export {
   useSecondLang,
   type SecondLangContextValue,
   type SetSecondLangResult,
