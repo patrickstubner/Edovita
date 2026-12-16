@@ -1095,34 +1095,33 @@ describe('Inhaltsprüfung content/ (Port von validate.py, ADR-005, ADR-006, E12 
 
         const origRow = recipe.ingredients.find((i) => i.food === keptFood);
         expect(origRow).toBeDefined();
-        const adapted = adaptRecipeIngredients(recipe);
+        const adapted = adaptRecipeIngredients(
+          recipe.ingredients,
+          recipe.antiInflammatory?.changes,
+        );
         const adaptedRow = adapted.find((i) => i.food === keptFood);
         expect(adaptedRow).toEqual(origRow);
       }
     }
 
     // Remaining adaptations on the 5 adaptable rice-noodle recipes still apply
+    const adaptById = (rid: string) => {
+      const r = recipesById.get(rid)!;
+      return adaptRecipeIngredients(r.ingredients, r.antiInflammatory?.changes);
+    };
+    expect(adaptById('summer_rolls').some((i) => i.food === 'sugar')).toBe(
+      false,
+    );
     expect(
-      adaptRecipeIngredients(recipesById.get('summer_rolls')!).some(
-        (i) => i.food === 'sugar',
-      ),
+      adaptById('bun_chay_tofu').some((i) => i.food === 'maple_syrup'),
     ).toBe(false);
-    expect(
-      adaptRecipeIngredients(recipesById.get('bun_chay_tofu')!).some(
-        (i) => i.food === 'maple_syrup',
-      ),
-    ).toBe(false);
-    expect(
-      adaptRecipeIngredients(recipesById.get('miso_salmon')!).some(
-        (i) => i.food === 'honey',
-      ),
-    ).toBe(false);
-    expect(
-      adaptRecipeIngredients(recipesById.get('pad_thai_chicken')!).some(
-        (i) => i.food === 'sugar',
-      ),
-    ).toBe(false);
-    const adaptedPho = adaptRecipeIngredients(recipesById.get('pho')!);
+    expect(adaptById('miso_salmon').some((i) => i.food === 'honey')).toBe(
+      false,
+    );
+    expect(adaptById('pad_thai_chicken').some((i) => i.food === 'sugar')).toBe(
+      false,
+    );
+    const adaptedPho = adaptById('pho');
     expect(adaptedPho.some((i) => i.food === 'sugar')).toBe(false);
     expect(adaptedPho.some((i) => i.food === 'beef_sirloin')).toBe(false);
     expect(adaptedPho.some((i) => i.food === 'chicken_breast')).toBe(true);
