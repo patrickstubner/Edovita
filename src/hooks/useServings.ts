@@ -3,6 +3,7 @@ import type {
   Nutrients,
   NutritionSummary,
   Recipe,
+  RecipeVariant,
   ScaledIngredient,
 } from '../domain/index.ts';
 import {
@@ -36,10 +37,13 @@ interface ServingsSelection {
 }
 
 /**
- * Verwaltet die Portionszahl (1–12) für ein Rezept und berechnet skalierte Zutaten
- * sowie Nährwerte pro Portion und insgesamt (Issue #10, ADR-005).
+ * Manages serving count (1–12) for a recipe and computes scaled ingredients
+ * and per-serving / total nutrition for the active variant (Issue #10, ADR-005, M2).
  */
-export function useServings(recipe: Recipe | undefined): UseServingsResult {
+export function useServings(
+  recipe: Recipe | undefined,
+  variant?: RecipeVariant,
+): UseServingsResult {
   const recipeId = recipe?.id;
   const baseServings = recipe ? clampServings(recipe.servings) : 2;
   const [selection, setSelection] = useState<ServingsSelection>({
@@ -79,13 +83,13 @@ export function useServings(recipe: Recipe | undefined): UseServingsResult {
 
   const perServing = useMemo<NutritionSummary | undefined>(() => {
     if (!recipe) return undefined;
-    return nutrientsPerServing(recipe);
-  }, [recipe]);
+    return nutrientsPerServing(recipe, undefined, variant);
+  }, [recipe, variant]);
 
   const totalNutrients = useMemo<Nutrients | undefined>(() => {
     if (!recipe) return undefined;
-    return nutrientsForServings(recipe, servings);
-  }, [recipe, servings]);
+    return nutrientsForServings(recipe, servings, undefined, variant);
+  }, [recipe, servings, variant]);
 
   return {
     servings,

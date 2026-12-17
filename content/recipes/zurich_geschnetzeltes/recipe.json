@@ -146,7 +146,7 @@
         "fromFood": "cooking_cream",
         "toFood": "greek_yogurt",
         "toUnit": "g",
-        "hint": "swap_plain_yogurt"
+        "hint": "swap_yogurt_off_heat"
       },
       {
         "kind": "omit",

@@ -6,5 +6,11 @@
     "Couper le concombre en dés, hacher finement l'oignon rouge et mélanger avec les pommes de terre et la sauce.",
     "Effeuiller la truite fumée en morceaux et la disposer sur la salade avec la roquette."
   ],
+  "adaptedSteps": [
+    "Cuire les patates douces 15 à 18 minutes dans l’eau frémissante, égoutter et couper en rondelles tièdes.",
+    "Cuire le saumon frais au four ou le pocher à cœur, laisser tiédir et l’effeuiller.",
+    "Mélanger le yogourt avec moutarde, jus de citron, sel, poivre et aneth; ajouter le concombre en dés, l’oignon haché et les patates douces.",
+    "Disposer le saumon cuit effeuillé et la roquette sur la salade."
+  ],
   "notes": {}
 }

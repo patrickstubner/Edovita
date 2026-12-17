@@ -195,6 +195,13 @@ export function blankRecipeLocaleParts(raw: unknown): string[] {
       }
     });
   }
+  if (Array.isArray(loc.adaptedSteps)) {
+    loc.adaptedSteps.forEach((step, index) => {
+      if (typeof step === 'string' && step.trim().length === 0) {
+        parts.push(`adaptedStep ${index + 1}`);
+      }
+    });
+  }
   for (const key of blankCatalogStringKeys(loc.notes)) {
     parts.push(`note "${key}"`);
   }
@@ -530,6 +537,13 @@ export function validateContentBundle(
         if (loc.steps.length !== englishLocale.steps.length) {
           errors.push(
             `${rid}/${lang}: step count ${loc.steps.length} differs from en (${englishLocale.steps.length})`,
+          );
+        }
+        const enAdaptedCount = englishLocale.adaptedSteps?.length ?? 0;
+        const locAdaptedCount = loc.adaptedSteps?.length ?? 0;
+        if (locAdaptedCount !== enAdaptedCount) {
+          errors.push(
+            `${rid}/${lang}: adaptedSteps count ${locAdaptedCount} differs from en (${enAdaptedCount})`,
           );
         }
         if (

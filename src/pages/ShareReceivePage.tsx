@@ -7,7 +7,7 @@ import {
   SHARE_IMPORT_ROUTE,
   adaptableAntiInflammatoryChanges,
   aggregateSharedMealQuantities,
-  normalizeRecipeVariant,
+  canAdaptForAntiInflammatory,
   parseIsoDateLocal,
   parseShareImport,
   planReceiveUpdate,
@@ -404,7 +404,11 @@ export function ShareReceivePage() {
         slotLabel,
         title: getRecipeTitle(meal.r, lang) ?? '',
         portionsLabel: t('sh.plan.portions', { n: meal.p }),
-        variant: normalizeRecipeVariant(meal.variant),
+        variant:
+          meal.variant === 'anti_inflammatory' &&
+          canAdaptForAntiInflammatory(getRecipe(meal.r))
+            ? 'anti_inflammatory'
+            : 'original',
         preferenceMismatch: preferenceMismatch(meal.r, excluded),
       };
     });

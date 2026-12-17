@@ -103,18 +103,10 @@ export function RecipeDetailPage() {
   const { addRecipeToList, syncUpsertPlanItem, undoPlanAndShopping } =
     usePlanShopping();
   const { effectiveMeta: secondMeta, secondFoodName } = useSecondLang();
-  const { recipe, text, missingText, nutrition, catalogSource, notFound } =
+  const { recipe, text, missingText, nutrition: baseNutrition, catalogSource, notFound } =
     useRecipe(id);
   const share = useMealShare();
   const [planDraft, setPlanDraft] = useState<DetailPlanDraft | null>(null);
-  const {
-    servings,
-    min,
-    max,
-    setServings,
-    scaledIngredients,
-    totalNutrients,
-  } = useServings(recipe);
   const { getRating, setRating, isSaved, toggleSaved } = useRatings();
 
   const navVariant = (location.state as { variant?: RecipeVariant } | null)
@@ -137,6 +129,20 @@ export function RecipeDetailPage() {
     (aiSelection.recipeId === recipe?.id
       ? aiSelection.on
       : navVariant === 'anti_inflammatory');
+
+  const activeVariant: RecipeVariant = aiMode
+    ? 'anti_inflammatory'
+    : 'original';
+  const {
+    servings,
+    min,
+    max,
+    setServings,
+    scaledIngredients,
+    perServing,
+    totalNutrients,
+  } = useServings(recipe, activeVariant);
+  const nutrition = perServing ?? baseNutrition;
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -695,7 +701,11 @@ export function RecipeDetailPage() {
         {text ? (
           <StepList
             heading={t('detail.steps')}
-            steps={text.steps}
+            steps={
+              aiMode && text.adaptedSteps && text.adaptedSteps.length > 0
+                ? text.adaptedSteps
+                : text.steps
+            }
             hint={t('second.hint')}
           />
         ) : null}

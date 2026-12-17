@@ -622,9 +622,55 @@ function fnv1a(text: string): string {
   return hash.toString(16).padStart(8, '0');
 }
 
+function stripOriginalVariantForWire(payload: SharePayload): SharePayload {
+  if (payload.kind === 'recipe') {
+    if (payload.variant === 'anti_inflammatory') {
+      return payload;
+    }
+    return payload.from !== undefined
+      ? {
+          v: payload.v,
+          sid: payload.sid,
+          rev: payload.rev,
+          from: payload.from,
+          kind: 'recipe',
+          r: payload.r,
+          p: payload.p,
+        }
+      : {
+          v: payload.v,
+          sid: payload.sid,
+          rev: payload.rev,
+          kind: 'recipe',
+          r: payload.r,
+          p: payload.p,
+        };
+  }
+  if (payload.kind === 'day') {
+    return {
+      ...payload,
+      items: payload.items.map((item) => {
+        if (item.variant === 'anti_inflammatory') {
+          return item;
+        }
+        return { s: item.s, r: item.r, p: item.p };
+      }),
+    };
+  }
+  return {
+    ...payload,
+    items: payload.items.map((item) => {
+      if (item.variant === 'anti_inflammatory') {
+        return item;
+      }
+      return { i: item.i, s: item.s, r: item.r, p: item.p };
+    }),
+  };
+}
+
 /**
  * Encode a recipe, day, or week share. Refuses invalid payloads and oversized
- * wire text. Never truncates.
+ * wire text. Never truncates. Emits `variant` only for `'anti_inflammatory'` (L2).
  */
 export function encodeShareImport(
   payload: unknown,
@@ -636,7 +682,7 @@ export function encodeShareImport(
   }
   const maxJson = capLimit(caps?.maxJsonLength, SHARE_MAX_JSON_LENGTH);
   const maxBase64 = capLimit(caps?.maxBase64Length, SHARE_MAX_BASE64_LENGTH);
-  const json = JSON.stringify(validated.value);
+  const json = JSON.stringify(stripOriginalVariantForWire(validated.value));
   if (json.length > maxJson) {
     return fail('size');
   }

@@ -1143,6 +1143,16 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
 .edo-plan-seg > .edo-seg-btn {
   flex: 1 1 30%;
   min-inline-size: 84px;
+  padding-inline: 8px;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.edo-variant-seg > .edo-seg-btn {
+  flex: 1 1 180px;
+  min-inline-size: 0;
+  padding-inline: 12px;
 }
 
 .edo-plan-day {

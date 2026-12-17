@@ -127,21 +127,11 @@
     "status": "fits_with_changes",
     "reasons": [
       {
-        "rule": "refined_grain",
-        "food": "rice_noodles"
-      },
-      {
         "rule": "added_sugar",
         "food": "maple_syrup"
       }
     ],
     "changes": [
-      {
-        "kind": "replace",
-        "fromFood": "rice_noodles",
-        "toFood": "soba_noodles",
-        "hint": "swap_whole_grain"
-      },
       {
         "kind": "omit",
         "fromFood": "maple_syrup",

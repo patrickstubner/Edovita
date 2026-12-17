@@ -109,10 +109,6 @@
       {
         "rule": "added_sugar",
         "food": "honey"
-      },
-      {
-        "rule": "refined_grain",
-        "food": "rice_noodles"
       }
     ],
     "changes": [
@@ -120,12 +116,6 @@
         "kind": "omit",
         "fromFood": "honey",
         "hint": "omit_sugar"
-      },
-      {
-        "kind": "replace",
-        "fromFood": "rice_noodles",
-        "toFood": "soba_noodles",
-        "hint": "swap_whole_grain"
       }
     ]
   },

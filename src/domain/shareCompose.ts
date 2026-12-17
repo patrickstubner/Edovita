@@ -12,7 +12,6 @@
  * this device and are counted in `omittedSnacks`.
  */
 
-import { normalizeRecipeVariant } from './antiInflammatory.ts';
 import {
   PLAN_PORTIONS_DEFAULT,
   PLAN_PORTIONS_MAX,
@@ -168,12 +167,20 @@ function takeOnePerSlot(rows: readonly SharePlanRow[]): {
   return { kept, omittedSnacks };
 }
 
+function optionalAdaptedVariant(
+  variant: RecipeVariant | undefined,
+): { readonly variant: 'anti_inflammatory' } | Record<string, never> {
+  return variant === 'anti_inflammatory'
+    ? { variant: 'anti_inflammatory' }
+    : {};
+}
+
 function dayItem(row: SharePlanRow): ShareDayItem {
   return {
     s: row.slot,
     r: row.recipeId,
     p: clampSharePortions(row.portions),
-    variant: normalizeRecipeVariant(row.variant),
+    ...optionalAdaptedVariant(row.variant),
   };
 }
 
@@ -185,7 +192,7 @@ export function buildRecipeShare(
   const spec: ShareRecipeContentSpec = {
     r: recipeId,
     p: clampSharePortions(portions),
-    variant: normalizeRecipeVariant(variant),
+    ...optionalAdaptedVariant(variant),
   };
   return {
     omittedSnacks: 0,
@@ -244,7 +251,7 @@ export function buildWeekShare(
     s: row.slot,
     r: row.recipeId,
     p: clampSharePortions(row.portions),
-    variant: normalizeRecipeVariant(row.variant),
+    ...optionalAdaptedVariant(row.variant),
   }));
   const spec: ShareWeekContentSpec = {
     start,
@@ -277,7 +284,7 @@ export function payloadForShare(
       kind: 'recipe',
       r: draft.spec.r,
       p: draft.spec.p,
-      variant: normalizeRecipeVariant(draft.spec.variant),
+      ...optionalAdaptedVariant(draft.spec.variant),
     };
   }
   if (draft.kind === 'day') {
@@ -289,7 +296,7 @@ export function payloadForShare(
         s: item.s,
         r: item.r,
         p: item.p,
-        variant: normalizeRecipeVariant(item.variant),
+        ...optionalAdaptedVariant(item.variant),
       })),
     };
   }
@@ -303,7 +310,7 @@ export function payloadForShare(
       s: item.s,
       r: item.r,
       p: item.p,
-      variant: normalizeRecipeVariant(item.variant),
+      ...optionalAdaptedVariant(item.variant),
     })),
   };
 }

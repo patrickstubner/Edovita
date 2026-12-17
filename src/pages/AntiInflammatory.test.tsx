@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from '../app/App.tsx';
-import { SHARE_IMPORT_ROUTE } from '../domain/index.ts';
+import { getRecipe } from '../catalog/index.ts';
+import {
+  SHARE_IMPORT_ROUTE,
+  asRecipeId,
+  todayIso,
+  type Profile,
+} from '../domain/index.ts';
 import { resetRecipeFilterSession } from '../hooks/useRecipeFilters.ts';
+import { nutrientsForServings } from '../nutrition/index.ts';
 import { createMemoryStorage } from '../storage/index.ts';
 import { resetRememberedShareFragment } from './ShareReceivePage.tsx';
 
@@ -50,9 +57,13 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(thaiBadge).toHaveAttribute('data-ai-status', 'fits_with_changes');
     expect(thaiBadge).toHaveTextContent('With swaps');
 
+    const bulgogiBadge = screen.getByTestId('ai-badge-bulgogi');
+    expect(bulgogiBadge).toHaveAttribute('data-ai-status', 'not_suitable');
+    expect(bulgogiBadge).toHaveTextContent('Not suitable');
+
     const phoBadge = screen.getByTestId('ai-badge-pho');
-    expect(phoBadge).toHaveAttribute('data-ai-status', 'not_suitable');
-    expect(phoBadge).toHaveTextContent('Not suitable');
+    expect(phoBadge).toHaveAttribute('data-ai-status', 'fits_with_changes');
+    expect(phoBadge).toHaveTextContent('With swaps');
 
     // Open filter sheet and toggle Anti-inflammatory
     fireEvent.click(screen.getByTestId('recipe-filters-open'));
@@ -77,19 +88,20 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(screen.getByTestId('recipe-card-lentil_curry')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-card-thai_curry')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-card-bresaola_rolls')).toBeInTheDocument();
-    expect(screen.queryByTestId('recipe-card-pho')).toBeNull();
+    expect(screen.getByTestId('recipe-card-pho')).toBeInTheDocument();
+    expect(screen.queryByTestId('recipe-card-bulgogi')).toBeNull();
     expect(screen.queryByTestId('recipe-card-bundner_barley_soup')).toBeNull();
     expect(screen.queryByTestId('recipe-card-alpler_magronen_light')).toBeNull();
 
     const visibleCards = screen
       .getByTestId('recipe-list')
       .querySelectorAll('article');
-    expect(visibleCards).toHaveLength(190);
+    expect(visibleCards).toHaveLength(191);
 
     // Pause chip restores all 200 recipes
     const pauseBtn = within(chip).getAllByRole('button')[0]!;
     fireEvent.click(pauseBtn);
-    expect(screen.getByTestId('recipe-card-pho')).toBeInTheDocument();
+    expect(screen.getByTestId('recipe-card-bulgogi')).toBeInTheDocument();
     expect(
       screen.getByTestId('recipe-list').querySelectorAll('article'),
     ).toHaveLength(200);
@@ -174,7 +186,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     );
 
     cleanup();
-    window.location.hash = '#/rezept/pho';
+    window.location.hash = '#/rezept/bulgogi';
     render(<App navigatorLanguages={['de-CH']} storage={storage} />);
     expect(
       await screen.findByTestId('anti-inflammatory-panel'),
@@ -186,11 +198,11 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(screen.getByTestId('ai-status-note')).toHaveTextContent(
       /passt nicht gut/i,
     );
-    const phoHints = screen.getByTestId('ai-change-hints');
-    expect(phoHints).toBeInTheDocument();
-    expect(phoHints).toHaveTextContent(/Zucker/i);
-    expect(phoHints).toHaveTextContent(/Soba-Nudeln/i);
-    expect(phoHints).toHaveTextContent(/Pouletbrust/i);
+    const bulgogiHints = screen.getByTestId('ai-change-hints');
+    expect(bulgogiHints).toBeInTheDocument();
+    expect(bulgogiHints).toHaveTextContent(/Zucker/i);
+    expect(bulgogiHints).toHaveTextContent(/Vollkornreis/i);
+    expect(bulgogiHints).toHaveTextContent(/Pouletbrust/i);
   });
 
   it('stores adapted variant in the plan, labels it clearly, and builds shopping list with adapted ingredients and labels', async () => {
@@ -220,13 +232,15 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(planTag).toHaveAttribute('data-variant', 'anti_inflammatory');
     expect(planTag).toHaveTextContent('Anti-inflammatory (adapted)');
 
-    // Build shopping list -> uses brown rice, omits jasmine rice and sugar, labels rows
+    // Build shopping list -> uses brown rice, omits jasmine rice and sugar, labels ONLY changed rows (L4)
     fireEvent.click(screen.getByTestId('plan-make-shop-btn'));
     const brownRiceRow = await screen.findByTestId('shop-row-brown_rice__g');
     expect(brownRiceRow).toBeInTheDocument();
     expect(screen.getByTestId('shop-variant-brown_rice__g')).toHaveTextContent(
       'Anti-inflammatory (adapted)',
     );
+    expect(screen.getByTestId('shop-row-chicken_breast__g')).toBeInTheDocument();
+    expect(screen.queryByTestId('shop-variant-chicken_breast__g')).toBeNull();
     expect(screen.queryByTestId('shop-row-jasmine_rice__g')).toBeNull();
     expect(screen.queryByTestId('shop-row-sugar__g')).toBeNull();
 
@@ -279,7 +293,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(foods).not.toContain('jasmine_rice');
     expect(foods).not.toContain('sugar');
 
-    // Confirm -> recipient shopping list gets adapted ingredients with adapted label
+    // Confirm -> recipient shopping list gets adapted ingredients, tagging ONLY changed rows (L4)
     fireEvent.click(screen.getByTestId('receive-add'));
     fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
     await waitFor(() => {
@@ -289,6 +303,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(screen.getByTestId('shop-variant-brown_rice__g')).toHaveTextContent(
       'Anti-inflammatory (adapted)',
     );
+    expect(screen.queryByTestId('shop-variant-chicken_breast__g')).toBeNull();
     expect(screen.queryByTestId('shop-row-jasmine_rice__g')).toBeNull();
 
     // Legacy share without variant field is treated as original
@@ -316,5 +331,151 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(legacyFoods).toContain('jasmine_rice');
     expect(legacyFoods).toContain('sugar');
     expect(legacyFoods).not.toContain('brown_rice');
+  });
+
+  it('M2 & M3: updates NutritionPanel and StepList for bresaola_rolls when adapted switch is toggled', async () => {
+    const storage = createMemoryStorage();
+    window.location.hash = '#/rezept/bresaola_rolls';
+    render(<App navigatorLanguages={['en-GB']} storage={storage} />);
+
+    expect(await screen.findByTestId('nutrition-per-kcal')).toHaveTextContent(
+      '216 kcal',
+    );
+    expect(screen.getByTestId('nutrition-per-salt')).toHaveTextContent('5.0 g');
+    expect(screen.getByTestId('step-list').textContent).toMatch(/bresaola/i);
+
+    fireEvent.click(screen.getByTestId('ai-detail-switch'));
+
+    const adaptedPer = nutrientsForServings(
+      getRecipe('bresaola_rolls')!,
+      1,
+      undefined,
+      'anti_inflammatory',
+    );
+    expect(screen.getByTestId('nutrition-per-kcal')).toHaveTextContent(
+      `${adaptedPer.kcal} kcal`,
+    );
+    expect(screen.getByTestId('nutrition-per-salt')).toHaveTextContent(
+      `${adaptedPer.salt.toFixed(1)} g`,
+    );
+    const adaptedStepsText = screen.getByTestId('step-list').textContent ?? '';
+    expect(adaptedStepsText).not.toMatch(/bresaola/i);
+    expect(adaptedStepsText).toMatch(/cook the chicken breast/i);
+  });
+
+  it('M2: Today calorie ring and planned/eaten totals compute from adapted ingredients', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    const profile: Profile = {
+      id: 'primary',
+      name: 'Alex',
+      birthDate: '1990-05-15',
+      sexForCalc: 'f',
+      heightCm: 168,
+      currentWeightKg: 65,
+      targetWeightKg: 65,
+      goal: 'keep',
+      pace: 'sustainable',
+      proteinTargetG: 90,
+      onboardingComplete: true,
+    };
+    await storage.profile.set(profile);
+    await storage.plan.set({
+      days: 5,
+      items: [
+        {
+          id: 'pcaldo1',
+          date: today,
+          slot: 'lunch',
+          recipeId: asRecipeId('caldo_verde_beans'),
+          portions: 2,
+          variant: 'anti_inflammatory',
+          eaten: true,
+        },
+      ],
+    });
+
+    window.location.hash = '#/heute';
+    render(<App navigatorLanguages={['en-GB']} storage={storage} />);
+
+    const expected = nutrientsForServings(
+      getRecipe('caldo_verde_beans')!,
+      2,
+      undefined,
+      'anti_inflammatory',
+    );
+    const orig = nutrientsForServings(
+      getRecipe('caldo_verde_beans')!,
+      2,
+      undefined,
+      'original',
+    );
+    expect(expected.kcal).toBeLessThan(orig.kcal - 100);
+
+    const eatenStat = await screen.findByTestId('today-stat-eaten');
+    expect(eatenStat).toHaveTextContent(String(expected.kcal));
+    expect(screen.getByTestId('today-stat-planned')).toHaveTextContent(
+      String(expected.kcal),
+    );
+  });
+
+  it('L3: crafted share with anti_inflammatory on a fits or not_suitable recipe renders as Original', async () => {
+    for (const rid of ['lentil_curry', 'bulgogi']) {
+      cleanup();
+      resetRememberedShareFragment();
+      const crafted = JSON.stringify({
+        v: 1,
+        kind: 'recipe',
+        sid: `scraft${rid.slice(0, 4)}1`,
+        rev: 1,
+        r: rid,
+        p: 2,
+        variant: 'anti_inflammatory',
+      });
+      window.location.hash = `${SHARE_IMPORT_ROUTE}${Buffer.from(crafted, 'utf8').toString('base64url')}`;
+      render(
+        <App navigatorLanguages={['en-GB']} storage={createMemoryStorage()} />,
+      );
+
+      const badge = await screen.findByTestId('receive-meal-variant');
+      expect(badge).toHaveAttribute('data-variant', 'original');
+      expect(badge).toHaveTextContent('Original');
+    }
+  });
+
+  it('keeps original rice noodles in adapted pho while swapping beef to chicken breast and omitting sugar', async () => {
+    const storage = createMemoryStorage();
+    window.location.hash = '#/rezept/pho';
+    render(<App navigatorLanguages={['en-GB']} storage={storage} />);
+
+    fireEvent.click(await screen.findByTestId('ai-detail-switch'));
+
+    const listText = screen.getByTestId('ingredient-list').textContent ?? '';
+    expect(listText).toMatch(/rice noodles/i);
+    expect(listText).not.toMatch(/brown rice/i);
+    expect(listText).toMatch(/chicken breast/i);
+    expect(listText).not.toMatch(/\bsugar\b/i);
+
+    const stepsText = screen.getByTestId('step-list').textContent ?? '';
+    expect(stepsText).toMatch(/chicken/i);
+    expect(stepsText).toMatch(/5–7 minutes/i);
+    expect(stepsText).not.toMatch(/\bbeef\b/i);
+    expect(stepsText).not.toMatch(/\bsugar\b/i);
+  });
+
+  it('N1 & N2: tikka_masala_light merges Greek yoghurt rows and shows the off-heat yoghurt hint', async () => {
+    const storage = createMemoryStorage();
+    window.location.hash = '#/rezept/tikka_masala_light';
+    render(<App navigatorLanguages={['en-GB']} storage={storage} />);
+
+    fireEvent.click(await screen.findByTestId('ai-detail-switch'));
+
+    const hints = screen.getByTestId('ai-change-hints').textContent ?? '';
+    expect(hints).toMatch(/off the heat/i);
+
+    const listText = screen.getByTestId('ingredient-list').textContent ?? '';
+    const yogurtMatches = listText.match(/Greek yoghurt|Greek yogurt/gi) ?? [];
+    expect(yogurtMatches).toHaveLength(1);
+    expect(listText).toContain('200 g');
   });
 });

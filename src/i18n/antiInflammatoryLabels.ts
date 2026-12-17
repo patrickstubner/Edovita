@@ -47,6 +47,7 @@ export const ANTI_INFLAMMATORY_HINT_KEYS = {
   swap_lean_protein: 'ai.hint.swap_lean_protein',
   swap_healthy_fat: 'ai.hint.swap_healthy_fat',
   swap_plain_yogurt: 'ai.hint.swap_plain_yogurt',
+  swap_yogurt_off_heat: 'ai.hint.swap_yogurt_off_heat',
   swap_less_processed: 'ai.hint.swap_less_processed',
   omit_sugar: 'ai.hint.omit_sugar',
   reduce_sugar: 'ai.hint.reduce_sugar',

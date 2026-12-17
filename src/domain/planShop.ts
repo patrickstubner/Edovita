@@ -196,7 +196,10 @@ export function refreshPlanQuantitiesInDomain(
         continue;
       }
 
-      if (isAdapted) {
+      if (
+        isAdapted &&
+        (ing.adapted === 'replaced' || ing.adapted === 'reduced')
+      ) {
         adaptedPlanKeys.add(`${ing.food}\0${ing.unit}`);
       }
 

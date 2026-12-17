@@ -792,6 +792,7 @@
   "ai.hint.swap_lean_protein": "Use {to} instead of {from} (recommended lean protein).",
   "ai.hint.swap_healthy_fat": "Use {to} instead of {from} (extra virgin olive oil).",
   "ai.hint.swap_plain_yogurt": "Use {to} instead of {from} (plain yoghurt base).",
+  "ai.hint.swap_yogurt_off_heat": "Use {to} instead of {from} (stir in off the heat so it does not curdle).",
   "ai.hint.swap_less_processed": "Use {to} instead of {from} (minimally processed).",
   "ai.hint.omit_sugar": "Omit {from} (avoid added sugar).",
   "ai.hint.reduce_sugar": "Use less {from} (reduce added sugar).",
