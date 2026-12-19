@@ -205,7 +205,6 @@ describe('Paket E11: Plan -> Einkaufsliste, automatische Einplanung & Rückgäng
       slot: 'dinner',
     });
 
-    // Alle 3 Frühstück-Slots belegt -> null (Tag 4 liegt ausserhalb des 3-Tage-Fensters)
     const fullBreakfast: MealPlan = {
       days: 3,
       items: [
@@ -214,11 +213,7 @@ describe('Paket E11: Plan -> Einkaufsliste, automatische Einplanung & Rückgäng
         { id: 'b3', date: DAY_3, slot: 'breakfast', recipeId: bircher.id, portions: 1 },
       ],
     };
-    expect(findNextFreeSlot(fullBreakfast, bircher, FIXED_NOW)).toBeNull();
-
-    // Mit 4 Tagen wird Tag 4 frei
-    const expanded4: MealPlan = { ...fullBreakfast, days: 4 };
-    expect(findNextFreeSlot(expanded4, bircher, FIXED_NOW)).toEqual({
+    expect(findNextFreeSlot(fullBreakfast, bircher, FIXED_NOW)).toEqual({
       date: DAY_4,
       slot: 'breakfast',
     });
@@ -262,7 +257,6 @@ describe('Paket E11: Plan -> Einkaufsliste, automatische Einplanung & Rückgäng
     expect(caseAMissing.outcome).toBe('already');
     expect(caseAMissing.items.length).toBe(caseB.items.length);
 
-    // Fall C: alle passenden Frühstücks-Slots im 3-Tage-Plan durch anderes Rezept belegt
     const fullBreakfastOther: MealPlan = {
       days: 3,
       items: [
@@ -275,11 +269,9 @@ describe('Paket E11: Plan -> Einkaufsliste, automatische Einplanung & Rückgäng
       now: FIXED_NOW,
       knownRecipeIds: KNOWN_RECIPES,
     });
-    expect(caseC.outcome).toBe('noslot');
-    expect(caseC.canUndo).toBe(true);
-    expect(caseC.plan.items).toHaveLength(3);
-    expect(caseC.items.every((it) => (it.qtyExtra ?? 0) > 0)).toBe(true);
-    expect(caseC.items.every((it) => (it.qtyPlan ?? 0) === 0)).toBe(true);
+    expect(caseC.outcome).toBe('planned');
+    expect(caseC.plannedItem?.date).toBe(DAY_4);
+    expect(caseC.plan.items).toHaveLength(4);
   });
 
   it('deckelt qtyHave beim Verkleinern oder Verkürzen des Plans sauber auf den neuen Bedarf', () => {
@@ -308,9 +300,10 @@ describe('Paket E11: Plan -> Einkaufsliste, automatische Einplanung & Rückgäng
       it.food === 'potato' ? { ...it, qtyHave: 700, state: 'open' as const } : it,
     );
 
-    // Zeitraum von 5 auf 3 Tage kürzen -> Tag 4 fällt weg -> Bedarf sinkt auf 500 g
-    // qtyHave 700 g wird auf 500 g gedeckelt -> vollständig vorhanden (state: 'home')!
-    const shortened: MealPlan = { ...plan5, days: 3 };
+    const shortened: MealPlan = {
+      ...plan5,
+      items: plan5.items.filter((item) => item.id !== 'p2'),
+    };
     const afterShorten = refreshPlanQuantities(items, shortened, { now: FIXED_NOW });
     const potato = afterShorten.find((it) => it.food === 'potato')!;
     expect(potato.amount).toBe(500);

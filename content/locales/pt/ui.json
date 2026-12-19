@@ -222,12 +222,9 @@
   "meal.short.lunch": "Almoço",
   "meal.short.dinner": "Jantar",
   "meal.short.snack": "Lanche",
-  "plan.sub": "Receitas para os próximos dias e, depois, uma compra única",
-  "plan.days": "Período",
-  "plan.days.n": "{n} dias",
+  "plan.sub": "Dia a dia, a partir de hoje. Role para cima para ver dias anteriores.",
   "plan.add": "Adicionar ao plano",
   "plan.add.title": "Adicionar ao plano",
-  "plan.empty": "+ Receita",
   "plan.swap": "Trocar",
   "plan.portions": "Porções",
   "plan.day": "Dia",
@@ -802,5 +799,10 @@
   "ai.hint.poach_instead_of_frying": "Pochear ou cozinhar os ovos em vez de fritar.",
   "ai.variant.label": "Versão",
   "ai.variant.original": "Original",
-  "ai.variant.adapted": "Anti-inflamatória (adaptada)"
+  "ai.variant.adapted": "Anti-inflamatória (adaptada)",
+  "plan.yesterday": "Ontem",
+  "plan.slot.empty": "Nada planejado ainda",
+  "plan.shared.from": "De {name} · somente visualização",
+  "plan.shared.unknown": "De (sem nome) · somente visualização",
+  "plan.jump.today": "Voltar para hoje"
 }

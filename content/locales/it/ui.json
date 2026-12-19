@@ -222,12 +222,9 @@
   "meal.short.lunch": "Pranzo",
   "meal.short.dinner": "Cena",
   "meal.short.snack": "Spuntino",
-  "plan.sub": "Ricette per i prossimi giorni, poi spesa unica",
-  "plan.days": "Periodo",
-  "plan.days.n": "{n} giorni",
+  "plan.sub": "Giorno per giorno, da oggi. Scorri verso l’alto per i giorni precedenti.",
   "plan.add": "Aggiungi al piano",
   "plan.add.title": "Aggiungi al piano",
-  "plan.empty": "+ Ricetta",
   "plan.swap": "Sostituisci",
   "plan.portions": "Porzioni",
   "plan.day": "Giorno",
@@ -802,5 +799,10 @@
   "ai.hint.poach_instead_of_frying": "Cuocere le uova in camicia o alla coque invece di friggerle.",
   "ai.variant.label": "Versione",
   "ai.variant.original": "Originale",
-  "ai.variant.adapted": "Antinfiammatoria (adattata)"
+  "ai.variant.adapted": "Antinfiammatoria (adattata)",
+  "plan.yesterday": "Ieri",
+  "plan.slot.empty": "Niente in programma",
+  "plan.shared.from": "Da {name} · solo visualizzazione",
+  "plan.shared.unknown": "Da (senza nome) · solo visualizzazione",
+  "plan.jump.today": "Torna a oggi"
 }

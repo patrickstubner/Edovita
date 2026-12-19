@@ -222,12 +222,9 @@
   "meal.short.lunch": "Lunch",
   "meal.short.dinner": "Dinner",
   "meal.short.snack": "Snacks",
-  "plan.sub": "Recipes for the next days, then shop for all of them together",
-  "plan.days": "Period",
-  "plan.days.n": "{n} days",
+  "plan.sub": "Day by day, from today. Scroll up for earlier days.",
   "plan.add": "Add to plan",
   "plan.add.title": "Add to plan",
-  "plan.empty": "+ Recipe",
   "plan.swap": "Swap",
   "plan.portions": "Servings",
   "plan.day": "Day",
@@ -802,5 +799,10 @@
   "ai.hint.poach_instead_of_frying": "Poach or soft-boil the eggs instead of frying.",
   "ai.variant.label": "Version",
   "ai.variant.original": "Original",
-  "ai.variant.adapted": "Anti-inflammatory (adapted)"
+  "ai.variant.adapted": "Anti-inflammatory (adapted)",
+  "plan.yesterday": "Yesterday",
+  "plan.slot.empty": "Nothing planned yet",
+  "plan.shared.from": "From {name} · view only",
+  "plan.shared.unknown": "From (no name) · view only",
+  "plan.jump.today": "Back to today"
 }
