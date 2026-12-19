@@ -90,6 +90,14 @@ export interface ReceivedShareConfirm {
   readonly kind?: 'recipe' | 'day' | 'week';
   /** Recipe ids in this confirm. Omitted leaves a previously stored list in place. */
   readonly recipes?: readonly string[];
+  /** View-only day/week meals. Omitted leaves a previously stored list in place. */
+  readonly meals?: readonly {
+    readonly date: string;
+    readonly slot: string;
+    readonly recipeId: string;
+    readonly portions: number;
+    readonly variant?: string;
+  }[];
 }
 
 export interface ReceivedShareConfirmResult {
@@ -560,14 +568,22 @@ export function applyReceivedShare(
 
   const nextItems = applyDeltas(items, deltas, nowIso);
   const hasMeta =
-    input.from !== undefined || input.kind !== undefined || input.recipes !== undefined;
+    input.from !== undefined ||
+    input.kind !== undefined ||
+    input.recipes !== undefined ||
+    input.meals !== undefined;
   const nextStore = rxRecord(
     safe,
     input.sid,
     revToStore,
     recorded,
     hasMeta
-      ? { from: input.from, kind: input.kind, recipes: input.recipes }
+      ? {
+          from: input.from,
+          kind: input.kind,
+          recipes: input.recipes,
+          meals: input.meals,
+        }
       : undefined,
   );
   return {

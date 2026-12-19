@@ -8,6 +8,7 @@ export interface ScreenProps {
   actionsLabel?: string;
   bodyRef?: Ref<HTMLDivElement>;
   onBodyScroll?: UIEventHandler<HTMLDivElement>;
+  overlay?: ReactNode;
 }
 
 /**
@@ -21,6 +22,7 @@ export function Screen({
   actionsLabel,
   bodyRef,
   onBodyScroll,
+  overlay,
 }: ScreenProps) {
   return (
     <section className="edo-screen">
@@ -33,6 +35,7 @@ export function Screen({
       >
         {children}
       </div>
+      {overlay}
       {actions ? (
         <BottomActions ariaLabel={actionsLabel}>{actions}</BottomActions>
       ) : null}

@@ -27,7 +27,7 @@ import {
   coercePlanPortions,
   newPlanItemId,
   parseIsoDateLocal,
-  planWindowDates,
+  planPickerDates,
   todayIso,
   type AdaptedIngredient,
   type Allergen,
@@ -39,7 +39,6 @@ import {
 import {
   useI18n,
   useMealShare,
-  usePlan,
   usePlanShopping,
   useRatings,
   useRecipe,
@@ -99,7 +98,6 @@ export function RecipeDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { lang, t, fmtDate, fmtNumber, fmtAmount } = useI18n();
-  const { plan } = usePlan();
   const { addRecipeToList, syncUpsertPlanItem, undoPlanAndShopping } =
     usePlanShopping();
   const { effectiveMeta: secondMeta, secondFoodName } = useSecondLang();
@@ -361,7 +359,7 @@ export function RecipeDetailPage() {
   const planDayOptions = useMemo<readonly PlanDayOption[]>(() => {
     const today = todayIso();
     const tomorrow = addDaysIso(today, 1);
-    return planWindowDates(plan.days).map((iso) => ({
+    return planPickerDates().map((iso) => ({
       iso,
       label:
         iso === today
@@ -374,7 +372,7 @@ export function RecipeDetailPage() {
                 month: 'short',
               }),
     }));
-  }, [fmtDate, plan.days, t]);
+  }, [fmtDate, t]);
 
   const planSlotOptions = useMemo<readonly PlanSlotOption[]>(
     () =>

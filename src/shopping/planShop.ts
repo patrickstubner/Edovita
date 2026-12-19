@@ -7,7 +7,9 @@ import {
   isSafeRecordKey,
   newPlanItemId,
   parseIsoDateLocal,
-  planWindowDates,
+  PLAN_DATE_FUTURE_DAYS,
+  addDaysIso,
+  todayIso,
   recomputeShoppingItem,
   refreshPlanQuantitiesInDomain,
   upsertPlanItem,
@@ -213,8 +215,8 @@ export interface FreePlanSlot {
 }
 
 /**
- * Sucht Tag für Tag ab heute im aktuellen Plan-Zeitraum den ersten freien passenden Slot
- * (Prototyp `findNextFreeSlot` v5.7). Gibt `null` zurück, wenn alle passenden Slots belegt sind.
+ * Finds the first free matching slot from today through the future storage bound.
+ * Returns `null` when every matching slot in that window is taken.
  */
 export function findNextFreeSlot(
   plan: MealPlan,
@@ -222,7 +224,11 @@ export function findNextFreeSlot(
   now: Date = new Date(),
 ): FreePlanSlot | null {
   const targets = slotTargetsFor(recipe);
-  const dates = planWindowDates(plan.days, now);
+  const start = todayIso(now);
+  const dates: string[] = [];
+  for (let i = 0; i <= PLAN_DATE_FUTURE_DAYS; i += 1) {
+    dates.push(addDaysIso(start, i));
+  }
 
   for (const date of dates) {
     for (const slot of targets) {

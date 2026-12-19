@@ -222,12 +222,9 @@
   "meal.short.lunch": "ランチ",
   "meal.short.dinner": "夕食",
   "meal.short.snack": "スナック",
-  "plan.sub": "今後数日のレシピを組んで、まとめて買い物",
-  "plan.days": "期間",
-  "plan.days.n": "{n}日",
+  "plan.sub": "今日から一日ずつ。上にスクロールすると前の日が見られます。",
   "plan.add": "プランに追加",
   "plan.add.title": "プランに追加",
-  "plan.empty": "+ レシピ",
   "plan.swap": "入れ替え",
   "plan.portions": "人分",
   "plan.day": "日",
@@ -802,5 +799,10 @@
   "ai.hint.poach_instead_of_frying": "目玉焼きの代わりにポーチドエッグやゆで卵にする。",
   "ai.variant.label": "バージョン",
   "ai.variant.original": "オリジナル",
-  "ai.variant.adapted": "抗炎症（アレンジ）"
+  "ai.variant.adapted": "抗炎症（アレンジ）",
+  "plan.yesterday": "昨日",
+  "plan.slot.empty": "まだ予定はありません",
+  "plan.shared.from": "{name} から · 閲覧のみ",
+  "plan.shared.unknown": "名前なし · 閲覧のみ",
+  "plan.jump.today": "今日に戻る"
 }

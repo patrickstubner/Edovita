@@ -548,6 +548,28 @@ export function ShareReceivePage() {
       payload.kind === 'recipe'
         ? [payload.r]
         : payload.items.map((item) => item.r);
+    const resolvedMeals = resolveShareImport(
+      payload,
+      (recipeId) => getRecipe(recipeId) !== undefined,
+    ).meals;
+    const sharedMeals =
+      payload.kind === 'recipe'
+        ? undefined
+        : resolvedMeals.flatMap((meal) =>
+            meal.date
+              ? [
+                  {
+                    date: meal.date,
+                    slot: meal.s,
+                    recipeId: meal.r,
+                    portions: meal.p,
+                    ...(meal.variant === 'anti_inflammatory'
+                      ? { variant: 'anti_inflammatory' as const }
+                      : {}),
+                  },
+                ]
+              : [],
+          );
     void confirmReceived({
       sid: payload.sid,
       rev: payload.rev,
@@ -556,6 +578,7 @@ export function ShareReceivePage() {
       from: payload.from ?? '',
       kind: payload.kind,
       recipes: recipeIds,
+      ...(sharedMeals ? { meals: sharedMeals } : {}),
       ...(isUpdate
         ? {
             holdHome: homeKeyList.map((key) => {
