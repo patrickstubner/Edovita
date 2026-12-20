@@ -1,4 +1,12 @@
-# STATUS.md – As of 16.12.2026, base `main` `6bee295c1f4c6aea78f04cdf8e038c412249a6ea`
+# STATUS.md – As of 20.12.2026, base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`
+
+## Addendum 20.12.2026: Plan slot picker meal types (issue #140)
+
+Against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Slot-to-meal mapping:** `recipeFitsPlanSlot` in `src/domain/plan.ts` is the picker rule used by `PlanPage`. A lunch or dinner slot offers lunch, dinner, and snack recipes. A breakfast slot still offers breakfast and snack recipes. A snack slot still offers the full catalog. This matches the #129 follow-up: lunch and dinner stay separate meal types, and either main-meal slot can take both.
+- **Tests:** Domain mapping cases in `src/domain/plan.test.ts`, a Plan page picker test in `src/pages/Plan.test.tsx`, and a Playwright check in `tests/e2e/plan.spec.ts`.
+- **Checks (against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`):** `pnpm install --frozen-lockfile --ignore-scripts`; `pnpm run typecheck` (0 errors); `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2285 modules, 3009 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 57 files, 427/427); `pnpm run build` (`10127.6 kB`, `8099.9 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10129.6 kB`, `8100.0 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low `minimatch` GHSA-3924-r96c-gp9w via `typescript-eslint`, not pinned); `pnpm peers check` (0 issues); Playwright `pnpm exec playwright test --workers=1` (66/66, light and dark `390×844`). `gitleaks` and `actionlint` were not installed in this environment.
 
 ## Addendum 16.12.2026: Anti-inflammatory follow-ups (issue #146)
 

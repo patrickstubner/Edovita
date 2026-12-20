@@ -344,4 +344,43 @@ describe('Paket E10: Essensplan-Screen, PlanSheet & Datenschutz-Export/Import (I
     fireEvent.click(screen.getByTestId('plan-pick-skyr_berry_bowl'));
     expect(screen.getByTestId('plan-form')).toBeInTheDocument();
   });
+
+  it('offers lunch and dinner recipes in both lunch and dinner slot pickers (#140)', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    window.location.hash = '#/plan';
+
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Plan' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId(`plan-add-${today}-lunch`));
+    const lunchList = screen.getByTestId('plan-pick-list');
+    expect(screen.getByTestId('plan-pick-hummus_wrap')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-pick-oven_salmon')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-pick-apple_skyr_pb_dip')).toBeInTheDocument();
+    expect(screen.queryByTestId('plan-pick-birchermuesli')).toBeNull();
+    expect(within(lunchList).getAllByRole('button')).toHaveLength(155);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('plan-sheet')).toBeNull();
+
+    fireEvent.click(screen.getByTestId(`plan-add-${today}-dinner`));
+    const dinnerList = screen.getByTestId('plan-pick-list');
+    expect(screen.getByTestId('plan-pick-oven_salmon')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-pick-hummus_wrap')).toBeInTheDocument();
+    expect(screen.queryByTestId('plan-pick-birchermuesli')).toBeNull();
+    expect(within(dinnerList).getAllByRole('button')).toHaveLength(155);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    fireEvent.click(screen.getByTestId(`plan-add-${today}-breakfast`));
+    const breakfastList = screen.getByTestId('plan-pick-list');
+    expect(screen.getByTestId('plan-pick-birchermuesli')).toBeInTheDocument();
+    expect(screen.queryByTestId('plan-pick-oven_salmon')).toBeNull();
+    expect(screen.queryByTestId('plan-pick-hummus_wrap')).toBeNull();
+    expect(within(breakfastList).getAllByRole('button')).toHaveLength(80);
+  });
 });
