@@ -331,12 +331,19 @@ test.describe('Paket E10 (J10): Essensplan, Datenschutz-Export/Import, Dunkelmod
     await expect(page.getByTestId('plan-jump-today')).toHaveCount(0);
 
     const later = localAddDaysIso(28);
+    const further = localAddDaysIso(45);
     await expect(page.getByTestId(`plan-day-${later}`)).toHaveCount(0);
     await body.evaluate((el) => {
       el.scrollTop = el.scrollHeight;
       el.dispatchEvent(new Event('scroll'));
     });
     await expect(page.getByTestId(`plan-day-${later}`)).toBeVisible();
+    await expect(page.getByTestId(`plan-day-${further}`)).toHaveCount(0);
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await expect(page.getByTestId(`plan-day-${further}`)).toBeVisible();
 
     await body.evaluate((el) => {
       el.scrollTop = el.scrollHeight;

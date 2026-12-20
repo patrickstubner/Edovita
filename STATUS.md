@@ -8,7 +8,6 @@ Against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new packages.
 - **Storage:** plan entries stay keyed by ISO date and are re-validated on load. The window is today−400 … today+400 and the item cap is 4 000. Transfer files still accept `days` 3–7. Shopping quantities use planned meals from today through the future bound. The recipe-detail day picker offers the next 14 days. Week share uses 7 days from today.
 - **Shared days:** confirming a day or week share stores allow-listed meals on the existing receive-log row. Those meals appear inline as view-only, marked “From <name> · view only”. Names are rendered as text. Take-over stays a separate issue.
 - **Checks:** `pnpm run typecheck`; `pnpm run lint`; `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 58 files, 430/430); `pnpm run build` + `pnpm run security:check`; `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low); Playwright `pnpm exec playwright test --workers=1` (66/66, light and dark `390×844`).
-- **Local tools:** `rg`, file reads, and the prototype infinite-plan reference. No cloud-agent subagents.
 
 ## Addendum 16.12.2026: Anti-inflammatory follow-ups (issue #146)
 

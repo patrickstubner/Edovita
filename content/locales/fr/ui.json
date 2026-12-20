@@ -256,7 +256,7 @@
   "datenschutz.import.cancel": "Annuler",
   "plan.shop": "Créer la liste de courses",
   "plan.shop.done": "Liste de courses mise à jour",
-  "shop.from.plan": "Créée à partir du planning sur {n} jours",
+  "shop.from.plan": "{n, plural, one {Créée à partir du planning sur # jour} other {Créée à partir du planning sur # jours}}",
   "toast.addlist.planned": "Ajouté à la liste et prévu pour {when}",
   "toast.addlist.noslot": "Ajouté à la liste. Plus de créneau adapté dans le planning.",
   "toast.addlist.already": "Ajouté à la liste. Déjà dans le planning.",

@@ -97,10 +97,7 @@ export function usePlanInfiniteList(today: string): PlanInfiniteListState {
         body.scrollTop += again.getBoundingClientRect().top - pending.top;
       }
       pendingAnchorRef.current = null;
-      extendingRef.current = false;
-      return;
-    }
-    if (!openedRef.current) {
+    } else if (!openedRef.current) {
       const card = todayCard(body, today);
       if (card) {
         const delta =
@@ -112,6 +109,7 @@ export function usePlanInfiniteList(today: string): PlanInfiniteListState {
       }
       openedRef.current = true;
     }
+    extendingRef.current = false;
   }, [dates, today]);
 
   const onBodyScroll = useCallback<UIEventHandler<HTMLDivElement>>(

@@ -113,7 +113,7 @@ describe('Paket E10: Essensplan-Screen, PlanSheet & Datenschutz-Export/Import (I
       await screen.findByRole('heading', { name: 'Einkaufsliste' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('shop-sub')).toHaveTextContent(
-      'Aus dem Plan für 1 Tage erstellt',
+      'Aus dem Plan für 1 Tag erstellt',
     );
     expect(await screen.findByTestId('toast')).toHaveTextContent(
       'Einkaufsliste aktualisiert',

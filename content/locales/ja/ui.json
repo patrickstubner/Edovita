@@ -256,7 +256,7 @@
   "datenschutz.import.cancel": "キャンセル",
   "plan.shop": "買い物リストを作る",
   "plan.shop.done": "買い物リストを更新しました",
-  "shop.from.plan": "{n}日分のプランから作成",
+  "shop.from.plan": "{n, plural, other {#日分のプランから作成}}",
   "toast.addlist.planned": "リストに追加し、{when}に予定しました",
   "toast.addlist.noslot": "リストに追加しました。プランに合う空きがありません。",
   "toast.addlist.already": "リストに追加しました。すでにプランにあります。",

@@ -256,7 +256,7 @@
   "datenschutz.import.cancel": "Annulla",
   "plan.shop": "Crea lista della spesa",
   "plan.shop.done": "Lista della spesa aggiornata",
-  "shop.from.plan": "Creata dal piano di {n} giorni",
+  "shop.from.plan": "{n, plural, one {Creata dal piano di # giorno} other {Creata dal piano di # giorni}}",
   "toast.addlist.planned": "Aggiunto alla lista e pianificato per {when}",
   "toast.addlist.noslot": "Aggiunto alla lista. Nessuno spazio adatto rimasto nel piano.",
   "toast.addlist.already": "Aggiunto alla lista. Era già nel piano.",

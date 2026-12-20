@@ -81,10 +81,10 @@ test.describe('E6 Journeys J4 & J5: Zweitsprache in Kopfzeile, zweizeilige Einka
     ).toBeVisible();
     await expect(page.getByTestId('second-lang-chip')).toHaveCount(0);
     await expect(page.getByTestId('shop-sub')).toContainText(
-      'Aus dem Plan für 1 Tage erstellt',
+      'Aus dem Plan für 1 Tag erstellt',
     );
     await expect(page.getByTestId('shop-sub').locator('bdi')).toHaveText(
-      'Criada a partir do plano de 1 dias',
+      'Criada a partir do plano de 1 dia',
     );
 
     const brocRow = page.getByTestId('shop-row-broccoli__g');
