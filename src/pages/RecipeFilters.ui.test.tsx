@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from '../app/App.tsx';
-import { asFoodId, emptyShareHistory, rxRecord, type Profile } from '../domain/index.ts';
+import {
+  asFoodId,
+  asRecipeId,
+  emptyShareHistory,
+  rxRecord,
+  todayIso,
+  type Profile,
+} from '../domain/index.ts';
 import { resetRecipeFilterSession } from '../hooks/useRecipeFilters.ts';
 import { addCatalogItem, setState } from '../shopping/index.ts';
 import { createMemoryStorage, type StorageBundle } from '../storage/index.ts';
@@ -232,10 +239,15 @@ describe('recipe filter UI', () => {
     );
     expect(screen.getByTestId('shop-row-milk__ml')).toHaveAttribute('data-state', 'cart');
 
+    expect(screen.getByTestId('shop-subtitle')).toHaveTextContent('2 Artikel');
+    expect(screen.getByTestId('shop-section-cart')).toHaveTextContent('(2)');
+
     fireEvent.click(screen.getByTestId('shop-filters-open'));
     fireEvent.click(await screen.findByTestId('shop-filter-sheet-sender'));
     expect(screen.queryByTestId('shop-row-milk__ml')).toBeNull();
     expect(screen.getByTestId('shop-row-potato__g')).toBeInTheDocument();
+    expect(screen.getByTestId('shop-subtitle')).toHaveTextContent('1 Artikel');
+    expect(screen.getByTestId('shop-section-cart')).toHaveTextContent('(1)');
     expect(screen.getByTestId('shop-clear-done')).toHaveTextContent('Nur sichtbare leeren');
 
     fireEvent.click(screen.getByTestId('shop-clear-done'));
@@ -250,6 +262,87 @@ describe('recipe filter UI', () => {
     expect(await screen.findByTestId('shop-row-milk__ml')).toHaveAttribute(
       'data-state',
       'cart',
+    );
+    expect(screen.getByTestId('shop-subtitle')).toHaveTextContent('1 Artikel');
+  });
+
+  it('hides plan meals whose recipes are not in the selected sender share', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    await storage.plan.set({
+      days: 5,
+      items: [
+        {
+          id: 'psalm01',
+          date: today,
+          slot: 'dinner',
+          recipeId: asRecipeId('oven_salmon'),
+          portions: 2,
+        },
+        {
+          id: 'plent01',
+          date: today,
+          slot: 'lunch',
+          recipeId: asRecipeId('lentil_curry'),
+          portions: 2,
+        },
+      ],
+    });
+    await storage.shareHistory.replace(
+      rxRecord(
+        emptyShareHistory(),
+        'sfilter0002',
+        1,
+        [{ food: 'potato', unit: 'g', amount: 500 }],
+        { from: 'Ada', kind: 'week', recipes: ['oven_salmon'] },
+      ),
+    );
+    window.location.hash = '#/plan';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+
+    expect(await screen.findByTestId('plan-item-psalm01')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-item-plent01')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('plan-filters-open'));
+    fireEvent.click(await screen.findByTestId('plan-filter-sheet-sender'));
+    expect(await screen.findByTestId('plan-filter-note')).toHaveTextContent('Ada');
+    expect(screen.getByTestId('plan-item-psalm01')).toBeInTheDocument();
+    expect(screen.queryByTestId('plan-item-plent01')).toBeNull();
+    expect(screen.queryByTestId(`plan-add-${today}-lunch`)).toBeNull();
+
+    fireEvent.click(
+      within(screen.getByTestId('plan-filters-chip-from')).getAllByRole('button')[0]!,
+    );
+    expect(await screen.findByTestId('plan-item-plent01')).toBeInTheDocument();
+  });
+
+  it('does not pause an allergen chip when the label is tapped', async () => {
+    const storage = createMemoryStorage();
+    window.location.hash = '#/rezepte';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    expect(
+      await screen.findByRole('heading', { name: 'Rezepte für dich' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('recipe-filters-open'));
+    fireEvent.click(screen.getByTestId('filter-allergen-gluten'));
+    fireEvent.click(screen.getByTestId('recipe-filter-apply'));
+
+    const chip = await screen.findByTestId('recipe-filters-chip-allergen:gluten');
+    expect(chip).toHaveTextContent('Ohne Gluten');
+    expect(chip).not.toHaveClass('paused');
+    fireEvent.click(within(chip).getByText('Ohne Gluten'));
+    expect(chip).not.toHaveClass('paused');
+    expect(screen.getByTestId('recipe-filters-pause-allergen:gluten')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(screen.getByTestId('recipe-filters-pause-allergen:gluten'));
+    expect(chip).toHaveClass('paused');
+    expect(screen.getByTestId('recipe-filters-pause-allergen:gluten')).toHaveAttribute(
+      'aria-pressed',
+      'false',
     );
   });
 });

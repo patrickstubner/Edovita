@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: recipe filter follow-ups (issue #142)
+
+Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Plan and shopping sender filters still match allow-listed recipe ids and `(food, unit)` lines from the device receive log. Sender names stay React text. Filter sheet section ids are fixed group keys, not translated or user text. No `innerHTML`. | no finding | Keep sender matching on stored receive-log ids and lines. |
+| 2 | Secrets and personal data | No new `localStorage` keys or IndexedDB fields. Pause, sender choice, and plan/shopping visibility stay in the session. Health data stays off share, QR, and plan transfer. | no finding | None. |
+| 3 | Access control | Allergen exclusions stay active unless the separate pause control is used. Receive still writes only after confirm. | no finding | Keep allergen pause off the chip label. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |
+| 5 | Error messages | No new error path echoes user input. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or service-worker cache rule. Onboarding and body-data draft updates no longer run toast or sibling `setState` calls inside a state updater. | no finding | Keep side effects in event handlers. |
+
+---
+
 ## Security review: anti-inflammatory follow-ups (issue #146)
 
 Reviewed against base `main` `6bee295c1f4c6aea78f04cdf8e038c412249a6ea`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.

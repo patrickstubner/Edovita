@@ -1,4 +1,17 @@
-# STATUS.md – As of 16.12.2026, base `main` `6bee295c1f4c6aea78f04cdf8e038c412249a6ea`
+# STATUS.md – As of 20.12.2026, base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`
+
+## Addendum 20.12.2026: Recipe filter follow-ups (issue #142)
+
+Against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Plan sender filter:** `#/plan` now keeps meals whose recipe ids are in the selected sender's receive log and hides the others. Day totals follow the visible meals. A lunch or dinner slot that still holds a hidden meal does not offer Add. Pause restores the full plan. Shared meals are still not imported as a separate plan.
+- **Allergen chips:** the allergen label is no longer the pause control. Pause is a separate 44 px button, spaced away from remove, so a tap on the allergen name does not turn the exclusion off.
+- **Shopping counts:** header subtitle and group counts use only the rows that remain visible under the sender filter.
+- **Filter sheet ids:** `FilterGroup` uses stable keys such as `fg-meal` and `fg-allergen` instead of a slice of the translated heading.
+- **Kcal Enter:** `prototype/FILTERS-SPEC.md` now records that Enter selects the committed kcal value again.
+- **State updaters:** onboarding and body-data draft patches no longer call `setShowSexError`, `setWasLoseBlocked`, or `showToast` from inside a `setDraft` updater.
+- **Tests:** unit coverage in `src/pages/RecipeFilters.ui.test.tsx` and `src/components/RecipeFilterSheet.test.tsx`; Playwright coverage in `tests/e2e/recipe-filter-follow-ups.spec.ts`.
+- **Checks (against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`):** `pnpm run typecheck`; `pnpm run lint` (`dependency-cruiser`: 2285 modules, 3009 dependencies, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 57 files, 429/429); `pnpm run build` (`10130.1 kB`, `8100.5 kB` gzip) + `pnpm run security:check` (OK); GitHub Pages build + `security:check` (OK); `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low); Playwright `pnpm exec playwright test --workers=1` (74/74, light and dark `390×844`).
 
 ## Addendum 16.12.2026: Anti-inflammatory follow-ups (issue #146)
 

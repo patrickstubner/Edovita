@@ -9,6 +9,8 @@ export interface FilterBarChip {
   readonly label: string;
   readonly mode: 'in' | 'out';
   readonly paused: boolean;
+  /** Allergen exclusions keep pause on a separate control, not the label. */
+  readonly guardPause?: boolean;
 }
 
 export interface FilterChipBarProps {
@@ -21,9 +23,15 @@ export interface FilterChipBarProps {
   readonly onRemove: (key: string) => void;
 }
 
+function chipGuardsPause(chip: FilterBarChip): boolean {
+  return chip.guardPause === true || chip.key.startsWith('allergen:');
+}
+
 /**
  * Filter button plus the compact chips. From the sixth chip, four stay
  * visible and +N reopens the sheet. Text and X are separate 44px targets.
+ * Allergen chips keep the label inert and put pause on its own control,
+ * spaced away from remove.
  */
 export function FilterChipBar({
   chips,
@@ -59,25 +67,48 @@ export function FilterChipBar({
         const pauseLabel = t(chip.paused ? 'e.chip.resume' : 'e.chip.pause', {
           name: chip.label,
         });
+        const guarded = chipGuardsPause(chip);
         return (
           <span
             key={chip.key}
             className={
               'edo-echip' +
               (chip.paused ? ' paused' : '') +
-              (chip.mode === 'out' ? ' out' : '')
+              (chip.mode === 'out' ? ' out' : '') +
+              (guarded ? ' guarded' : '')
             }
             data-testid={`${testId}-chip-${chip.key}`}
           >
-            <button
-              type="button"
-              className="edo-echip-t"
-              aria-pressed={chip.paused ? 'false' : 'true'}
-              aria-label={pauseLabel}
-              onClick={() => onPause(chip.key)}
-            >
-              <bdi>{chip.label}</bdi>
-            </button>
+            {guarded ? (
+              <span className="edo-echip-t edo-echip-label">
+                <bdi>{chip.label}</bdi>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="edo-echip-t"
+                aria-pressed={chip.paused ? 'false' : 'true'}
+                aria-label={pauseLabel}
+                onClick={() => onPause(chip.key)}
+              >
+                <bdi>{chip.label}</bdi>
+              </button>
+            )}
+            {guarded ? (
+              <button
+                type="button"
+                className="edo-echip-pause"
+                aria-pressed={chip.paused ? 'false' : 'true'}
+                aria-label={pauseLabel}
+                data-testid={`${testId}-pause-${chip.key}`}
+                onClick={() => onPause(chip.key)}
+              >
+                <Icon name="pause" size="sm" />
+                <span>
+                  {t(chip.paused ? 'e.chip.resume.short' : 'e.chip.pause.short')}
+                </span>
+              </button>
+            ) : null}
             <button
               type="button"
               className="edo-echip-x"

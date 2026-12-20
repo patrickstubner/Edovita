@@ -190,7 +190,7 @@ function OpenRecipeFilterSheet({
       <p className="edo-sr" role="status" aria-live="polite">
         {t('ef.live', { n: count })}
       </p>
-      <FilterGroup title={t('ef.g.meal')} hint={t('ef.g.meal.hint')}>
+      <FilterGroup groupId="meal" title={t('ef.g.meal')} hint={t('ef.g.meal.hint')}>
         {FILTER_MEALS.map((meal) => (
           <ToggleChip
             key={meal}
@@ -211,7 +211,7 @@ function OpenRecipeFilterSheet({
         onSlide={(end, value) => edit((next) => setKcalEnd(next, end, value))}
         onCommit={commitEnd}
       />
-      <FilterGroup title={t('ef.g.time')}>
+      <FilterGroup groupId="time" title={t('ef.g.time')}>
         {FILTER_TIMES.map((minutes) => (
           <ToggleChip
             key={minutes}
@@ -225,6 +225,7 @@ function OpenRecipeFilterSheet({
         ))}
       </FilterGroup>
       <FilterGroup
+        groupId="prop"
         title={t('ef.g.prop')}
         action={
           <button
@@ -270,6 +271,7 @@ function OpenRecipeFilterSheet({
       {FILTER_TRI_GROUPS.map((group, index) => (
         <FilterGroup
           key={group.id}
+          groupId={group.id}
           title={t(groupTitle(group.id))}
           hint={index === 0 ? t('ef.tri.hint') : undefined}
         >
@@ -286,7 +288,7 @@ function OpenRecipeFilterSheet({
           ))}
         </FilterGroup>
       ))}
-      <FilterGroup title={t('ef.g.allergen')} hint={t('ef.alg.hint')}>
+      <FilterGroup groupId="allergen" title={t('ef.g.allergen')} hint={t('ef.alg.hint')}>
         {FILTER_ALLERGENS.map((allergen) => (
           <TriChip
             key={allergen}
@@ -302,7 +304,7 @@ function OpenRecipeFilterSheet({
           />
         ))}
       </FilterGroup>
-      <FilterGroup title={t('ef.g.region')}>
+      <FilterGroup groupId="region" title={t('ef.g.region')}>
         {FILTER_REGION_IDS.map((region) => (
           <ToggleChip
             key={region}
@@ -315,7 +317,7 @@ function OpenRecipeFilterSheet({
           />
         ))}
       </FilterGroup>
-      <FilterGroup title={t('e.filter.from')}>
+      <FilterGroup groupId="from" title={t('e.filter.from')}>
         {senders.length === 0 ? <p className="edo-cap">{t('e.filter.from.none')}</p> : null}
         {senders.length > 0 ? <p className="edo-cap">{t('sh.rx.unverified')}</p> : null}
         {senders.map((name) => {
@@ -356,19 +358,21 @@ function groupTitle(id: 'protein' | 'side' | 'taste'): 'ef.g.protein' | 'ef.g.si
 }
 
 function FilterGroup({
+  groupId,
   title,
   hint,
   action,
   note,
   children,
 }: {
+  readonly groupId: string;
   readonly title: string;
   readonly hint?: string;
   readonly action?: ReactNode;
   readonly note?: ReactNode;
   readonly children: ReactNode;
 }) {
-  const id = `fg-${title.replace(/\s+/g, '-').slice(0, 24)}`;
+  const id = `fg-${groupId}`;
   return (
     <section className="edo-filter-group" aria-labelledby={id}>
       <div className="edo-row edo-row-between">

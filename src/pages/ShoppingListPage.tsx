@@ -714,12 +714,6 @@ export function ShoppingListPage() {
   ]);
 
   const titleSecondary = tSecond('einkauf.einkaufsliste');
-  const hasPlanItems = items.some((it) => (it.recipesPlan?.length ?? 0) > 0);
-
-  const subtitle =
-    grouped.recipeIds.length > 0
-      ? t('shop.subtitle.recipes', { n: grouped.recipeIds.length })
-      : t('shop.subtitle.items', { n: grouped.counts.total });
 
   const shopGroups = useMemo(() => senderGroups(shareStore), [shareStore]);
   const shopSenders = useMemo(
@@ -742,13 +736,26 @@ export function ShoppingListPage() {
     return senderLines.has(receiveLineKey(item.food, item.unit));
   };
   const visibleOpen = grouped.openGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(keepShopItem),
-    }))
+    .map((group) => {
+      const nextItems = group.items.filter(keepShopItem);
+      return {
+        ...group,
+        items: nextItems,
+        count: nextItems.length,
+      };
+    })
     .filter((group) => group.items.length > 0);
   const visibleCart = grouped.cartItems.filter(keepShopItem);
   const visibleHome = grouped.homeItems.filter(keepShopItem);
+  const visibleItems = items.filter(keepShopItem);
+  const visibleRecipeIds = new Set(
+    visibleItems.flatMap((item) => item.fromRecipes),
+  );
+  const hasPlanItems = visibleItems.some((it) => (it.recipesPlan?.length ?? 0) > 0);
+  const subtitle =
+    visibleRecipeIds.size > 0
+      ? t('shop.subtitle.recipes', { n: visibleRecipeIds.size })
+      : t('shop.subtitle.items', { n: visibleItems.length });
   const filterHidShopping =
     senderLines !== null &&
     items.length > 0 &&
@@ -782,7 +789,7 @@ export function ShoppingListPage() {
                 </bdi>
               </p>
             ) : null}
-            {hasPlanItems ? (
+            {hasPlanItems && senderLines === null ? (
               <p
                 id="shopSub"
                 className="edo-cap edo-shop-sub"
@@ -917,7 +924,7 @@ export function ShoppingListPage() {
                   secondaryTitle={tSecond(grpKey)}
                   secondaryLocale={secondMeta?.locale}
                   secondaryDir={secondMeta?.dir}
-                  count={group.items.length}
+                  count={group.count}
                   testId={`shop-group-${group.group}`}
                 >
                   {group.items.map((item) => renderShopRow(item, 'open'))}
