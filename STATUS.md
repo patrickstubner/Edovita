@@ -1,4 +1,4 @@
-# STATUS.md – As of 21.12.2026, base `main` `a5fe3ed532b64f1037f1e1357dec5382f224be25`
+# STATUS.md – As of 21.12.2026, base `main` `ddc4f6d63c5d86851d6ae33edebace19d4898cb5`
 
 ## Addendum 19.12.2026: Infinite dated plan list (issue #133)
 
@@ -8,6 +8,16 @@ Against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new packages.
 - **Storage:** plan entries stay keyed by ISO date and are re-validated on load. The window is today−400 … today+400 and the item cap is 4 000. Transfer files still accept `days` 3–7. Shopping quantities use planned meals from today through the future bound. The recipe-detail day picker offers the next 14 days. Week share uses 7 days from today.
 - **Shared days:** confirming a day or week share stores allow-listed meals on the existing receive-log row. Those meals appear inline as view-only, marked “From <name> · view only”. Names are rendered as text. Take-over stays a separate issue.
 - **Checks:** `pnpm run typecheck`; `pnpm run lint`; `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 58 files, 430/430); `pnpm run build` + `pnpm run security:check`; `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low); Playwright `pnpm exec playwright test --workers=1` (66/66, light and dark `390×844`).
+
+## Addendum 20.12.2026: Second-language switcher visibility (issue #135)
+
+Against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Header switchers:** The app-language switcher stays on every screen. `showsSecondLangSwitcher` in `src/app/navigation.ts` shows `SecondLangSwitcher` only on `#/rezepte`, `#/rezept/:id`, and `#/einkauf`. It is hidden on Today, Progress (`#/gewicht`), Plan, Profile, Profile → Language, share receive, onboarding, and the welcome screen. The second-language setting remains on `#/profil/sprache`.
+- **Catalog names only:** Second-language text stays catalog food names (and existing shopping-list chrome that already used the second language). Recipe titles, steps, and plan titles stay in the app language. No machine translation and no new network API. Switcher labels stay React text.
+- **Header layout:** With one switcher, the header keeps 72 px of inline-end room. With both switchers, the title row starts 50 px below the top of the header so titles are not squeezed, matching the prototype.
+- **Tests:** Unit coverage for the route whitelist and in-app visibility (`Navigation.test.tsx`, `SecondLang.test.tsx`). Playwright `tests/e2e/second-lang-visibility.spec.ts` covers every listed screen, header layout at 390 / 360 / 1280, light and dark, and 0 CSP violations. Existing J4 now changes the second language from Profile → Language while the header switcher is hidden there.
+- **Checks (against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`):** `pnpm run typecheck`; `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2285 modules, 3009 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 57 files, 428/428); `pnpm run build` (`10127.7 kB`, `8099.9 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10129.7 kB`, `8100.1 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (1 low); `pnpm peers check` (0 issues); Playwright `pnpm run test:e2e` (66/66, light and dark `390×844`).
 
 ## Addendum 20.12.2026: Plan slot picker meal types (issue #140)
 

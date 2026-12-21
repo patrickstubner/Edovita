@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: second-language switcher visibility (issue #135)
+
+Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `showsSecondLangSwitcher` matches only the exact Recipes and shopping-list paths and the `/rezept/` prefix. Unknown paths hide the control. Switcher labels and catalog names stay React text. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the whitelist unit tests, including `/rezept-evil` and `/__proto__`. |
+| 2 | Secrets and personal data | No new `localStorage` keys, IndexedDB tables, or exported fields. The second-language setting stays on the existing device store and on `#/profil/sprache`. | no finding | None. |
+| 3 | Access control | Hiding the header switcher does not change who can read catalog names. Profile → Language still writes the same allow-listed second-language setting. | no finding | None. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. `.npmrc` (`ignore-scripts=true`) and `pnpm-workspace.yaml` (`minimumReleaseAge: 5760`) are unchanged. | no finding | None. |
+| 5 | Error messages | No new error paths. Storage failures still show the generic G1 banner. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, or service-worker cache rule. No machine-translation API. CSS uses logical properties only (`padding-inline-end`, `padding-block-start`). | no finding | None. |
+
+---
+
 ## Security review: infinite dated plan list (issue #133)
 
 Reviewed against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new packages, routes, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.

@@ -162,6 +162,8 @@ test.describe('E6 Journeys J4 & J5: Zweitsprache in Kopfzeile, zweizeilige Einka
 
     // Profil > Sprache -> Abschnitt Zweitsprache -> «Keine» wählen -> einzeilige Liste & Sheets
     await page.goto('/#/profil/sprache');
+    await expect(page.getByTestId('second-switch-btn')).toHaveCount(0);
+    await expect(page.getByTestId('lang-switch-btn')).toBeVisible();
     const secList = page.getByTestId('second-lang-list');
     await expect(secList).toBeVisible();
     await expect(secList.locator('[data-second="pt"]')).toHaveAttribute(
@@ -169,9 +171,13 @@ test.describe('E6 Journeys J4 & J5: Zweitsprache in Kopfzeile, zweizeilige Einka
       'true',
     );
     await secList.locator('[data-second="none"]').click();
-    await expect(page.getByTestId('second-switch-code')).toHaveText('—');
+    await expect(secList.locator('[data-second="none"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     await page.goto('/#/einkauf');
+    await expect(page.getByTestId('second-switch-code')).toHaveText('—');
     await expect(page.getByTestId('shop-title-sec')).toHaveCount(0);
     await expect(
       page.getByTestId('shop-row-broccoli__g').locator('[data-bilingual="one-line"]'),
