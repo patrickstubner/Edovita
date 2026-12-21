@@ -639,7 +639,6 @@
   "profil.weight_log": "Andamento del peso",
   "profil.weight_log.summary": "{n} voci, ultima {kg} kg",
   "profil.weight_log.empty": "Nessuna voce",
-  "heute.weight_log": "Andamento del peso",
   "datenschutz.wipe": "Elimina tutti i dati",
   "datenschutz.wipe.sub": "Cancella tutto su questo dispositivo",
   "datenschutz.wipe.confirm": "Eliminare tutti i dati su questo dispositivo?",
@@ -804,5 +803,14 @@
   "plan.slot.empty": "Niente in programma",
   "plan.shared.from": "Da {name} · solo visualizzazione",
   "plan.shared.unknown": "Da (senza nome) · solo visualizzazione",
-  "plan.jump.today": "Torna a oggi"
+  "plan.jump.today": "Torna a oggi",
+  "progress.title": "Progressi",
+  "progress.sub": "Il tuo percorso verso più energia e salute",
+  "progress.open": "Apri i progressi",
+  "progress.card.sub": "Inizio {start} kg · ora {now} kg · {delta} kg dal {date}",
+  "progress.empty": "Nessun peso salvato. Registra un peso per vedere i progressi.",
+  "progress.latest_measurement": "Ultima misurazione",
+  "progress.date.today": "Oggi",
+  "progress.chart.start": "Inizio {kg}",
+  "progress.chart.now": "Ora {kg}"
 }

@@ -268,6 +268,23 @@ export function Shell() {
     };
   }, []);
 
+  useEffect(() => {
+    const app = document.getElementById('app');
+    if (!app) {
+      return;
+    }
+    const pinShell = () => {
+      if (app.scrollTop !== 0) {
+        app.scrollTop = 0;
+      }
+      if (app.scrollLeft !== 0) {
+        app.scrollLeft = 0;
+      }
+    };
+    app.addEventListener('scroll', pinShell, { passive: true });
+    return () => app.removeEventListener('scroll', pinShell);
+  }, []);
+
   return (
     <main
       id="app"

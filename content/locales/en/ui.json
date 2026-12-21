@@ -639,7 +639,6 @@
   "profil.weight_log": "Weight log",
   "profil.weight_log.summary": "{n} entries, latest {kg} kg",
   "profil.weight_log.empty": "No entries yet",
-  "heute.weight_log": "Weight log",
   "datenschutz.wipe": "Delete all data",
   "datenschutz.wipe.sub": "Deletes everything on this device",
   "datenschutz.wipe.confirm": "Delete all data on this device?",
@@ -804,5 +803,14 @@
   "plan.slot.empty": "Nothing planned yet",
   "plan.shared.from": "From {name} · view only",
   "plan.shared.unknown": "From (no name) · view only",
-  "plan.jump.today": "Back to today"
+  "plan.jump.today": "Back to today",
+  "progress.title": "Progress",
+  "progress.sub": "Your path to more energy and health",
+  "progress.open": "Open progress",
+  "progress.card.sub": "Start {start} kg · now {now} kg · {delta} kg since {date}",
+  "progress.empty": "No weight saved yet. Log a weight to see progress.",
+  "progress.latest_measurement": "Latest measurement",
+  "progress.date.today": "Today",
+  "progress.chart.start": "Start {kg}",
+  "progress.chart.now": "Now {kg}"
 }

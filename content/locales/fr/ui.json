@@ -639,7 +639,6 @@
   "profil.weight_log": "Suivi du poids",
   "profil.weight_log.summary": "{n} entrées, dernier {kg} kg",
   "profil.weight_log.empty": "Aucune entrée",
-  "heute.weight_log": "Suivi du poids",
   "datenschutz.wipe": "Supprimer toutes les données",
   "datenschutz.wipe.sub": "Efface tout sur cet appareil",
   "datenschutz.wipe.confirm": "Supprimer toutes les données de cet appareil ?",
@@ -804,5 +803,14 @@
   "plan.slot.empty": "Rien de prévu pour l’instant",
   "plan.shared.from": "De {name} · lecture seule",
   "plan.shared.unknown": "De (sans nom) · lecture seule",
-  "plan.jump.today": "Retour à aujourd’hui"
+  "plan.jump.today": "Retour à aujourd’hui",
+  "progress.title": "Progrès",
+  "progress.sub": "Votre chemin vers plus d’énergie et de santé",
+  "progress.open": "Ouvrir le progrès",
+  "progress.card.sub": "Départ {start} kg · maintenant {now} kg · {delta} kg depuis {date}",
+  "progress.empty": "Aucun poids enregistré. Notez un poids pour voir le progrès.",
+  "progress.latest_measurement": "Dernière mesure",
+  "progress.date.today": "Aujourd’hui",
+  "progress.chart.start": "Départ {kg}",
+  "progress.chart.now": "Maintenant {kg}"
 }

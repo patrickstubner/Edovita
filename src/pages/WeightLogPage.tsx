@@ -13,9 +13,10 @@ import {
 import {
   bmiOf,
   buildWeightChart,
+  measurementDateKind,
   remainingToTarget,
   weightBmiBand,
-  weightRangeDelta,
+  weightJourneySummary,
   type BmiBandId,
   type WeightChartRangeId,
 } from '../health/index.ts';
@@ -58,8 +59,8 @@ function isoToLocalDate(iso: string): Date {
 }
 
 /**
- * Weight log and trend chart (`#/gewicht`, issue #82).
- * Reached from Today and from Profile. Heute stays the calorie-target tab.
+ * Progress and weight log (`#/gewicht`, issues #82 and #136).
+ * Reached from Today and from Profile. The Today tab stays active.
  * One local value per day, stored only in the journal repository.
  */
 export function WeightLogPage() {
@@ -121,9 +122,9 @@ function WeightLogReady({
     location.state !== null &&
     typeof location.state === 'object' &&
     'from' in location.state &&
-    location.state.from === 'heute'
-      ? '/heute'
-      : '/profil';
+    location.state.from === 'profil'
+      ? '/profil'
+      : '/heute';
 
   const [date, setDate] = useState<string>(todayKey);
   const [kg, setKg] = useState<number>(() => {
@@ -161,10 +162,15 @@ function WeightLogReady({
     [entries, heightCm, profile.targetWeightKg, range, todayKey],
   );
 
-  const delta = useMemo(
-    () => weightRangeDelta(entries, range, todayKey),
-    [entries, range, todayKey],
+  const journey = useMemo(
+    () => weightJourneySummary(entries, todayKey),
+    [entries, todayKey],
   );
+  const latestDate = latest?.date ?? null;
+  const latestKind = latest
+    ? measurementDateKind(latest.date, todayKey, latestDate)
+    : null;
+  const selectedKind = measurementDateKind(date, todayKey, latestDate);
 
   const bmi =
     displayKg !== undefined && heightCm !== undefined
@@ -288,7 +294,8 @@ function WeightLogReady({
             <Icon name="left" />
           </button>
           <div className="edo-grow">
-            <h1 data-testid="weight-heading">{t('weight.title')}</h1>
+            <h1 data-testid="weight-heading">{t('progress.title')}</h1>
+            <p className="edo-cap">{t('progress.sub')}</p>
             <p className="edo-cap">{t('weight.sub')}</p>
           </div>
         </div>
@@ -304,11 +311,19 @@ function WeightLogReady({
           <span>{existing ? t('weight.update') : t('weight.save')}</span>
         </button>
       }
-      actionsLabel={t('weight.title')}
+      actionsLabel={t('progress.title')}
     >
       <div className="edo-stack" data-testid="weight-page">
+        <h2 className="edo-sr-only">{t('weight.title')}</h2>
         <label className="edo-card edo-fld" htmlFor="weight-log-date">
           <span className="edo-flab">{t('weight.date')}</span>
+          <span className="edo-cap" data-testid="weight-date-label">
+            {selectedKind === 'today'
+              ? t('progress.date.today')
+              : selectedKind === 'latest'
+                ? t('progress.latest_measurement')
+                : formatShortDate(date)}
+          </span>
           <input
             id="weight-log-date"
             className="edo-date-input"
@@ -390,9 +405,20 @@ function WeightLogReady({
 
         <section
           className="edo-card edo-stack"
-          aria-label={t('weight.title')}
+          aria-label={t('progress.title')}
           data-testid="weight-summary"
         >
+          {latest && latestKind ? (
+            <p className="edo-cap" data-testid="weight-latest-label">
+              {latestKind === 'today'
+                ? t('progress.date.today')
+                : t('progress.latest_measurement')}
+              {' · '}
+              {formatShortDate(latest.date)}
+              {' · '}
+              {fmtNumber(latest.kg, 1)} {t('unit.kg')}
+            </p>
+          ) : null}
           <p className="edo-cap" data-testid="weight-current-goal">
             {t(SUMMARY_KEYS[profile.goal])}
             {' · '}
@@ -426,20 +452,20 @@ function WeightLogReady({
                       })}
             </p>
           ) : null}
-          {delta ? (
+          {journey ? (
             <p data-testid="weight-summary-delta">
-              {delta.deltaKg < -0.05
+              {journey.deltaKg < -0.05
                 ? t('weight.delta.down', {
-                    kg: fmtNumber(Math.abs(delta.deltaKg), 1),
-                    date: formatShortDate(delta.fromDate),
+                    kg: fmtNumber(Math.abs(journey.deltaKg), 1),
+                    date: formatShortDate(journey.startDate),
                   })
-                : delta.deltaKg > 0.05
+                : journey.deltaKg > 0.05
                   ? t('weight.delta.up', {
-                      kg: fmtNumber(delta.deltaKg, 1),
-                      date: formatShortDate(delta.fromDate),
+                      kg: fmtNumber(journey.deltaKg, 1),
+                      date: formatShortDate(journey.startDate),
                     })
                   : t('weight.delta.flat', {
-                      date: formatShortDate(delta.fromDate),
+                      date: formatShortDate(journey.startDate),
                     })}
             </p>
           ) : null}
@@ -501,6 +527,15 @@ function WeightLogReady({
                     })
                   : null
               }
+              startLabel={t('progress.chart.start', {
+                kg: fmtNumber(geometry.points[0]!.kg, 1),
+              })}
+              nowLabel={t('progress.chart.now', {
+                kg: fmtNumber(
+                  geometry.points[geometry.points.length - 1]!.kg,
+                  1,
+                ),
+              })}
               formatKg={(value) => fmtNumber(value, value % 1 === 0 ? 0 : 1)}
               formatBmi={(value) => fmtNumber(value, value % 1 === 0 ? 0 : 1)}
               formatDate={formatShortDate}
