@@ -35,6 +35,7 @@ import {
   isOnboardingPath,
   resolveActiveNavTab,
   resolveNavTabPath,
+  showsSecondLangSwitcher,
   type NavTabId,
 } from './navigation.ts';
 import { PlanContext } from './PlanProvider.tsx';
@@ -48,14 +49,14 @@ import type { StorageErrorCode } from './storageError.ts';
 type OpenHeaderMenu = 'ui' | 'second' | null;
 
 /**
- * App-Shell: Handy-Container (max. 480 px), synchronisiert `--edo-app-h`
- * mit `visualViewport`, damit die fixe Aktionsleiste auch bei geöffneter Tastatur
- * sichtbar bleibt (Muster aus Prototyp v5.4).
- * Zeigt oben rechts (in RTL oben links) die beiden kompakten Sprachumschalter
- * (`SecondLangSwitcher` links neben `LangSwitcher`, nur ein Menü gleichzeitig offen;
- * Prototyp v5.5–v5.10), unten die Hauptnavigation (`TabBar`, Prototyp v5.10 / E9;
- * während Onboarding ausgeblendet per E17c / Issue #79)
- * und bei Speicherfehlern nur eine generische Meldung (G1).
+ * App shell: phone container (max. 480 px). Syncs `--edo-app-h` with
+ * `visualViewport` so the fixed action bar stays visible when the keyboard is
+ * open (prototype v5.4).
+ * Shows the compact app-language switcher at the top inline-end on every
+ * screen. The second-language switcher sits beside it only on Recipes, recipe
+ * detail, and the shopping list (issue #135). Only one menu is open at a time.
+ * The bottom `TabBar` is hidden during onboarding (E17c / issue #79).
+ * Storage failures show a generic message only (G1).
  */
 export function Shell() {
   const { lang, meta, uiLanguages, isApproved, metaFor, setLang, t } =
@@ -83,6 +84,7 @@ export function Shell() {
   const shareCtx = useContext(ShareHistoryContext);
 
   const [activeMenu, setActiveMenu] = useState<OpenHeaderMenu>(null);
+  const [menuPathname, setMenuPathname] = useState(location.pathname);
   const [sameToast, setSameToast] = useState<string | null>(null);
   const [pwaUpdate, setPwaUpdate] = useState<PwaUpdateState>(() =>
     defaultPwaUpdateController.getState(),
@@ -119,7 +121,14 @@ export function Shell() {
   };
 
   const hideTabBar = isOnboardingPath(location.pathname);
+  const showSecondLang = showsSecondLangSwitcher(location.pathname);
   const activeNavTab = resolveActiveNavTab(location.pathname);
+  if (menuPathname !== location.pathname) {
+    setMenuPathname(location.pathname);
+    if (activeMenu !== null) {
+      setActiveMenu(null);
+    }
+  }
 
   const tabItems = useMemo<readonly TabBarItem<NavTabId>[]>(
     () =>
@@ -279,11 +288,14 @@ export function Shell() {
   return (
     <main
       id="app"
-      className={
-        hideTabBar
-          ? 'edo-app-shell has-lang-switch'
-          : 'edo-app-shell has-lang-switch has-tab'
-      }
+      className={[
+        'edo-app-shell',
+        'has-lang-switch',
+        showSecondLang ? 'has-second-lang-switch' : null,
+        hideTabBar ? null : 'has-tab',
+      ]
+        .filter((part): part is string => part !== null)
+        .join(' ')}
     >
       <IconSprite />
       {activeError ? (
@@ -329,16 +341,18 @@ export function Shell() {
         onClick={() => setActiveMenu(null)}
         data-testid="lang-switch-backdrop"
       />
-      <SecondLangSwitcher
-        effectiveCode={secondEffective}
-        options={secondOptions}
-        buttonLabel={secondButtonLabel}
-        menuLabel={t('second.label')}
-        open={activeMenu === 'second'}
-        onOpenChange={(next) => setActiveMenu(next ? 'second' : null)}
-        hideBackdrop
-        onSelect={handleSelectSecond}
-      />
+      {showSecondLang ? (
+        <SecondLangSwitcher
+          effectiveCode={secondEffective}
+          options={secondOptions}
+          buttonLabel={secondButtonLabel}
+          menuLabel={t('second.label')}
+          open={activeMenu === 'second'}
+          onOpenChange={(next) => setActiveMenu(next ? 'second' : null)}
+          hideBackdrop
+          onSelect={handleSelectSecond}
+        />
+      ) : null}
       <LangSwitcher
         currentCode={lang}
         options={langOptions}
