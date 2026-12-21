@@ -2119,6 +2119,36 @@ html[data-eff='dark'] .edo-plan-empty {
   stroke-width: 3px;
 }
 
+.edo-chart-dot-start {
+  fill: var(--edo-primary-soft);
+  stroke: var(--edo-primary-dark);
+}
+
+.edo-chart-start-label,
+.edo-chart-now-label {
+  fill: var(--edo-primary-dark);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.edo-progress-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 44px;
+  text-align: start;
+}
+
+.edo-progress-card b {
+  display: block;
+  font-size: 18px;
+}
+
+.edo-progress-card small {
+  display: block;
+}
+
 .edo-chart-band {
   fill-opacity: 0.9;
 }

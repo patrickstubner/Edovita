@@ -642,7 +642,6 @@
   "profil.weight_log": "Registro de peso",
   "profil.weight_log.summary": "{n} entradas, última {kg} kg",
   "profil.weight_log.empty": "Todavía no hay entradas",
-  "heute.weight_log": "Registro de peso",
   "datenschutz.wipe": "Borrar todos los datos",
   "datenschutz.wipe.sub": "Borra todo en este dispositivo",
   "datenschutz.wipe.confirm": "¿Borrar todos los datos de este dispositivo?",
@@ -805,5 +804,14 @@
   "ai.hint.poach_instead_of_frying": "Escalfar o cocer los huevos en lugar de freírlos.",
   "ai.variant.label": "Versión",
   "ai.variant.original": "Original",
-  "ai.variant.adapted": "Antiinflamatoria (adaptada)"
+  "ai.variant.adapted": "Antiinflamatoria (adaptada)",
+  "progress.title": "Progreso",
+  "progress.sub": "Tu camino hacia más energía y salud",
+  "progress.open": "Abrir progreso",
+  "progress.card.sub": "Inicio {start} kg · ahora {now} kg · {delta} kg desde {date}",
+  "progress.empty": "Aún no hay un peso guardado. Registra un peso para ver el progreso.",
+  "progress.latest_measurement": "Última medición",
+  "progress.date.today": "Hoy",
+  "progress.chart.start": "Inicio {kg}",
+  "progress.chart.now": "Ahora {kg}"
 }

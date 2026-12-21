@@ -226,6 +226,66 @@ describe('E17f weight log and trend chart', () => {
     ]);
   });
 
+  it('keeps the Today tab, counts change from the journey start, and never labels an older measurement as today', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    const start = '2026-07-01';
+    const recent = '2026-11-01';
+    await storage.profile.set(makeProfile({ currentWeightKg: 78 }));
+    await storage.journal.putWeight({ date: start, kg: 82 });
+    await storage.journal.putWeight({ date: recent, kg: 79 });
+
+    window.location.hash = '#/heute';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    fireEvent.click(await screen.findByTestId('today-progress-card'));
+    expect(await screen.findByTestId('weight-page')).toBeInTheDocument();
+    expect(screen.getByTestId('tab-heute')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByTestId('weight-summary-delta').textContent ?? '').toMatch(
+      /3/,
+    );
+    expect(screen.getByTestId('weight-chart-start-label')).toHaveTextContent(
+      /Start/,
+    );
+    expect(screen.getByTestId('weight-chart-now-label')).toHaveTextContent(
+      /Jetzt/,
+    );
+    expect(screen.getByTestId(`weight-chart-point-${start}`)).toHaveAttribute(
+      'data-start',
+      'true',
+    );
+    expect(screen.getByTestId('weight-latest-label').textContent ?? '').toMatch(
+      /Letzte Messung/,
+    );
+    expect(screen.getByTestId('weight-latest-label').textContent ?? '').not.toMatch(
+      /Heute/,
+    );
+
+    fireEvent.change(screen.getByTestId('weight-date'), {
+      target: { value: recent },
+    });
+    expect(screen.getByTestId('weight-date-label').textContent ?? '').toMatch(
+      /Letzte Messung/,
+    );
+    expect(screen.getByTestId('weight-date-label').textContent ?? '').not.toMatch(
+      /^Heute$/,
+    );
+
+    fireEvent.change(screen.getByTestId('weight-date'), {
+      target: { value: today },
+    });
+    expect(screen.getByTestId('weight-date-label')).toHaveTextContent('Heute');
+
+    fireEvent.click(screen.getByTestId('weight-range-3m'));
+    expect(screen.getByTestId('weight-summary-delta').textContent ?? '').toMatch(
+      /3/,
+    );
+    fireEvent.click(screen.getByTestId('weight-back'));
+    expect(await screen.findByTestId('today-page')).toBeInTheDocument();
+  });
+
   it('shows a date error for an empty date', async () => {
     const storage = createMemoryStorage();
     await storage.profile.set(makeProfile());
