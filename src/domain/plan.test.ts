@@ -15,6 +15,7 @@ import {
   isValidIsoDate,
   isValidPlanItemId,
   newPlanItemId,
+  recipeFitsPlanSlot,
   parsePlanExportBundle,
   planWindowDates,
   removePlanItem,
@@ -54,6 +55,27 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
     expect(isValidPlanItemId('p123')).toBe(false);
     expect(isValidPlanItemId('p<script>')).toBe(false);
     expect(isValidPlanItemId(newPlanItemId())).toBe(true);
+
+    expect(recipeFitsPlanSlot('breakfast', 'breakfast')).toBe(true);
+    expect(recipeFitsPlanSlot('snack', 'breakfast')).toBe(true);
+    expect(recipeFitsPlanSlot('lunch', 'breakfast')).toBe(false);
+    expect(recipeFitsPlanSlot('dinner', 'breakfast')).toBe(false);
+
+    expect(recipeFitsPlanSlot('lunch', 'lunch')).toBe(true);
+    expect(recipeFitsPlanSlot('dinner', 'lunch')).toBe(true);
+    expect(recipeFitsPlanSlot('snack', 'lunch')).toBe(true);
+    expect(recipeFitsPlanSlot('breakfast', 'lunch')).toBe(false);
+
+    expect(recipeFitsPlanSlot('dinner', 'dinner')).toBe(true);
+    expect(recipeFitsPlanSlot('lunch', 'dinner')).toBe(true);
+    expect(recipeFitsPlanSlot('snack', 'dinner')).toBe(true);
+    expect(recipeFitsPlanSlot('breakfast', 'dinner')).toBe(false);
+
+    expect(recipeFitsPlanSlot('breakfast', 'snack')).toBe(true);
+    expect(recipeFitsPlanSlot('lunch', 'snack')).toBe(true);
+    expect(recipeFitsPlanSlot('dinner', 'snack')).toBe(true);
+    expect(recipeFitsPlanSlot('snack', 'snack')).toBe(true);
+    expect(recipeFitsPlanSlot('dinner', undefined)).toBe(true);
 
     expect(coercePlanDays(1)).toBe(3);
     expect(coercePlanDays(9)).toBe(7);
