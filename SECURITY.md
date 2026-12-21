@@ -34,6 +34,23 @@ Reviewed against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new 
 | 5 | Error messages | Rejected plan import still returns fixed codes (`plan-date`, `plan-count`) without echoing input. | no finding | None. |
 | 6 | Attack surface | No new endpoint or service-worker cache rule. `PLAN_EXPORT_MAX_BYTES` is 800 000 so a bounded 4 000-item plan can still transfer. Share-history JSON decode cap is 524 288 characters so stored meals cannot wipe the log by exceeding the old 65 536 limit. | low | Keep both caps; do not raise them without a matching item or meal bound. |
 
+---
+
+## Security review: plan slot picker meal types (issue #140)
+
+Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `recipeFitsPlanSlot` compares allow-listed `Meal` / `PlanSlot` values only. The picker still renders catalog titles as React text. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the mapping unit tests. |
+| 2 | Secrets and personal data | No new `localStorage` keys, IndexedDB tables, export fields, or share payload fields. | no finding | None. |
+| 3 | Access control | The change only widens which catalog recipes appear in the lunch and dinner pickers. Plan writes still go through the existing confirm path. | no finding | None. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. `.npmrc` (`ignore-scripts=true`) and `pnpm-workspace.yaml` (`minimumReleaseAge: 5760`) are unchanged. | no finding | None. |
+| 5 | Error messages | No new error paths. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, or service-worker cache rule. | no finding | None. |
+
+---
+
 ## Security review: anti-inflammatory follow-ups (issue #146)
 
 Reviewed against base `main` `6bee295c1f4c6aea78f04cdf8e038c412249a6ea`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.

@@ -413,6 +413,7 @@ export {
   isIsoDateInRange,
   isPlanShoppingDate,
   isPlanSlot,
+  recipeFitsPlanSlot,
   isValidIsoDate,
   isValidPlanItemId,
   newPlanItemId,

@@ -342,6 +342,27 @@ export function isPlanSlot(value: unknown): value is PlanSlot {
   return typeof value === 'string' && PLAN_SLOT_SET.has(value);
 }
 
+/**
+ * Whether a recipe meal type is offered when picking for a plan slot.
+ * Lunch and dinner slots offer both lunch and dinner recipes, matching
+ * automatic placement. Snacks stay available on breakfast, lunch, and dinner.
+ * A snack slot, or no slot, offers the full list.
+ */
+export function recipeFitsPlanSlot(
+  recipeMeal: Meal,
+  slot: PlanSlot | undefined,
+): boolean {
+  if (slot === undefined || slot === 'snack') {
+    return true;
+  }
+  if (slot === 'breakfast') {
+    return recipeMeal === 'breakfast' || recipeMeal === 'snack';
+  }
+  return (
+    recipeMeal === 'lunch' || recipeMeal === 'dinner' || recipeMeal === 'snack'
+  );
+}
+
 export function coercePlanDays(value: unknown): number {
   const num =
     typeof value === 'number'
