@@ -395,6 +395,7 @@ export {
   coercePlanPortions,
   isIsoDateInRange,
   isPlanSlot,
+  recipeFitsPlanSlot,
   isValidIsoDate,
   isValidPlanItemId,
   newPlanItemId,
