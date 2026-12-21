@@ -5,7 +5,7 @@ import {
 import { coerceQtyHave } from './coerce.ts';
 import {
   PLAN_EXPORT_KIND,
-  planWindowDates,
+  isPlanShoppingDate,
   type MealPlan,
   type ParsedPlanExportBundle,
   type PlanExportBundle,
@@ -139,7 +139,7 @@ export interface RefreshPlanQuantitiesOptions {
 
 /**
  * Berechnet alle Plan-Anteile der Einkaufsliste neu aus den Plan-Einträgen im aktuellen
- * Planungszeitraum (`planWindowDates(plan.days)`), behält `qtyExtra`/`recipesExtra`,
+ * shopping window (today through the future storage bound), keeps `qtyExtra`/`recipesExtra`,
  * manuelle Katalog-Artikel und `customLabel`-QR-Einträge bei, entfernt verwaiste Plan-Artikel
  * und deckelt `qtyHave` auf den neuen Bedarf (Prototyp `refreshPlanQuantities`, E11).
  * For planned meals with `variant: 'anti_inflammatory'`, uses the adapted ingredients
@@ -153,7 +153,6 @@ export function refreshPlanQuantitiesInDomain(
 ): ShoppingItem[] {
   const now = options.now ?? new Date();
   const nowIso = options.nowIso ?? now.toISOString();
-  const dates = new Set(planWindowDates(plan.days, now));
   const adaptedPlanKeys = new Set<string>();
 
   const next: ShoppingItem[] = currentItems.map((raw) => {
@@ -173,7 +172,7 @@ export function refreshPlanQuantitiesInDomain(
   });
 
   for (const entry of plan.items) {
-    if (!dates.has(entry.date)) {
+    if (!isPlanShoppingDate(entry.date, now)) {
       continue;
     }
     const recipe = lookupRecipe(entry.recipeId);

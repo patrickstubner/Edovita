@@ -143,10 +143,22 @@ test.describe('Recipe filter follow-ups (#142)', () => {
     await recv.getByTestId('plan-filter-sheet-sender').click();
     await recv.getByRole('button', { name: 'Fertig' }).click();
     await expect(recv.getByTestId('plan-filter-note')).toContainText('Kitchen');
-    await expect(recv.getByText('Ofenlachs mit Broccoli und Kartoffeln')).toBeVisible();
-    await expect(recv.getByText('Linsensalat mit Feta, Rüebli und Petersilie')).toHaveCount(0);
+    await expect(
+      recv.locator('[data-testid^="plan-open-"]').filter({
+        hasText: 'Ofenlachs mit Broccoli und Kartoffeln',
+      }),
+    ).toBeVisible();
+    await expect(
+      recv.locator('[data-testid^="plan-open-"]').filter({
+        hasText: 'Linsensalat mit Feta, Rüebli und Petersilie',
+      }),
+    ).toHaveCount(0);
     await recv.getByTestId('plan-filters-chip-from').getByRole('button').first().click();
-    await expect(recv.getByText('Linsensalat mit Feta, Rüebli und Petersilie')).toBeVisible();
+    await expect(
+      recv.locator('[data-testid^="plan-open-"]').filter({
+        hasText: 'Linsensalat mit Feta, Rüebli und Petersilie',
+      }),
+    ).toBeVisible();
     await recipient.close();
   });
 

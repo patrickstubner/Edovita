@@ -23,6 +23,7 @@ import {
 import {
   canAdaptForAntiInflammatory,
   emptyFilterState,
+  planShoppingDayCount,
   parseShopImport,
   receiveLineKey,
   senderGroups,
@@ -796,8 +797,12 @@ export function ShoppingListPage() {
                 data-testid="shop-sub"
               >
                 <BilingualText
-                  main={t('shop.from.plan', { n: plan.days })}
-                  secondary={tSecond('shop.from.plan', { n: plan.days })}
+                  main={t('shop.from.plan', {
+                    n: Math.max(1, planShoppingDayCount(plan.items)),
+                  })}
+                  secondary={tSecond('shop.from.plan', {
+                    n: Math.max(1, planShoppingDayCount(plan.items)),
+                  })}
                   secondaryLang={secondMeta?.locale}
                   secondaryDir={secondMeta?.dir}
                 />

@@ -6,6 +6,7 @@
 }
 
 .edo-screen {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -1159,6 +1160,43 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 12px;
+  border: 1.5px solid var(--edo-border);
+  border-radius: 18px;
+  background: var(--edo-surface);
+}
+
+.edo-plan-day-today {
+  border-color: var(--edo-primary);
+  box-shadow: 0 0 0 2px var(--edo-primary-soft);
+}
+
+.edo-plan-shared {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-block-start: 8px;
+  border-block-start: 1px dashed var(--edo-border);
+}
+
+.edo-plan-shared-from {
+  font-weight: 700;
+}
+
+.edo-plan-jump {
+  position: absolute;
+  inset-inline-end: 20px;
+  inset-block-end: calc(96px + env(safe-area-inset-bottom, 0px));
+  z-index: 7;
+  inline-size: 48px;
+  block-size: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--edo-primary);
+  color: var(--edo-on-primary);
+  font-size: 22px;
+  font-weight: 700;
+  box-shadow: var(--edo-shadow);
 }
 
 .edo-plan-day-head {

@@ -20,17 +20,16 @@ import {
   type RecipePaletteTone,
 } from '../components/index.ts';
 import {
-  PLAN_DAYS_MAX,
-  PLAN_DAYS_MIN,
   PLAN_SLOTS,
   addDaysIso,
   canAdaptForAntiInflammatory,
   coercePlanPortions,
   newPlanItemId,
   parseIsoDateLocal,
-  planWindowDates,
+  planPickerDates,
   recipeFitsPlanSlot,
-  todayIso,
+  sharedPlanDaysFromHistory,
+  asRecipeId,
   emptyFilterState,
   senderGroups,
   senderNamesFor,
@@ -44,8 +43,10 @@ import {
   useI18n,
   useMealShare,
   usePlan,
+  usePlanInfiniteList,
   usePlanShopping,
   useShareHistory,
+  useTodayDate,
   useTodayEnergy,
 } from '../hooks/index.ts';
 import {
@@ -56,11 +57,6 @@ import {
 } from '../i18n/index.ts';
 import { dayPlanNutrition, nutrientsForServings } from '../nutrition/index.ts';
 import { PlanAdaptSection } from './PlanAdaptSection.tsx';
-
-const DAY_CHOICES: readonly number[] = Array.from(
-  { length: PLAN_DAYS_MAX - PLAN_DAYS_MIN + 1 },
-  (_, idx) => PLAN_DAYS_MIN + idx,
-);
 
 const TONE_BY_RECIPE: Readonly<Record<string, RecipePaletteTone>> = {
   oven_salmon: 'c1',
@@ -86,22 +82,22 @@ interface PlanSheetState {
 }
 
 /**
- * Essensplan-Screen (`#/plan`, E10/E11 / Issues #35 & #36, Prototyp v5.10.1):
- * Zeitraum 3–7 Tage, vier Slots (Frühstück, Mittagessen, Abendessen, Snacks),
- * Tagestotale aus `nutrientsForServings`, Tauschen/Entfernen, modales Plan-Sheet
- * sowie fixer Hauptknopf «Einkaufsliste erstellen» (`#planMakeShop`).
+ * Meal plan screen (`#/plan`): infinite dated day list, four slots,
+ * daily totals from `nutrientsForServings`, swap/remove, plan sheet,
+ * and the fixed «Create shopping list» button (`#planMakeShop`).
  */
 export function PlanPage() {
   const { lang, fmtDate, fmtNumber, t } = useI18n();
   const { plan } = usePlan();
+  const { todayKey: today } = useTodayDate();
   const { budgetFitIds } = useTodayEnergy();
   const share = useMealShare();
   const {
     makeShopFromPlan,
-    syncPlanDays,
     syncUpsertPlanItem,
     syncRemovePlanItem,
   } = usePlanShopping();
+  const infinite = usePlanInfiniteList(today);
   const navigate = useNavigate();
   const location = useLocation();
   const initialPlanAdded = Boolean(
@@ -150,22 +146,41 @@ export function PlanPage() {
     void navigate('/plan', { replace: true, state: null });
   }, [initialPlanAdded, navigate]);
 
-  const today = todayIso();
   const tomorrow = addDaysIso(today, 1);
-  const dates = useMemo(() => planWindowDates(plan.days), [plan.days]);
+  const yesterday = addDaysIso(today, -1);
+  const dates = infinite.dates;
   const allRecipes = useMemo(() => listRecipes(), []);
+  const knownRecipeIds = useMemo(
+    () => new Set(allRecipes.map((recipe) => recipe.id)),
+    [allRecipes],
+  );
+
+  const dayHeading = useCallback(
+    (iso: string): string =>
+      fmtDate(parseIsoDateLocal(iso), {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      }),
+    [fmtDate],
+  );
+
+  const dayRelLabel = useCallback(
+    (iso: string): string => {
+      if (iso === today) return t('plan.today');
+      if (iso === yesterday) return t('plan.yesterday');
+      if (iso === tomorrow) return t('plan.tomorrow');
+      return '';
+    },
+    [t, today, tomorrow, yesterday],
+  );
 
   const dayLabel = useCallback(
     (iso: string): string => {
-      if (iso === today) return t('plan.today');
-      if (iso === tomorrow) return t('plan.tomorrow');
-      return fmtDate(parseIsoDateLocal(iso), {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-      });
+      const rel = dayRelLabel(iso);
+      return rel || dayHeading(iso);
     },
-    [fmtDate, t, today, tomorrow],
+    [dayHeading, dayRelLabel],
   );
 
   const recipeTitle = useCallback(
@@ -177,8 +192,12 @@ export function PlanPage() {
   );
 
   const dayOptions = useMemo<readonly PlanDayOption[]>(
-    () => dates.map((iso) => ({ iso, label: dayLabel(iso) })),
-    [dates, dayLabel],
+    () =>
+      planPickerDates(undefined, sheet?.date).map((iso) => ({
+        iso,
+        label: dayLabel(iso),
+      })),
+    [dayLabel, sheet?.date],
   );
 
   const slotOptions = useMemo<readonly PlanSlotOption[]>(
@@ -283,6 +302,23 @@ export function PlanPage() {
   const visiblePlanCount = plan.items.filter(itemVisible).length;
   const filterHidPlan =
     senderRecipes !== null && plan.items.length > 0 && visiblePlanCount === 0;
+  const sharedDays = useMemo(
+    () =>
+      sharedPlanDaysFromHistory(
+        shareStore,
+        knownRecipeIds,
+        undefined,
+        senderName !== null && !senderPaused ? senderName : null,
+      ),
+    [knownRecipeIds, senderName, senderPaused, shareStore],
+  );
+  const sharedByDate = useMemo(() => {
+    const map = new Map<string, (typeof sharedDays)[number]>();
+    for (const day of sharedDays) {
+      map.set(day.date, day);
+    }
+    return map;
+  }, [sharedDays]);
   const planChips = displayFilterChips(
     t,
     emptyFilterState(),
@@ -305,6 +341,8 @@ export function PlanPage() {
 
   return (
     <Screen
+      bodyRef={infinite.bodyRef}
+      onBodyScroll={infinite.onBodyScroll}
       header={
         <div>
           <h1>{t('plan.title')}</h1>
@@ -324,6 +362,19 @@ export function PlanPage() {
         </button>
       }
       actionsLabel={t('plan.title')}
+      overlay={
+        infinite.showJump ? (
+          <button
+            type="button"
+            className="edo-plan-jump"
+            data-testid="plan-jump-today"
+            aria-label={t('plan.jump.today')}
+            onClick={infinite.scrollToToday}
+          >
+            <span aria-hidden="true">↑</span>
+          </button>
+        ) : null
+      }
     >
       <div className="edo-stack">
         <FilterChipBar
@@ -353,29 +404,6 @@ export function PlanPage() {
           </section>
         ) : null}
         <PlanAdaptSection />
-        <div className="edo-stack edo-stack-sm">
-          <p className="edo-section-heading">{t('plan.days')}</p>
-          <div
-            id="planDays"
-            className="edo-segmented edo-plan-seg"
-            role="group"
-            aria-label={t('plan.days')}
-            data-testid="plan-days-group"
-          >
-            {DAY_CHOICES.map((d) => (
-              <button
-                key={d}
-                type="button"
-                className="edo-seg-btn"
-                aria-pressed={plan.days === d}
-                data-testid={`plan-days-${d}`}
-                onClick={() => void syncPlanDays(d)}
-              >
-                {t('plan.days.n', { n: d })}
-              </button>
-            ))}
-          </div>
-        </div>
 
         <div className="edo-stack" data-testid="plan-list">
           {share.canShareWeek || share.weekCaption() ? (
@@ -413,11 +441,21 @@ export function PlanPage() {
             return (
               <section
                 key={iso}
-                className="edo-plan-day"
+                className={
+                  iso === today ? 'edo-plan-day edo-plan-day-today' : 'edo-plan-day'
+                }
                 data-testid={`plan-day-${iso}`}
+                data-plan-date={iso}
               >
                 <div className="edo-plan-day-head">
-                  <b>{dayLabel(iso)}</b>
+                  <div>
+                    <b>{dayHeading(iso)}</b>
+                    {dayRelLabel(iso) ? (
+                      <p className="edo-cap" data-testid={`plan-day-rel-${iso}`}>
+                        {dayRelLabel(iso)}
+                      </p>
+                    ) : null}
+                  </div>
                   {totals.hasValues ? (
                     <span
                       className="edo-cap"
@@ -597,18 +635,42 @@ export function PlanPage() {
                           data-testid={`plan-add-${iso}-${slot}`}
                           onClick={() => handleOpenAdd(iso, slot)}
                         >
-                          {t('plan.empty')}
+                          {t('plan.slot.empty')}
                         </button>
                       ) : null}
                     </div>
                   );
                 })}
+                {(sharedByDate.get(iso)?.senders ?? []).map((block) => (
+                  <div
+                    key={`${iso}-${block.from || 'unknown'}`}
+                    className="edo-plan-shared"
+                    data-testid={`plan-shared-${iso}`}
+                  >
+                    <p className="edo-plan-shared-from">
+                      {block.from
+                        ? t('plan.shared.from', { name: block.from })
+                        : t('plan.shared.unknown')}
+                    </p>
+                    {block.meals.map((meal, index) => (
+                      <p
+                        key={`${meal.sid}-${meal.slot}-${meal.recipeId}-${index}`}
+                        className="edo-cap"
+                      >
+                        {t(MEAL_LABEL_KEYS[meal.slot])}
+                        {' · '}
+                        {recipeTitle(asRecipeId(meal.recipeId))}
+                        {' · '}
+                        {meal.portions}
+                      </p>
+                    ))}
+                  </div>
+                ))}
               </section>
             );
           })}
         </div>
       </div>
-
       <PlanSheet
         open={sheet !== null}
         mode={sheet?.mode ?? 'pick'}

@@ -86,19 +86,9 @@ test.describe('Paket E10 (J10): Essensplan, Datenschutz-Export/Import, Dunkelmod
     );
     expect(naturalWidth).toBeGreaterThan(0);
 
-    // Zeitraum 3 -> 7 -> 5 Tage umschalten
-    await page.getByTestId('plan-days-3').click();
-    await expect(
-      page.locator('[data-testid^="plan-day-20"]'),
-    ).toHaveCount(3);
-    await page.getByTestId('plan-days-7').click();
-    await expect(
-      page.locator('[data-testid^="plan-day-20"]'),
-    ).toHaveCount(7);
-    await page.getByTestId('plan-days-5').click();
-    await expect(
-      page.locator('[data-testid^="plan-day-20"]'),
-    ).toHaveCount(5);
+    await expect(page.getByTestId('plan-days-group')).toHaveCount(0);
+    await expect(page.getByTestId(`plan-day-${localAddDaysIso(-1)}`)).toBeVisible();
+    await expect(page.getByTestId(`plan-day-rel-${today}`)).toHaveText('Heute');
 
     // Direkt über «+ Rezept» ein Frühstück für heute hinzufügen
     await page.getByTestId(`plan-add-${today}-breakfast`).click();
@@ -272,10 +262,7 @@ test.describe('Paket E10 (J10): Essensplan, Datenschutz-Export/Import, Dunkelmod
 
     // Importierter Plan ist auf #/plan sichtbar und überlebt Reload
     await page.getByTestId('tab-plan').click();
-    await expect(page.getByTestId('plan-days-6')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(page.getByTestId('plan-days-group')).toHaveCount(0);
     await expect(page.getByTestId(`plan-day-${today}`)).toContainText(
       'Ofenlachs',
     );
@@ -297,7 +284,7 @@ test.describe('Paket E10 (J10): Essensplan, Datenschutz-Export/Import, Dunkelmod
       document.documentElement.setAttribute('dir', 'rtl');
     });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByTestId('plan-days-group')).toBeVisible();
+    await expect(page.getByTestId('plan-list')).toBeVisible();
     const overflowRtl = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
@@ -313,6 +300,58 @@ test.describe('Paket E10 (J10): Essensplan, Datenschutz-Export/Import, Dunkelmod
     );
     expect(cspViolations).toEqual([]);
     expect(consoleErrors).toEqual([]);
+  });
+
+  test('infinite dated list scrolls to today, loads later days, and shows the jump arrow', async ({
+    page,
+  }) => {
+    const today = localTodayIso();
+    const yesterday = localAddDaysIso(-1);
+    await page.goto('/#/plan');
+    await expect(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
+    await expect(page.getByTestId('plan-days-group')).toHaveCount(0);
+    await expect(page.getByTestId(`plan-day-${today}`)).toBeVisible();
+    await expect(page.getByTestId(`plan-day-${yesterday}`)).toBeVisible();
+    await expect(page.getByTestId(`plan-add-${today}-lunch`)).toContainText(
+      'Noch nichts geplant',
+    );
+
+    const body = page.getByTestId('screen-body');
+    const todayBox = await page.getByTestId(`plan-day-${today}`).boundingBox();
+    const yesterdayBox = await page
+      .getByTestId(`plan-day-${yesterday}`)
+      .boundingBox();
+    const bodyBox = await body.boundingBox();
+    expect(todayBox).not.toBeNull();
+    expect(yesterdayBox).not.toBeNull();
+    expect(bodyBox).not.toBeNull();
+    expect(todayBox!.y).toBeGreaterThan(bodyBox!.y);
+    expect(yesterdayBox!.y).toBeLessThan(todayBox!.y);
+
+    await expect(page.getByTestId('plan-jump-today')).toHaveCount(0);
+
+    const later = localAddDaysIso(28);
+    const further = localAddDaysIso(45);
+    await expect(page.getByTestId(`plan-day-${later}`)).toHaveCount(0);
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await expect(page.getByTestId(`plan-day-${later}`)).toBeVisible();
+    await expect(page.getByTestId(`plan-day-${further}`)).toHaveCount(0);
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await expect(page.getByTestId(`plan-day-${further}`)).toBeVisible();
+
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(page.getByTestId('plan-jump-today')).toBeVisible();
+    await page.getByTestId('plan-jump-today').click();
+    await expect(page.getByTestId(`plan-day-${today}`)).toBeVisible();
+    await expect(page.getByTestId('plan-jump-today')).toHaveCount(0);
   });
 
   test('lunch and dinner slot pickers offer both lunch and dinner recipes (#140)', async ({

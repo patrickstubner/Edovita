@@ -16,7 +16,7 @@ import {
   otherRecipientLabels,
   parseIsoDateLocal,
   payloadForShare,
-  planWindowDates,
+  planWeekShareDates,
   prefillRecipient,
   recordShare,
   shareActionFor,
@@ -105,7 +105,7 @@ export function useMealShare() {
     storeRef.current = store;
   }, [store]);
 
-  const dates = useMemo(() => planWindowDates(plan.days), [plan.days]);
+  const dates = useMemo(() => planWeekShareDates(), []);
 
   const titleOf = useCallback(
     (recipeId: string): string => getRecipeText(recipeId, lang)?.title ?? recipeId,

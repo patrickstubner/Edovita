@@ -329,8 +329,8 @@ describe('Paket E5 + E5b: Einkaufsliste v5.9 (ⓘ-Sheet, «Hab ich»-Sheet, Teil
     render(<App navigatorLanguages={['de-CH']} storage={storage} />);
 
     const shopSub = await screen.findByTestId('shop-sub');
-    expect(shopSub).toHaveTextContent('Aus dem Plan für 5 Tage erstellt');
-    expect(shopSub).toHaveTextContent('Criada a partir do plano de 5 dias');
+    expect(shopSub).toHaveTextContent('Aus dem Plan für 1 Tag erstellt');
+    expect(shopSub).toHaveTextContent('Criada a partir do plano de 1 dia');
 
     fireEvent.click(screen.getByTestId('shop-src-potato__g'));
     const sheet = await screen.findByTestId('shop-src-sheet');

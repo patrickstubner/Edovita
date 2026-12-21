@@ -1,17 +1,26 @@
-# STATUS.md – As of 20.12.2026, base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`
+# STATUS.md – As of 21.12.2026, base `main` `def3265a20c11b6808c138e25468c1e79052ecf3`
+
+## Addendum 19.12.2026: Infinite dated plan list (issue #133)
+
+Against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Plan screen:** `#/plan` is one scrolling list of dated day cards. The 3–7 day switcher is gone. Each card shows the weekday and date, plus Today / Yesterday / Tomorrow. Today is highlighted. Opening the screen parks today near the top with a slice of yesterday visible. Scrolling up or down loads earlier or later days in steps of 14, bounded to ±400 days. Empty slots read “Nothing planned yet”. A floating arrow returns to today after the user scrolls away; it stays hidden at the landing position and sits above the shopping-list action, not beside it.
+- **Storage:** plan entries stay keyed by ISO date and are re-validated on load. The window is today−400 … today+400 and the item cap is 4 000. Transfer files still accept `days` 3–7. Shopping quantities use planned meals from today through the future bound. The recipe-detail day picker offers the next 14 days. Week share uses 7 days from today.
+- **Shared days:** confirming a day or week share stores allow-listed meals on the existing receive-log row. Those meals appear inline as view-only, marked “From <name> · view only”. Names are rendered as text. Take-over stays a separate issue.
+- **Checks:** `pnpm run typecheck`; `pnpm run lint`; `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 58 files, 430/430); `pnpm run build` + `pnpm run security:check`; `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low); Playwright `pnpm exec playwright test --workers=1` (66/66, light and dark `390×844`).
 
 ## Addendum 20.12.2026: Recipe filter follow-ups (issue #142)
 
 Against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
 
-- **Plan sender filter:** `#/plan` now keeps meals whose recipe ids are in the selected sender's receive log and hides the others. Day totals follow the visible meals. A lunch or dinner slot that still holds a hidden meal does not offer Add. Pause restores the full plan. Shared meals are still not imported as a separate plan.
+- **Plan sender filter:** `#/plan` now keeps the user's meals whose recipe ids are in the selected sender's receive log and hides the others. Day totals follow the visible meals. A lunch or dinner slot that still holds a hidden meal does not offer Add. Pause restores the full plan. View-only shared meals from the infinite plan list stay limited to the selected sender.
 - **Allergen chips:** the allergen label is no longer the pause control. Pause is a separate 44 px button, spaced away from remove, so a tap on the allergen name does not turn the exclusion off.
 - **Shopping counts:** header subtitle and group counts use only the rows that remain visible under the sender filter.
 - **Filter sheet ids:** `FilterGroup` uses stable keys such as `fg-meal` and `fg-allergen` instead of a slice of the translated heading.
 - **Kcal Enter:** `prototype/FILTERS-SPEC.md` now records that Enter selects the committed kcal value again.
 - **State updaters:** onboarding and body-data draft patches no longer call `setShowSexError`, `setWasLoseBlocked`, or `showToast` from inside a `setDraft` updater.
 - **Tests:** unit coverage in `src/pages/RecipeFilters.ui.test.tsx` and `src/components/RecipeFilterSheet.test.tsx`; Playwright coverage in `tests/e2e/recipe-filter-follow-ups.spec.ts`.
-- **Checks (against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`, rechecked after merging `main` `def3265a20c11b6808c138e25468c1e79052ecf3`):** `pnpm run typecheck`; `pnpm run lint` (`dependency-cruiser`: 2285 modules, 3009 dependencies, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 57 files, 436/436); `pnpm run build` (`10136.4 kB`, `8102.5 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10138.4 kB`, `8102.7 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low); `pnpm peers check` (0 issues); Playwright `pnpm exec playwright test --workers=1` (80/80, light and dark `390×844`).
+- **Checks (against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`, rechecked after merging `main` `7de4668881d948fbb5f7415fccc7c136c45268ff`):** `pnpm run typecheck`; `pnpm run lint` (`dependency-cruiser`: 2288 modules, 3021 dependencies, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 58 files, 440/440); `pnpm run build` (`10144.1 kB`, `8104.9 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10146.1 kB`, `8105.1 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low); `pnpm peers check` (0 issues); Playwright `pnpm exec playwright test --workers=1` (82/82, light and dark `390×844`).
 
 ## Addendum 20.12.2026: Progress card on Today (issue #136)
 
