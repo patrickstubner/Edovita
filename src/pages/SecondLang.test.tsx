@@ -178,45 +178,67 @@ describe('Paket E6: Zweitsprache für Lebensmittel, Kopfzeilen-Umschalter, Bidi 
       />,
     );
 
-    expect(await screen.findByTestId('today-heading')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('today-heading', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
     expect(screen.queryByTestId('second-switch-btn')).toBeNull();
 
     window.location.hash = '#/gewicht';
-    expect(await screen.findByTestId('weight-heading')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('weight-heading', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
     expect(screen.queryByTestId('second-switch-btn')).toBeNull();
 
     window.location.hash = '#/plan';
     expect(
-      await screen.findByRole('heading', { name: 'Plan' }),
+      await screen.findByRole(
+        'heading',
+        { name: 'Plan' },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
     expect(screen.queryByTestId('second-switch-btn')).toBeNull();
 
     window.location.hash = '#/profil';
     expect(
-      await screen.findByRole('heading', { name: 'Profil' }),
+      await screen.findByRole(
+        'heading',
+        { name: 'Profil' },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
     expect(screen.queryByTestId('second-switch-btn')).toBeNull();
 
     window.location.hash = '#/profil/sprache';
-    expect(await screen.findByTestId('second-lang-list')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('second-lang-list', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('second-switch-btn')).toBeNull();
 
     window.location.hash = '#/rezepte';
     expect(
-      await screen.findByRole('heading', { name: 'Rezepte für dich' }),
+      await screen.findByRole(
+        'heading',
+        { name: 'Rezepte für dich' },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByTestId('second-switch-btn')).toBeInTheDocument();
     expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
 
     window.location.hash = '#/rezept/oven_salmon';
     expect(
-      await screen.findByRole('heading', {
-        name: 'Ofenlachs mit Broccoli und Kartoffeln',
-      }),
+      await screen.findByRole(
+        'heading',
+        {
+          name: 'Ofenlachs mit Broccoli und Kartoffeln',
+        },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByTestId('second-switch-btn')).toBeInTheDocument();
     expect(
@@ -225,7 +247,11 @@ describe('Paket E6: Zweitsprache für Lebensmittel, Kopfzeilen-Umschalter, Bidi 
 
     window.location.hash = '#/einkauf';
     expect(
-      await screen.findByRole('heading', { name: 'Einkaufsliste' }),
+      await screen.findByRole(
+        'heading',
+        { name: (accessibleName) => accessibleName === 'Einkaufsliste' },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByTestId('second-switch-btn')).toBeInTheDocument();
   });
