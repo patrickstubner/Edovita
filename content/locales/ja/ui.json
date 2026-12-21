@@ -642,7 +642,6 @@
   "profil.weight_log": "体重の記録",
   "profil.weight_log.summary": "{n} 件、最新 {kg} kg",
   "profil.weight_log.empty": "まだ記録がありません",
-  "heute.weight_log": "体重の記録",
   "datenschutz.wipe": "すべてのデータを削除",
   "datenschutz.wipe.sub": "この端末のデータをすべて消します",
   "datenschutz.wipe.confirm": "この端末のデータをすべて削除しますか？",
@@ -802,5 +801,14 @@
   "ai.hint.poach_instead_of_frying": "目玉焼きの代わりにポーチドエッグやゆで卵にする。",
   "ai.variant.label": "バージョン",
   "ai.variant.original": "オリジナル",
-  "ai.variant.adapted": "抗炎症（アレンジ）"
+  "ai.variant.adapted": "抗炎症（アレンジ）",
+  "progress.title": "進捗",
+  "progress.sub": "より多くのエネルギーと健康への道",
+  "progress.open": "進捗を開く",
+  "progress.card.sub": "開始 {start} kg · 現在 {now} kg · {date} から {delta} kg",
+  "progress.empty": "まだ体重が保存されていません。進捗を見るには体重を記録してください。",
+  "progress.latest_measurement": "最新の測定",
+  "progress.date.today": "今日",
+  "progress.chart.start": "開始 {kg}",
+  "progress.chart.now": "現在 {kg}"
 }

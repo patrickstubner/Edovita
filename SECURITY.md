@@ -21,6 +21,21 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: Progress card on Today (issue #136)
+
+Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, tables, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Progress reads journal rows already coerced by `coerceWeightLog`. Chart labels, the Today card, and date captions are React text nodes. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the existing journal coercers and the SVG text-node chart. |
+| 2 | Secrets and personal data | Start, now, and change stay on the device in the existing `weightLog` and `profile` tables. They are still omitted from plan transfer, share, QR, and the service worker cache. | no finding | Keep ADR-004 exclusion tests. |
+| 3 | Access control | No new permission. Camera stays disabled by the existing Permissions-Policy. | no finding | None. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. | no finding | None. |
+| 5 | Error messages | Weight-log errors stay the existing generic form messages. | no finding | None. |
+| 6 | Attack surface | `#/gewicht` stays the same route. Tab classification now maps it to Today. No new endpoint or cache rule. | no finding | None. |
+
+---
+
 ## Security review: anti-inflammatory follow-ups (issue #146)
 
 Reviewed against base `main` `6bee295c1f4c6aea78f04cdf8e038c412249a6ea`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.

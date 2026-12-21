@@ -1,4 +1,16 @@
-# STATUS.md – As of 16.12.2026, base `main` `6bee295c1f4c6aea78f04cdf8e038c412249a6ea`
+# STATUS.md – As of 20.12.2026, base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`
+
+## Addendum 20.12.2026: Progress card on Today (issue #136)
+
+Against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Today:** `#/heute` shows a Progress card with start weight, current weight, and the change since the journey start (the earliest journal day). The calorie ring, protein bar, meal plan, and disclaimer stay. The earlier weight-log chip is folded into that card.
+- **Progress:** `#/gewicht` is titled Progress, keeps the Today tab active (`resolveActiveNavTab('/gewicht') === 'heute'`), and returns to Today unless it was opened from Profile. Logging a weight stays on that screen, so the Today tab stays active there too.
+- **Chart and change:** the chart marks the journey start, the current value, the goal line, and the coloured BMI bands. The 3-month range still drops intermediate older points, but it keeps the journey start so the start marker stays visible. The change text uses `weightJourneySummary` and does not follow the selected chart range.
+- **Honest dates:** `measurementDateKind` labels a day as Today only when it is the real local current day. A latest measurement from an earlier day is labelled Latest measurement. Body photos are still not stored in the app; the same date rule is ready for a later photo store.
+- **Privacy:** Progress reads only the on-device journal and profile. No new network call, storage key, or table. Labels are React text.
+- **Shell:** after a weight save the app shell stays pinned, so the bottom tab bar does not jump up the screen.
+- **Checks (against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`):** `pnpm run typecheck` (0 errors); `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2285 modules, 3009 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23, 0 missing / 0 unused UI keys); `pnpm test` (Rstest `0.12.6`: 57 files, 430/430); `pnpm run build` (`10133.2 kB`, `8101.7 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10135.3 kB`, `8101.9 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low `minimatch` GHSA-3924-r96c-gp9w via `typescript-eslint`, not pinned); `pnpm peers check` (0 issues); Playwright `pnpm exec playwright test --workers=1` (66/66, light and dark `390×844`). Rechecked after the shell pin.
 
 ## Addendum 16.12.2026: Anti-inflammatory follow-ups (issue #146)
 

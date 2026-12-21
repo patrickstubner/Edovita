@@ -642,7 +642,6 @@
   "profil.weight_log": "Gewichtsverlauf",
   "profil.weight_log.summary": "{n} Einträge, zuletzt {kg} kg",
   "profil.weight_log.empty": "Noch keine Einträge",
-  "heute.weight_log": "Gewichtsverlauf",
   "datenschutz.wipe": "Alle Daten löschen",
   "datenschutz.wipe.sub": "Löscht alles auf diesem Gerät",
   "datenschutz.wipe.confirm": "Alle Daten auf diesem Gerät löschen?",
@@ -802,5 +801,14 @@
   "ai.hint.poach_instead_of_frying": "Eier pochieren oder weichkochen statt braten.",
   "ai.variant.label": "Version",
   "ai.variant.original": "Original",
-  "ai.variant.adapted": "Entzündungshemmend (angepasst)"
+  "ai.variant.adapted": "Entzündungshemmend (angepasst)",
+  "progress.title": "Fortschritt",
+  "progress.sub": "Dein Weg zu mehr Energie und Gesundheit",
+  "progress.open": "Fortschritt öffnen",
+  "progress.card.sub": "Start {start} kg · jetzt {now} kg · {delta} kg seit {date}",
+  "progress.empty": "Noch kein Gewicht gespeichert. Trag ein Gewicht ein, um den Fortschritt zu sehen.",
+  "progress.latest_measurement": "Letzte Messung",
+  "progress.date.today": "Heute",
+  "progress.chart.start": "Start {kg}",
+  "progress.chart.now": "Jetzt {kg}"
 }

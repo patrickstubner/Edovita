@@ -73,6 +73,8 @@ export interface WeightChartGeometry {
   readonly xLabels: readonly WeightChartXLabel[];
   readonly fromDate: string;
   readonly toDate: string;
+  readonly startDate: string;
+  readonly currentDate: string;
 }
 
 export interface WeightRangeDelta {
@@ -83,6 +85,17 @@ export interface WeightRangeDelta {
   /** Latest minus earliest in the range. Negative means the weight went down. */
   readonly deltaKg: number;
 }
+
+export interface WeightJourneySummary {
+  readonly startDate: string;
+  readonly startKg: number;
+  readonly nowDate: string;
+  readonly nowKg: number;
+  /** Latest minus start. Negative means the weight went down. */
+  readonly deltaKg: number;
+}
+
+export type MeasurementDateKind = 'today' | 'latest' | 'dated';
 
 export type WeightRemainKind = 'down' | 'up' | 'keep' | 'at';
 
@@ -211,9 +224,19 @@ export function buildWeightChart(input: {
     return null;
   }
 
+  const journey = entriesInWindow(input.entries, 'all', input.today);
+  const journeyStart = journey[0];
+  if (
+    journeyStart &&
+    selected[0] !== undefined &&
+    selected[0].date !== journeyStart.date
+  ) {
+    selected.unshift(journeyStart);
+  }
+
   const spanDays =
     input.range === '3m'
-      ? WEIGHT_CHART_3M_DAYS
+      ? Math.max(WEIGHT_CHART_3M_DAYS, selected[0]!.daysAgo)
       : Math.max(1, selected[0]!.daysAgo);
 
   const heightOk =
@@ -335,7 +358,55 @@ export function buildWeightChart(input: {
     xLabels,
     fromDate: first.date,
     toDate: last.date,
+    startDate: first.date,
+    currentDate: last.date,
   };
+}
+
+/**
+ * Change from the journey start (earliest stored day) to the latest day.
+ * Independent of the selected chart range.
+ */
+export function weightJourneySummary(
+  entries: readonly WeightChartEntry[],
+  today: string,
+): WeightJourneySummary | null {
+  const selected = entriesInWindow(entries, 'all', today);
+  if (selected.length === 0) {
+    return null;
+  }
+  const first = selected[0]!;
+  const last = selected[selected.length - 1]!;
+  return {
+    startDate: first.date,
+    startKg: first.kg,
+    nowDate: last.date,
+    nowKg: last.kg,
+    deltaKg: round1(last.kg - first.kg),
+  };
+}
+
+/**
+ * Honest date kind for a measurement or photo.
+ * `today` is used only when the stored day is the real current local day.
+ * A latest item from an earlier day is `latest`, never `today`.
+ */
+export function measurementDateKind(
+  date: string,
+  today: string,
+  latestDate: string | null,
+): MeasurementDateKind | null {
+  const ago = daysBefore(today, date);
+  if (ago === null || ago < 0 || daysBefore(today, today) === null) {
+    return null;
+  }
+  if (ago === 0) {
+    return 'today';
+  }
+  if (latestDate !== null && date === latestDate) {
+    return 'latest';
+  }
+  return 'dated';
 }
 
 /** Change from the earliest point in the range to the latest. */
