@@ -988,9 +988,9 @@ html[data-eff='dark'] .edo-rimg-has-photo img {
   flex: none;
 }
 
-/* Zwei Umschalter oben rechts: 152 px Reserve rechts, Titel bricht sauber unter Zurück/Info */
+/* One compact switcher: keep the title clear of the app-language flag. */
 .edo-app-shell.has-lang-switch .edo-screen-header {
-  padding-inline-end: 152px;
+  padding-inline-end: 72px;
 }
 
 .edo-app-shell.has-lang-switch .edo-screen-header > .edo-row {
@@ -998,11 +998,11 @@ html[data-eff='dark'] .edo-rimg-has-photo img {
   row-gap: 4px;
 }
 
-.edo-app-shell.has-lang-switch .edo-screen-header > .edo-row > h1,
-.edo-app-shell.has-lang-switch .edo-screen-header > .edo-row > .edo-grow {
-  flex: 1 1 100%;
-  order: 5;
-  min-inline-size: 0;
+/* Two switchers (Recipes, recipe detail, shopping list): the title row
+   starts below the flags so long titles are not squeezed (issue #135). */
+.edo-app-shell.has-second-lang-switch .edo-screen-header {
+  padding-inline-end: 0;
+  padding-block-start: 50px;
 }
 
 .edo-biname {

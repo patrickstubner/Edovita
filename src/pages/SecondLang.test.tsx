@@ -137,20 +137,123 @@ describe('Paket E6: Zweitsprache für Lebensmittel, Kopfzeilen-Umschalter, Bidi 
     const secList = await screen.findByTestId('second-lang-list');
     expect(within(secList).getByText(/Automatisch \(Ort\) · EN/)).toBeInTheDocument();
 
+    // Header second-language switcher stays hidden on Profile → Language
+    expect(screen.queryByTestId('second-switch-btn')).toBeNull();
+    expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
+
     // Manuell EN als Zweitsprache wählen
     fireEvent.click(secList.querySelector('[data-second="en"]')!);
     await waitFor(() => {
-      expect(screen.getByTestId('second-switch-code')).toHaveTextContent('EN');
+      expect(secList.querySelector('[data-second="en"]')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     });
 
-    // UI-Sprache von DE auf EN wechseln -> Zweitsprache EN wird sofort ausgeblendet ("—")
+    // UI-Sprache von DE auf EN wechseln -> Zweitsprache EN wird sofort ausgeblendet
     fireEvent.click(
       screen.getByTestId('lang-list').querySelector('[data-lang="en"]')!,
     );
     await waitFor(() => {
       expect(screen.getByTestId('lang-switch-code')).toHaveTextContent('EN');
-      expect(screen.getByTestId('second-switch-code')).toHaveTextContent('—');
     });
+    expect(screen.queryByTestId('second-switch-btn')).toBeNull();
+    expect(secList.querySelector('[data-second="en"]')).toBeNull();
+
+    window.location.hash = '#/einkauf';
+    expect(await screen.findByTestId('second-switch-code')).toHaveTextContent(
+      '—',
+    );
+  });
+
+  it('shows the second-language switcher only where catalog food names appear (issue #135)', async () => {
+    const storage = createMemoryStorage();
+    window.location.hash = '#/heute';
+
+    render(
+      <App
+        navigatorLanguages={['de-CH']}
+        timeZone="Europe/Zurich"
+        storage={storage}
+      />,
+    );
+
+    expect(
+      await screen.findByTestId('today-heading', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
+    expect(screen.queryByTestId('second-switch-btn')).toBeNull();
+
+    window.location.hash = '#/gewicht';
+    expect(
+      await screen.findByTestId('weight-heading', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
+    expect(screen.queryByTestId('second-switch-btn')).toBeNull();
+
+    window.location.hash = '#/plan';
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Plan' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
+    expect(screen.queryByTestId('second-switch-btn')).toBeNull();
+
+    window.location.hash = '#/profil';
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Profil' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
+    expect(screen.queryByTestId('second-switch-btn')).toBeNull();
+
+    window.location.hash = '#/profil/sprache';
+    expect(
+      await screen.findByTestId('second-lang-list', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('second-switch-btn')).toBeNull();
+
+    window.location.hash = '#/rezepte';
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Rezepte für dich' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('second-switch-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('lang-switch-btn')).toBeInTheDocument();
+
+    window.location.hash = '#/rezept/oven_salmon';
+    expect(
+      await screen.findByRole(
+        'heading',
+        {
+          name: 'Ofenlachs mit Broccoli und Kartoffeln',
+        },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('second-switch-btn')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Oven-baked salmon with broccoli and potatoes'),
+    ).toBeNull();
+
+    window.location.hash = '#/einkauf';
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: (accessibleName) => accessibleName === 'Einkaufsliste' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('second-switch-btn')).toBeInTheDocument();
   });
 
   it('unterstützt neue Zweitsprache xx ohne Codeänderung und zeigt bei fehlendem Glossareintrag nur den App-Namen', async () => {
