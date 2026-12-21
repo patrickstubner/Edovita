@@ -29,6 +29,7 @@ import {
   newPlanItemId,
   parseIsoDateLocal,
   planWindowDates,
+  recipeFitsPlanSlot,
   todayIso,
   emptyFilterState,
   senderGroups,
@@ -194,12 +195,7 @@ export function PlanPage() {
       return [];
     }
     const filter = sheet.filterMeal;
-    const filtered = allRecipes.filter((r) => {
-      if (!filter || filter === 'snack') {
-        return true;
-      }
-      return r.meal === filter || r.meal === 'snack';
-    });
+    const filtered = allRecipes.filter((r) => recipeFitsPlanSlot(r.meal, filter));
     const ordered = stablePartitionBudgetFit(filtered, budgetFitIds);
     return ordered.map((r) => ({
       id: r.id,
