@@ -314,4 +314,24 @@ test.describe('Paket E10 (J10): Essensplan, Datenschutz-Export/Import, Dunkelmod
     expect(cspViolations).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
+
+  test('lunch and dinner slot pickers offer both lunch and dinner recipes (#140)', async ({
+    page,
+  }) => {
+    const today = localTodayIso();
+    await page.goto('/#/plan');
+    await expect(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
+
+    await page.getByTestId(`plan-add-${today}-lunch`).click();
+    await expect(page.getByTestId('plan-pick-hummus_wrap')).toBeVisible();
+    await expect(page.getByTestId('plan-pick-oven_salmon')).toBeVisible();
+    await expect(page.getByTestId('plan-pick-birchermuesli')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('plan-sheet')).toHaveCount(0);
+
+    await page.getByTestId(`plan-add-${today}-dinner`).click();
+    await expect(page.getByTestId('plan-pick-oven_salmon')).toBeVisible();
+    await expect(page.getByTestId('plan-pick-hummus_wrap')).toBeVisible();
+    await expect(page.getByTestId('plan-pick-birchermuesli')).toHaveCount(0);
+  });
 });
