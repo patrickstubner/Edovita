@@ -5,6 +5,8 @@ export interface WeightTrendChartProps {
   readonly ariaLabel: string;
   readonly unitLabel: string;
   readonly targetLabel: string | null;
+  readonly startLabel: string | null;
+  readonly nowLabel: string | null;
   readonly formatKg: (kg: number) => string;
   readonly formatBmi: (bmi: number) => string;
   readonly formatDate: (iso: string) => string;
@@ -20,10 +22,13 @@ export function WeightTrendChart({
   ariaLabel,
   unitLabel,
   targetLabel,
+  startLabel,
+  nowLabel,
   formatKg,
   formatBmi,
   formatDate,
 }: WeightTrendChartProps) {
+  const first = geometry.points[0];
   const last = geometry.points[geometry.points.length - 1];
   const line = geometry.points
     .map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x} ${point.y}`)
@@ -123,19 +128,49 @@ export function WeightTrendChart({
       ) : null}
       {geometry.points.map((point) => {
         const isLast = point === last;
+        const isStart = point.date === geometry.startDate;
+        const className = isLast
+          ? 'edo-chart-dot'
+          : isStart
+            ? 'edo-chart-dot edo-chart-dot-start'
+            : 'edo-chart-dot edo-chart-dot-past';
         return (
           <circle
             key={point.date}
-            className={isLast ? 'edo-chart-dot' : 'edo-chart-dot edo-chart-dot-past'}
+            className={className}
             cx={point.x}
             cy={point.y}
-            r={isLast ? 6 : 3.5}
+            r={isLast || isStart ? 6 : 3.5}
             data-testid={`weight-chart-point-${point.date}`}
+            data-start={isStart ? 'true' : undefined}
+            data-current={isLast ? 'true' : undefined}
           >
             <title>{`${formatDate(point.date)} ${formatKg(point.kg)} ${unitLabel}`}</title>
           </circle>
         );
       })}
+      {first && startLabel ? (
+        <text
+          className="edo-chart-start-label"
+          x={first.x}
+          y={Math.max(geometry.plotY0 + 12, first.y - 10)}
+          textAnchor={first.x < geometry.plotX0 + 40 ? 'start' : 'middle'}
+          data-testid="weight-chart-start-label"
+        >
+          {startLabel}
+        </text>
+      ) : null}
+      {last && nowLabel ? (
+        <text
+          className="edo-chart-now-label"
+          x={last.x}
+          y={Math.min(geometry.plotY1 - 4, last.y + 18)}
+          textAnchor={last.x > geometry.plotX1 - 40 ? 'end' : 'middle'}
+          data-testid="weight-chart-now-label"
+        >
+          {nowLabel}
+        </text>
+      ) : null}
       {geometry.xLabels.map((label) => (
         <text
           key={`${label.anchor}-${label.date}`}

@@ -236,6 +236,48 @@ describe('E17d Today (#/heute): calorie ring, protein bar, eaten toggles, goal c
     expect(screen.getByTestId('today-plan-empty')).toBeVisible();
   });
 
+  it('shows a Progress card with start, now, and change since the journey start, then opens Progress on the Today tab', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    const start = '2026-08-01';
+    await storage.profile.set(makeProfile({ currentWeightKg: 78.4 }));
+    await storage.journal.putWeight({ date: start, kg: 80.5 });
+    await storage.journal.putWeight({ date: today, kg: 78.4 });
+
+    window.location.hash = '#/heute';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+
+    const card = await screen.findByTestId('today-progress-card');
+    expect(card).toHaveTextContent('Fortschritt');
+    expect(screen.getByTestId('today-progress-sub').textContent ?? '').toMatch(
+      /80[,.]5/,
+    );
+    expect(screen.getByTestId('today-progress-sub').textContent ?? '').toMatch(
+      /78[,.]4/,
+    );
+    expect(screen.getByTestId('today-progress-sub').textContent ?? '').toMatch(
+      /2[,.]1/,
+    );
+    expect(screen.getByTestId('today-calorie-ring-card')).toBeVisible();
+    expect(screen.getByTestId('today-disclaimer-card')).toBeVisible();
+    expect(screen.queryByTestId('today-weight-log')).toBeNull();
+
+    fireEvent.click(card);
+    expect(await screen.findByTestId('weight-page')).toBeInTheDocument();
+    expect(screen.getByTestId('weight-heading')).toHaveTextContent('Fortschritt');
+    expect(screen.getByTestId('tab-heute')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByTestId('tab-profil')).not.toHaveAttribute('aria-current');
+    fireEvent.click(screen.getByTestId('weight-back'));
+    expect(await screen.findByTestId('today-page')).toBeInTheDocument();
+    expect(screen.getByTestId('tab-heute')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
   it('recalculates calorie targets when today date advances past a birthday (derived age from DOB)', () => {
     const profile = makeProfile({
       birthDate: '1990-06-01',
