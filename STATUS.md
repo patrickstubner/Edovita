@@ -1,4 +1,13 @@
-# STATUS.md – As of 20.12.2026, base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`
+# STATUS.md – As of 21.12.2026, base `main` `def3265a20c11b6808c138e25468c1e79052ecf3`
+
+## Addendum 19.12.2026: Infinite dated plan list (issue #133)
+
+Against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
+
+- **Plan screen:** `#/plan` is one scrolling list of dated day cards. The 3–7 day switcher is gone. Each card shows the weekday and date, plus Today / Yesterday / Tomorrow. Today is highlighted. Opening the screen parks today near the top with a slice of yesterday visible. Scrolling up or down loads earlier or later days in steps of 14, bounded to ±400 days. Empty slots read “Nothing planned yet”. A floating arrow returns to today after the user scrolls away; it stays hidden at the landing position and sits above the shopping-list action, not beside it.
+- **Storage:** plan entries stay keyed by ISO date and are re-validated on load. The window is today−400 … today+400 and the item cap is 4 000. Transfer files still accept `days` 3–7. Shopping quantities use planned meals from today through the future bound. The recipe-detail day picker offers the next 14 days. Week share uses 7 days from today.
+- **Shared days:** confirming a day or week share stores allow-listed meals on the existing receive-log row. Those meals appear inline as view-only, marked “From <name> · view only”. Names are rendered as text. Take-over stays a separate issue.
+- **Checks:** `pnpm run typecheck`; `pnpm run lint`; `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm test` (Rstest `0.12.6`: 58 files, 430/430); `pnpm run build` + `pnpm run security:check`; `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 low); Playwright `pnpm exec playwright test --workers=1` (66/66, light and dark `390×844`).
 
 ## Addendum 20.12.2026: Progress card on Today (issue #136)
 

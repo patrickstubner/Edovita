@@ -69,7 +69,7 @@ test.describe('E11 Journey J11: Plan -> Einkaufsliste, Top-Karten-Knopf, automat
     // Plan-Untertitel #shopSub sichtbar
     const shopSub = page.getByTestId('shop-sub');
     await expect(shopSub).toBeVisible();
-    await expect(shopSub).toContainText('Aus dem Plan für 5 Tage erstellt');
+    await expect(shopSub).toContainText('Aus dem Plan für 1 Tag erstellt');
 
     // 2) Über Tab-Leiste zu #/plan wechseln -> automatisch eingeplantes Gericht ist sichtbar + #planMakeShop fix unten
     await page.getByTestId('tab-plan').click();

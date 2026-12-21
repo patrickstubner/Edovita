@@ -27,9 +27,10 @@ afterEach(() => {
 });
 
 describe('Paket E10: Essensplan-Screen, PlanSheet & Datenschutz-Export/Import (Issue #35)', () => {
-  it('startet leer (5 Tage), schaltet 3–7 Tage um, plant über + Rezept, tauscht und entfernt Einträge', async () => {
+  it('startet als datierte Tagesliste ohne 3–7-Tage-Schalter, plant über leere Slots, tauscht und entfernt Einträge', async () => {
     const storage = createMemoryStorage();
     const today = todayIso();
+    const yesterday = addDaysIso(today, -1);
     window.location.hash = '#/plan';
 
     render(<App navigatorLanguages={['de-CH']} storage={storage} />);
@@ -38,25 +39,22 @@ describe('Paket E10: Essensplan-Screen, PlanSheet & Datenschutz-Export/Import (I
       await screen.findByRole('heading', { name: 'Plan' }),
     ).toBeInTheDocument();
 
-    // Standard: 5 Tage, keine Demo-Einträge, E11-Hauptknopf «Einkaufsliste erstellen» vorhanden
-    const list = screen.getByTestId('plan-list');
-    expect(within(list).getAllByTestId(/^plan-day-\d{4}-\d{2}-\d{2}$/)).toHaveLength(5);
+    expect(screen.getByTestId('plan-list')).toBeInTheDocument();
+    expect(screen.queryByTestId('plan-days-group')).toBeNull();
+    expect(screen.queryByTestId('plan-days-5')).toBeNull();
+    expect(screen.getByTestId(`plan-day-${yesterday}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`plan-day-${today}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`plan-day-rel-${today}`)).toHaveTextContent('Heute');
+    expect(screen.getByTestId(`plan-day-rel-${yesterday}`)).toHaveTextContent(
+      'Gestern',
+    );
+    expect(screen.getByTestId(`plan-add-${today}-dinner`)).toHaveTextContent(
+      'Noch nichts geplant',
+    );
     expect(screen.getByTestId('plan-make-shop-btn')).toHaveTextContent(
       'Einkaufsliste erstellen',
     );
-    expect(screen.getByTestId('plan-days-5')).toHaveAttribute('aria-pressed', 'true');
-
-    // Zeitraum auf 3 Tage und 7 Tage umschalten
-    fireEvent.click(screen.getByTestId('plan-days-3'));
-    await waitFor(() => {
-      expect(within(list).getAllByTestId(/^plan-day-\d{4}-\d{2}-\d{2}$/)).toHaveLength(3);
-    });
-    expect((await storage.plan.get()).days).toBe(3);
-
-    fireEvent.click(screen.getByTestId('plan-days-7'));
-    await waitFor(() => {
-      expect(within(list).getAllByTestId(/^plan-day-\d{4}-\d{2}-\d{2}$/)).toHaveLength(7);
-    });
+    expect(screen.queryByTestId('plan-jump-today')).toBeNull();
 
     // Über «+ Rezept» in Abendessen heute ein Rezept wählen
     fireEvent.click(screen.getByTestId(`plan-add-${today}-dinner`));
@@ -115,7 +113,7 @@ describe('Paket E10: Essensplan-Screen, PlanSheet & Datenschutz-Export/Import (I
       await screen.findByRole('heading', { name: 'Einkaufsliste' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('shop-sub')).toHaveTextContent(
-      'Aus dem Plan für 7 Tage erstellt',
+      'Aus dem Plan für 1 Tag erstellt',
     );
     expect(await screen.findByTestId('toast')).toHaveTextContent(
       'Einkaufsliste aktualisiert',
@@ -345,13 +343,67 @@ describe('Paket E10: Essensplan-Screen, PlanSheet & Datenschutz-Export/Import (I
     expect(screen.getByTestId('plan-form')).toBeInTheDocument();
   });
 
+  it('keeps a dated meal 30 days ahead after reload and shows a confirmed shared day as view only', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    const later = addDaysIso(today, 30);
+    await storage.plan.set({
+      days: 5,
+      items: [
+        {
+          id: 'pfuture1',
+          date: later,
+          slot: 'dinner',
+          recipeId: asRecipeId('oven_salmon'),
+          portions: 2,
+        },
+      ],
+    });
+    await storage.shareHistory.replace({
+      from: '',
+      labels: [],
+      hist: [],
+      rx: [
+        {
+          sid: 'sreceive01',
+          rev: 1,
+          kind: 'day',
+          from: 'Kitchen',
+          meals: [
+            {
+              date: today,
+              slot: 'lunch',
+              recipeId: 'pho',
+              portions: 2,
+            },
+          ],
+        },
+      ],
+    });
+
+    window.location.hash = '#/plan';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    expect(
+      await screen.findByRole('heading', { name: 'Plan' }),
+    ).toBeInTheDocument();
+
+    const saved = await storage.plan.get();
+    expect(saved.items).toHaveLength(1);
+    expect(saved.items[0]?.date).toBe(later);
+
+    expect(screen.getByTestId(`plan-shared-${today}`)).toHaveTextContent(
+      'Von Kitchen · Nur Ansicht',
+    );
+    expect(screen.getByTestId(`plan-shared-${today}`)).toHaveTextContent('Pho');
+    expect(screen.queryByTestId('plan-jump-today')).toBeNull();
+  });
+
   it('offers lunch and dinner recipes in both lunch and dinner slot pickers (#140)', async () => {
     const storage = createMemoryStorage();
     const today = todayIso();
     window.location.hash = '#/plan';
 
     render(<App navigatorLanguages={['de-CH']} storage={storage} />);
-
     expect(
       await screen.findByRole('heading', { name: 'Plan' }),
     ).toBeInTheDocument();

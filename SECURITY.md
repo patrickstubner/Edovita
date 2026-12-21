@@ -51,6 +51,21 @@ Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new 
 
 ---
 
+## Security review: infinite dated plan list (issue #133)
+
+Reviewed against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new packages, routes, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `coercePlan` still allow-lists ids, slots, known recipe ids, and portions 1–8. Dates outside today−400 … today+400 are dropped on load. The item cap is 4 000. Transfer import still rejects out-of-window dates and over-cap lists with fixed error codes. Confirmed day/week meals stored on the receive log pass `normalizeReceiveMeals` (ISO date in the same window, slot whitelist, recipe-id pattern, integer portions 1–8, max 28 meals). Shared sender names stay cleaned by `cleanShareName` and are rendered as React text. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the date-window, cap, and meal-sanitize tests. |
+| 2 | Secrets and personal data | Plan entries and shared meals stay on the device. Share history remains omitted from backup, plan transfer, shopping share, and QR. Sender names stay unverified. No secrets, first names, or local paths. | no finding | Keep share history out of export and transfer. |
+| 3 | Access control | Shared days stay view-only. Confirming a share still writes the shopping list and receive log only after the existing confirm step. Take-over is not part of this change. | no finding | Keep take-over behind an explicit later action. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. | no finding | None. |
+| 5 | Error messages | Rejected plan import still returns fixed codes (`plan-date`, `plan-count`) without echoing input. | no finding | None. |
+| 6 | Attack surface | No new endpoint or service-worker cache rule. `PLAN_EXPORT_MAX_BYTES` is 800 000 so a bounded 4 000-item plan can still transfer. Share-history JSON decode cap is 524 288 characters so stored meals cannot wipe the log by exceeding the old 65 536 limit. | low | Keep both caps; do not raise them without a matching item or meal bound. |
+
+---
+
 ## Security review: plan slot picker meal types (issue #140)
 
 Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.

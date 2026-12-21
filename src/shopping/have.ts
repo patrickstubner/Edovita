@@ -5,7 +5,7 @@ import {
   canAdaptForAntiInflammatory,
   coerceQtyHave,
   computeEffectiveNeed,
-  planWindowDates,
+  isPlanShoppingDate,
   type FoodGroup,
   type MealPlan,
   type PlanSlot,
@@ -312,9 +312,8 @@ export function buildSourceSummary(
   const lookup = options.lookupRecipe ?? getRecipe;
 
   if (options.plan) {
-    const dates = new Set(planWindowDates(options.plan.days, options.now));
     for (const pitem of options.plan.items) {
-      if (!dates.has(pitem.date)) {
+      if (!isPlanShoppingDate(pitem.date, options.now)) {
         continue;
       }
       const recipe = lookup(pitem.recipeId);
