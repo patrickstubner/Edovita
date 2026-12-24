@@ -186,10 +186,10 @@ importers:
         version: 27.2.13(typescript@6.0.3)
       i18next-icu:
         specifier: ^2.7.1
-        version: 2.7.1(intl-messageformat@12.2.1)
+        version: 2.7.1(intl-messageformat@12.2.2)
       intl-messageformat:
-        specifier: ^12.2.1
-        version: 12.2.1
+        specifier: ^12.2.2
+        version: 12.2.2
       qrcode-generator:
         specifier: ^2.0.4
         version: 2.0.4
@@ -1447,8 +1447,8 @@ packages:
     resolution: {integrity: sha512-6xwYfHbajpoF0xLW+iwLkhwgvLoZDfjYfoFNu8ftMoXINzwuymNLd9u/KmwtdT2GbR+/Cz66otEGEVVUHX9QLQ==}
     engines: {node: '>=10.13.0'}
 
-  intl-messageformat@12.2.1:
-    resolution: {integrity: sha512-GvlBHj5Blu0ro39QT/QEbX3I23GAYvDh9/B+l33NnXjmYe/UoqFgZjNZoqPa6QdWwAliP/i27y5JeKjFkqlbRA==}
+  intl-messageformat@12.2.2:
+    resolution: {integrity: sha512-tDkCDsIeW9iuvFeowjsbwmGZbYUbnqVkanDlgkzUZl1H5Um7Tp7OJEHNeUpW5MQo5MxEM2XzPt8IZJ5TFv47YQ==}
 
   is-alphabetical@2.0.1:
     resolution: {integrity: sha512-FWyyY60MeTNyeSRpkM2Iry0G9hpr7/9kD40mD/cGQEuilcZYS4okz8SN2Q6rLCJ8gbCt6fN+rC+6tMGS99LaxQ==}
@@ -3634,9 +3634,9 @@ snapshots:
 
   html-tags@3.3.1: {}
 
-  i18next-icu@2.7.1(intl-messageformat@12.2.1):
+  i18next-icu@2.7.1(intl-messageformat@12.2.2):
     dependencies:
-      intl-messageformat: 12.2.1
+      intl-messageformat: 12.2.2
 
   i18next@27.2.13(typescript@6.0.3):
     optionalDependencies:
@@ -3667,7 +3667,7 @@ snapshots:
 
   interpret@3.1.1: {}
 
-  intl-messageformat@12.2.1:
+  intl-messageformat@12.2.2:
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
       '@formatjs/icu-messageformat-parser': 3.5.23
