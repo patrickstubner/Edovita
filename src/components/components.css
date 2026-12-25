@@ -1477,6 +1477,15 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
   flex: 1 1 0;
 }
 
+.edo-sheet-actions-stack {
+  flex-direction: column;
+}
+
+.edo-sheet-actions-stack > .edo-btn {
+  inline-size: 100%;
+  flex: none;
+}
+
 .edo-import-preview {
   list-style: none;
 }
@@ -2553,6 +2562,75 @@ table.edo-weight-table > tbody > tr > td {
   min-inline-size: 0;
   min-block-size: 44px;
   font-size: 16px;
+}
+
+.edo-share-duration {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding-block: 0;
+  padding-inline: 12px;
+  border: 1.5px solid var(--edo-border-strong);
+  border-radius: 14px;
+  background: var(--edo-surface);
+  color: var(--edo-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-align-last: center;
+}
+
+.edo-share-duration:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
+}
+
+.edo-share-past {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edo-share-past input {
+  inline-size: 22px;
+  block-size: 22px;
+  flex: none;
+  accent-color: var(--edo-primary);
+}
+
+.edo-share-fromdate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-block-size: 48px;
+}
+
+.edo-share-fromdate label {
+  font-weight: 700;
+  flex: none;
+}
+
+.edo-share-fromdate input[type='date'] {
+  min-block-size: 48px;
+  min-inline-size: 11.5em;
+  padding-block: 0;
+  padding-inline: 12px;
+  border: 1.5px solid var(--edo-border-strong);
+  border-radius: 14px;
+  background: var(--edo-surface);
+  color: var(--edo-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+.edo-share-fromdate input[type='date']:focus-visible {
+  outline: 3px solid var(--edo-primary-dark);
+  outline-offset: 2px;
 }
 
 .edo-share-link {

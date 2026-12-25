@@ -10,6 +10,7 @@ import {
   FilterChipBar,
   Icon,
   PlanSheet,
+  PlanShareSheet,
   ReceivedShareCard,
   RemoveShareDialog,
   Screen,
@@ -135,7 +136,10 @@ export function PlanPage() {
     readonly date: string | null;
   } | null>(null);
   const receivedPlans = receivedDoc.entries.filter(
-    (entry) => entry.value.kind === 'day' || entry.value.kind === 'week',
+    (entry) =>
+      entry.value.kind === 'day' ||
+      entry.value.kind === 'week' ||
+      entry.value.kind === 'dates',
   );
   const [senderName, setSenderName] = useState<string | null>(null);
   const [senderPaused, setSenderPaused] = useState(false);
@@ -593,7 +597,9 @@ export function PlanPage() {
                         ? entry.value.date
                         : entry.value.kind === 'week'
                           ? entry.value.start
-                          : todayIso(),
+                          : entry.value.kind === 'dates'
+                            ? (entry.value.dates[0] ?? todayIso())
+                            : todayIso(),
                     ),
                     {
                       weekday: 'long',
@@ -1103,6 +1109,7 @@ export function PlanPage() {
         onCancel={() => setRemoveDay(null)}
       />
       <Toast message={toastMsg} />
+      {share.lengthSheet ? <PlanShareSheet {...share.lengthSheet} /> : null}
       {share.sheet ? <ShareSheet {...share.sheet} /> : null}
     </Screen>
   );

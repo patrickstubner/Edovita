@@ -219,6 +219,7 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
 
     // Share the week from the plan -> payload includes variant: anti_inflammatory
     await page.getByTestId('share-week').click();
+    await page.getByTestId('share-plan-next').click();
     await page.getByTestId('share-label').fill('Partner');
     await page.getByTestId('share-submit').click();
     await expect(page.getByTestId('share-result-to')).toBeVisible();

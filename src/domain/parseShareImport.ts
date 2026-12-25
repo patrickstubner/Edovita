@@ -18,6 +18,8 @@ import type {
   Result,
   ShareContentItem,
   ShareContentSpec,
+  ShareDatesContentSpec,
+  ShareDatesPayload,
   ShareDayContentSpec,
   ShareDayItem,
   ShareDayPayload,
@@ -47,8 +49,9 @@ const SHARE_REV_MIN = 1;
 const SHARE_REV_MAX = 9999;
 const SHARE_PORTIONS_MIN = 1;
 const SHARE_PORTIONS_MAX = 8;
-const SHARE_DAY_COUNT_MIN = 3;
+const SHARE_DAY_COUNT_MIN = 2;
 const SHARE_DAY_COUNT_MAX = 7;
+const SHARE_MAX_DATES = 12;
 const SHARE_YEAR_MIN = 2000;
 const SHARE_YEAR_MAX = 2100;
 const SHARE_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const satisfies readonly Meal[];
@@ -82,6 +85,7 @@ const DAY_ITEM_KEYS = new Set(['s', 'r', 'p', 'variant']);
 const WEEK_ITEM_KEYS = new Set(['i', 's', 'r', 'p', 'variant']);
 const LIST_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'items']);
 const LIST_ITEM_KEYS = new Set(['i', 'a', 'u']);
+const DATES_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'dates', 'items']);
 const LIST_UNITS = new Set(['g', 'ml', 'pc']);
 const SHARE_MAX_LIST = 40;
 const SHARE_MAX_FOOD_ID_LENGTH = 30;
@@ -122,7 +126,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isShareKind(value: unknown): value is ShareKind {
-  return value === 'recipe' || value === 'day' || value === 'week' || value === 'list';
+  return (
+    value === 'recipe' ||
+    value === 'day' ||
+    value === 'week' ||
+    value === 'list' ||
+    value === 'dates'
+  );
 }
 
 function isShareSlot(value: unknown): value is Meal {
@@ -595,6 +605,71 @@ function readList(record: Record<string, unknown>): Result<ShareListPayload, Sha
   return ok(payload);
 }
 
+function readDates(record: Record<string, unknown>): Result<ShareDatesPayload, ShareImportError> {
+  if (!hasOnlyAllowedKeys(record, DATES_KEYS)) {
+    return fail('schema');
+  }
+  const envelope = readEnvelope(record);
+  if (!envelope.ok) {
+    return envelope;
+  }
+  if (!Object.hasOwn(record, 'dates')) {
+    return fail('schema');
+  }
+  const rawDates: unknown = record.dates;
+  if (!Array.isArray(rawDates)) {
+    return fail('schema');
+  }
+  if (rawDates.length < 1 || rawDates.length > SHARE_MAX_DATES) {
+    return fail('count');
+  }
+  const dates: string[] = [];
+  const seenDate = new Set<string>();
+  for (let index = 0; index < rawDates.length; index += 1) {
+    const date: unknown = rawDates[index];
+    if (!isShareIsoDate(date) || seenDate.has(date)) {
+      return fail('schema');
+    }
+    if (index > 0 && date <= (dates[index - 1] ?? '')) {
+      return fail('schema');
+    }
+    seenDate.add(date);
+    dates.push(date);
+  }
+  if (!Object.hasOwn(record, 'items')) {
+    return fail('schema');
+  }
+  const rawItems: unknown = record.items;
+  if (!Array.isArray(rawItems)) {
+    return fail('schema');
+  }
+  const maxItems = dates.length * SHARE_SLOTS.length;
+  if (rawItems.length < 1 || rawItems.length > maxItems) {
+    return fail('count');
+  }
+  const items = readItemList(
+    rawItems,
+    (raw) => readWeekMeal(raw, dates.length),
+    (item) => `${item.i}:${item.s}`,
+  );
+  if (!items.ok) {
+    return items;
+  }
+  const used = new Set(items.value.map((item) => item.i));
+  for (let index = 0; index < dates.length; index += 1) {
+    if (!used.has(index)) {
+      return fail('schema');
+    }
+  }
+  const payload: ShareDatesPayload = {
+    ...envelopeFields(envelope.value),
+    kind: 'dates',
+    dates,
+    items: items.value,
+  };
+  return ok(payload);
+}
+
 function readWeek(record: Record<string, unknown>): Result<ShareWeekPayload, ShareImportError> {
   if (!hasOnlyAllowedKeys(record, WEEK_KEYS)) {
     return fail('schema');
@@ -663,6 +738,9 @@ function validateSharePayload(payload: unknown): Result<SharePayload, ShareImpor
   }
   if (payload.kind === 'list') {
     return readList(payload);
+  }
+  if (payload.kind === 'dates') {
+    return readDates(payload);
   }
   return readWeek(payload);
 }
@@ -758,7 +836,7 @@ function stripOriginalVariantForWire(payload: SharePayload): SharePayload {
 }
 
 /**
- * Encode a recipe, day, week, or list share. Refuses invalid payloads and oversized
+ * Encode a recipe, day, week, dates, or list share. Refuses invalid payloads and oversized
  * wire text. Never truncates. Emits `variant` only for `'anti_inflammatory'` (L2).
  */
 export function encodeShareImport(
@@ -864,12 +942,19 @@ export function resolveShareImport(
     for (const item of payload.items) {
       push(addShareDays(payload.start, item.i), item.i, item.s, item.r, item.p, item.variant);
     }
+  } else if (payload.kind === 'dates') {
+    for (const item of payload.items) {
+      const date = payload.dates[item.i];
+      if (date) {
+        push(date, item.i, item.s, item.r, item.p, item.variant);
+      }
+    }
   }
   meals.sort((left, right) => compareIndexThenSlot(left.day, left.s, right.day, right.s));
   return { meals, skipped };
 }
 
-/** Recipe id, ISO date, `start+days` (for example `2026-11-30+5`), or `list`. */
+/** Recipe id, ISO date, `start+days` (for example `2026-11-30+5`), `dates`, or `list`. */
 export function shareTargetKey(kind: ShareKind, spec: ShareContentSpec): string {
   if (kind === 'recipe') {
     return (spec as ShareRecipeContentSpec).r;
@@ -879,6 +964,9 @@ export function shareTargetKey(kind: ShareKind, spec: ShareContentSpec): string 
   }
   if (kind === 'list') {
     return 'list';
+  }
+  if (kind === 'dates') {
+    return 'dates';
   }
   const week = spec as ShareWeekContentSpec;
   return `${week.start}+${week.days}`;
@@ -917,6 +1005,12 @@ export function shareContentHash(kind: ShareKind, spec: ShareContentSpec): strin
         return left[1] - right[1];
       });
     return fnv1a(`${kind}${JSON.stringify(rows)}`);
+  }
+  if (kind === 'dates') {
+    const dates = spec as ShareDatesContentSpec;
+    return fnv1a(
+      `${kind}${JSON.stringify({ dates: dates.dates.slice(), it: hashRows(dates.items) })}`,
+    );
   }
   const week = spec as ShareWeekContentSpec;
   return fnv1a(

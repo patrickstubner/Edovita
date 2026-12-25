@@ -112,6 +112,11 @@ export { SaveButton, type SaveButtonProps } from './SaveButton.tsx';
 export { SenderFilterSheet, type SenderFilterSheetProps } from './SenderFilterSheet.tsx';
 export { Screen, type ScreenProps } from './Screen.tsx';
 export {
+  PlanShareSheet,
+  type PlanShareDurationOption,
+  type PlanShareSheetProps,
+} from './PlanShareSheet.tsx';
+export {
   ShareSheet,
   type ShareSheetProps,
   type ShareVariantOption,

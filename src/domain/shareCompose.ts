@@ -35,6 +35,7 @@ import {
 } from './shareHistory.ts';
 import type {
   RecipeVariant,
+  ShareDatesContentSpec,
   ShareDayContentSpec,
   ShareDayItem,
   ShareKind,
@@ -45,6 +46,11 @@ import type {
   ShareWeekContentSpec,
   ShareWeekItem,
 } from './types.ts';
+import {
+  SHARE_MAX_DATES,
+  SHARE_RANGE_DAYS_MAX,
+  SHARE_RANGE_DAYS_MIN,
+} from './sharePlanLength.ts';
 
 export interface SharePlanRow {
   readonly id: string;
@@ -73,6 +79,12 @@ export type ShareDraft =
       readonly tk: string;
       readonly hash: string;
       readonly spec: ShareWeekContentSpec;
+    }
+  | {
+      readonly kind: 'dates';
+      readonly tk: string;
+      readonly hash: string;
+      readonly spec: ShareDatesContentSpec;
     }
   | {
       readonly kind: 'list';
@@ -240,7 +252,7 @@ export function buildWeekShare(
   dates: readonly string[],
   rows: readonly SharePlanRow[],
 ): ShareBuilt | null {
-  if (dates.length < 3 || dates.length > 7) {
+  if (dates.length < SHARE_RANGE_DAYS_MIN || dates.length > SHARE_RANGE_DAYS_MAX) {
     return null;
   }
   const start = dates[0];
@@ -272,6 +284,50 @@ export function buildWeekShare(
       kind: 'week',
       tk: shareTargetKey('week', spec),
       hash: shareContentHash('week', spec),
+      spec,
+    },
+  };
+}
+
+export function buildDatesShare(
+  dates: readonly string[],
+  rows: readonly SharePlanRow[],
+): ShareBuilt | null {
+  if (dates.length < 1 || dates.length > SHARE_MAX_DATES) {
+    return null;
+  }
+  const unique = [...new Set(dates)].sort();
+  if (unique.length !== dates.length) {
+    return null;
+  }
+  const indexOf = new Map(unique.map((date, index) => [date, index]));
+  const { kept, omittedSnacks } = takeOnePerSlot(
+    rows.filter((row) => indexOf.has(row.date)),
+  );
+  if (kept.length === 0) {
+    return null;
+  }
+  const used = new Set(kept.map((row) => row.date));
+  if (unique.some((date) => !used.has(date))) {
+    return null;
+  }
+  const items: ShareWeekItem[] = kept.map((row) => ({
+    i: indexOf.get(row.date) ?? 0,
+    s: row.slot,
+    r: row.recipeId,
+    p: clampSharePortions(row.portions),
+    ...optionalAdaptedVariant(row.variant),
+  }));
+  const spec: ShareDatesContentSpec = {
+    dates: unique,
+    items,
+  };
+  return {
+    omittedSnacks,
+    draft: {
+      kind: 'dates',
+      tk: shareTargetKey('dates', spec),
+      hash: shareContentHash('dates', spec),
       spec,
     },
   };
@@ -362,6 +418,20 @@ export function payloadForShare(
       ...envelope,
       kind: 'list',
       items: draft.spec.items.map((item) => ({ i: item.i, a: item.a, u: item.u })),
+    };
+  }
+  if (draft.kind === 'dates') {
+    return {
+      ...envelope,
+      kind: 'dates',
+      dates: draft.spec.dates.slice(),
+      items: draft.spec.items.map((item) => ({
+        i: item.i ?? 0,
+        s: item.s,
+        r: item.r,
+        p: item.p,
+        ...optionalAdaptedVariant(item.variant),
+      })),
     };
   }
   return {

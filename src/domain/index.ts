@@ -103,6 +103,8 @@ export {
   type ShareDayContentSpec,
   type ShareDayItem,
   type ShareDayPayload,
+  type ShareDatesContentSpec,
+  type ShareDatesPayload,
   type ShareListContentSpec,
   type ShareEncoded,
   type ShareImportError,
@@ -291,6 +293,16 @@ export {
   shareTargetKey,
   type ShareCapOverrides,
 } from './parseShareImport.ts';
+export {
+  SHARE_MAX_DATES,
+  SHARE_RANGE_DAYS_MAX,
+  SHARE_RANGE_DAYS_MIN,
+  pickNearestDates,
+  sanitizeShareFromDate,
+  shareRangeDates,
+  type ShareDatePick,
+  type ShareFromDateResult,
+} from './sharePlanLength.ts';
 export { mergeRecipeIntoShoppingList } from './shopping.ts';
 export {
   SHARE_HISTORY_MAX_ENTRIES,
@@ -348,6 +360,7 @@ export {
 } from './receiveSenders.ts';
 
 export {
+  buildDatesShare,
   buildDayShare,
   buildListShare,
   buildRecipeShare,

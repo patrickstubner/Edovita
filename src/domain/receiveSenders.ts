@@ -151,7 +151,11 @@ export function senderNamesFor(
         return group.recipes.length > 0;
       }
       if (screen === 'plan') {
-        return group.kinds.includes('day') || group.kinds.includes('week');
+        return (
+          group.kinds.includes('day') ||
+          group.kinds.includes('week') ||
+          group.kinds.includes('dates')
+        );
       }
       return group.lines.length > 0;
     })

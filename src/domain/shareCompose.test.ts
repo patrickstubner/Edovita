@@ -5,6 +5,7 @@ import {
   type ShareHistoryStore,
 } from './shareHistory.ts';
 import {
+  buildDatesShare,
   buildDayShare,
   buildListShare,
   buildRecipeShare,
@@ -73,6 +74,8 @@ describe('shareCompose', () => {
     });
     expect(buildDayShare('2026-12-02', ROWS)).toBeNull();
 
+    expect(buildWeekShare(['2026-11-30', '2026-12-01'], ROWS)?.draft.kind).toBe('week');
+    expect(buildWeekShare(['2026-11-30'], ROWS)).toBeNull();
     const week = buildWeekShare(['2026-11-30', '2026-12-01', '2026-12-02'], ROWS);
     expect(week?.draft.kind).toBe('week');
     expect(week?.draft.tk).toBe('2026-11-30+3');
@@ -165,6 +168,21 @@ describe('shareCompose', () => {
     expect(text).toContain("From O'Brien");
     expect(text).toContain('https://example.invalid/#/geteilt#import=abc');
     expect(text).not.toMatch(/kcal|BMI|weight|kg/i);
+  });
+
+  it('builds a dates share from an explicit sorted day list', () => {
+    const built = buildDatesShare(['2026-12-01', '2026-11-30'], ROWS);
+    expect(built?.draft.kind).toBe('dates');
+    expect(built?.draft.tk).toBe('dates');
+    if (!built || built.draft.kind !== 'dates') {
+      return;
+    }
+    expect(built.draft.spec.dates).toEqual(['2026-11-30', '2026-12-01']);
+    const payload = payloadForShare(built.draft, { sid: 'sdateshare1', rev: 1 }, 'Kitchen');
+    expect(payload.kind).toBe('dates');
+    expect(payload).not.toHaveProperty('includePast');
+    const encoded = encodeShareImport(payload);
+    expect(encoded.ok).toBe(true);
   });
 
   it('builds a list share with catalog id, amount, and unit only', () => {

@@ -532,8 +532,24 @@ describe('encodeShareImport and parseShareImport', () => {
     );
     assertCode(fragmentOf(week([weekItem(5, 'lunch')], 5)), 'schema');
     assertCode(fragmentOf(week([weekItem(-1, 'lunch')], 5)), 'schema');
-    assertCode(fragmentOf(week([weekItem(0, 'lunch')], 2)), 'schema');
+    expect(parseShareImport(fragmentOf(week([weekItem(0, 'lunch')], 2))).ok).toBe(true);
+    expect(parseShareImport(fragmentOf(week([weekItem(1, 'dinner')], 2))).ok).toBe(true);
+    expect(parseShareImport(fragmentOf(week([weekItem(0, 'lunch')], 7))).ok).toBe(true);
+    assertCode(fragmentOf(week([weekItem(0, 'lunch')], 1)), 'schema');
     assertCode(fragmentOf(week([weekItem(0, 'lunch')], 8)), 'schema');
+    assertCode(fragmentOf(week([weekItem(0, 'lunch')], 2.5)), 'schema');
+    assertCode(
+      fragmentOf({
+        v: 1,
+        kind: 'week',
+        sid: SID,
+        rev: 1,
+        start: '2026-11-30',
+        days: '2',
+        items: [weekItem(0, 'lunch')],
+      }),
+      'schema',
+    );
     assertCode(fragmentOf(week([weekItem(0, 'lunch'), weekItem(0, 'lunch')], 5)), 'schema');
     assertCode(fragmentOf(week([], 5)), 'count');
     assertCode(fragmentOf(week([{ s: 'lunch', r: 'oats', p: 2 }], 5)), 'schema');
@@ -714,6 +730,108 @@ describe('shareTargetKey and shareContentHash', () => {
       weekHash,
     );
     expect(weekItems[0]?.i).toBe(1);
+  });
+});
+
+describe('dates share codec', () => {
+  const datesPayload = (
+    dates: unknown,
+    items: unknown,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    v: 1,
+    kind: 'dates',
+    sid: SID,
+    rev: 1,
+    dates,
+    items,
+    ...extra,
+  });
+
+  it('accepts unique sorted ISO dates and rejects unsorted, duplicate, unused, or oversized lists', () => {
+    const dates = ['2026-12-01', '2026-12-03'];
+    const items = [
+      { i: 0, s: 'lunch', r: 'oats', p: 2 },
+      { i: 1, s: 'dinner', r: 'pho_beef', p: 2 },
+    ];
+    const encoded = encodeShareImport(datesPayload(dates, items, { from: 'Kitchen' }));
+    expect(encoded.ok).toBe(true);
+    if (!encoded.ok) {
+      return;
+    }
+    const parsed = parseShareImport(encoded.value.fragment);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok && parsed.value.kind === 'dates') {
+      expect(parsed.value.dates).toEqual(dates);
+      expect(parsed.value).not.toHaveProperty('includePast');
+      expect(parsed.value).not.toHaveProperty('fromDate');
+    }
+
+    const assertDates = (payload: unknown, code: string) => {
+      const result = parseShareImport(fragmentOf(payload));
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toBe(code);
+      }
+    };
+    assertDates(datesPayload(['2026-12-03', '2026-12-01'], items), 'schema');
+    assertDates(datesPayload(['2026-12-01', '2026-12-01'], items), 'schema');
+    assertDates(datesPayload(['2026-02-30'], [{ i: 0, s: 'lunch', r: 'oats', p: 2 }]), 'schema');
+    assertDates(datesPayload(['not-a-date'], [{ i: 0, s: 'lunch', r: 'oats', p: 2 }]), 'schema');
+    assertDates(datesPayload([], [{ i: 0, s: 'lunch', r: 'oats', p: 2 }]), 'count');
+    assertDates(datesPayload(dates, []), 'count');
+    assertDates(datesPayload(dates, [{ i: 0, s: 'lunch', r: 'oats', p: 2 }]), 'schema');
+    assertDates(datesPayload(dates, [{ i: 2, s: 'lunch', r: 'oats', p: 2 }]), 'schema');
+    const tooMany = Array.from({ length: 13 }, (_, index) => addShareDays('2026-01-01', index));
+    assertDates(
+      datesPayload(
+        tooMany,
+        tooMany.map((_, index) => ({ i: index, s: 'lunch', r: 'oats', p: 2 })),
+      ),
+      'count',
+    );
+  });
+
+  it('resolves dates meals by list index and refuses oversized payloads without truncating', () => {
+    const parsed = parseShareImport(
+      fragmentOf(
+        datesPayload(
+          ['2026-12-01', '2026-12-03'],
+          [
+            { i: 1, s: 'dinner', r: 'pho_beef', p: 2 },
+            { i: 0, s: 'lunch', r: 'oats', p: 1 },
+          ],
+        ),
+      ),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    expect(resolveShareImport(parsed.value, () => true).meals.map((meal) => `${meal.date}${meal.s}`)).toEqual([
+      '2026-12-01lunch',
+      '2026-12-03dinner',
+    ]);
+    expect(shareTargetKey('dates', { dates: ['2026-12-01'], items: [] })).toBe('dates');
+
+    const longDates = Array.from({ length: 12 }, (_, index) => addShareDays('2026-01-01', index));
+    const longItems = [];
+    for (let index = 0; index < longDates.length; index += 1) {
+      for (const slot of ['breakfast', 'lunch', 'dinner', 'snack'] as const) {
+        longItems.push({ i: index, s: slot, r: 'x'.repeat(40), p: 8 });
+      }
+    }
+    const oversized = encodeShareImport(
+      datesPayload(longDates, longItems, {
+        sid: `s${'d'.repeat(16)}`,
+        rev: 9999,
+        from: '字'.repeat(40),
+      }),
+    );
+    expect(oversized.ok).toBe(false);
+    if (!oversized.ok) {
+      expect(oversized.error).toBe('size');
+    }
   });
 });
 

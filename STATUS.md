@@ -1,4 +1,10 @@
-# STATUS.md – As of 25.12.2026, base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`
+# STATUS.md – As of 25.12.2026, base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`
+
+## Addendum 25.12.2026: Plan share length and `dates` shares (issue #134)
+
+Against base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`. A plan share opens «Share plan» with a native duration select: all planned days (default), only today, or 2–7 days. All planned days skip empty days and send a `dates` payload. The past-days checkbox and optional «Ab» date stay off the link. Invalid or future «Ab» values are ignored. The hard cap is 12 days: today and later days first, then the most recent past days; leftover days are named. A week range now accepts 2–7 days. Received `dates` shares open on Plan with the sender filter, landing banner, per-meal take-over, and single-day removal. No new packages. Dexie stays schema v7. `prototype/` is unchanged.
+
+- **Checks (against base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`):** `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2308 modules, 3106 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23, 0 missing / 0 unused UI keys); `pnpm test` (Rstest `0.12.6`: 63 files, 466/466); `pnpm run build` (`10189.3 kB`, `8114.4 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10191.3 kB`, `8114.6 kB` gzip) + `GITHUB_PAGES=true DIST_DIR=dist-pages pnpm run security:check` (OK); Playwright `pnpm exec playwright test --workers=1` (106/106, light and dark `390×844`).
 
 ## Addendum 25.12.2026: Shopping lists as a `#/geteilt` share kind (issue #132)
 

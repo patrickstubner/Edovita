@@ -117,6 +117,10 @@ describe('E15d / E15f sender share sheet', () => {
     await screen.findByTestId('share-week');
 
     fireEvent.click(screen.getByTestId('share-week'));
+    fireEvent.change(await screen.findByTestId('share-plan-duration'), {
+      target: { value: '7' },
+    });
+    fireEvent.click(screen.getByTestId('share-plan-next'));
     fireEvent.change(await screen.findByTestId('share-label'), { target: { value: 'Kitchen' } });
     fireEvent.change(screen.getByTestId('share-from'), { target: { value: 'naïve' } });
     fireEvent.click(screen.getByTestId('share-submit'));
@@ -141,6 +145,10 @@ describe('E15d / E15f sender share sheet', () => {
     });
 
     fireEvent.click(screen.getByTestId('share-week'));
+    fireEvent.change(await screen.findByTestId('share-plan-duration'), {
+      target: { value: '7' },
+    });
+    fireEvent.click(screen.getByTestId('share-plan-next'));
     expect(await screen.findByTestId('share-submit')).toHaveTextContent('Aktualisierung teilen');
     expect(screen.getByTestId('share-history')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('share-submit'));
@@ -167,6 +175,10 @@ describe('E15d / E15f sender share sheet', () => {
 
     const opener = await screen.findByTestId(`share-day-${today}`);
     fireEvent.click(opener);
+    fireEvent.change(await screen.findByTestId('share-plan-duration'), {
+      target: { value: '1' },
+    });
+    fireEvent.click(screen.getByTestId('share-plan-next'));
     const sheet = await screen.findByTestId('share-sheet');
     expect(sheet).toHaveAttribute('aria-modal', 'true');
     fireEvent.change(screen.getByTestId('share-label'), { target: { value: 'Kitchen' } });

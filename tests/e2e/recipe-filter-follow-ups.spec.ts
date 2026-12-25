@@ -112,6 +112,7 @@ test.describe('Recipe filter follow-ups (#142)', () => {
     await page.getByTestId('plan-pick-oven_salmon').click();
     await page.getByTestId('plan-sheet-confirm').click();
     await page.getByTestId('share-week').click();
+    await page.getByTestId('share-plan-next').click();
     await page.getByTestId('share-label').fill('Kitchen');
     await page.getByTestId('share-from').fill('Kitchen');
     await page.getByTestId('share-submit').click();

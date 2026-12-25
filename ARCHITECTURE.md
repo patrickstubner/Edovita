@@ -1,5 +1,9 @@
 # ARCHITECTURE.md – Edovita
 
+## Plan share length and `dates` shares (issue #134)
+
+Against base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`. Plan day and week share controls open a duration sheet, then the existing compose sheet. «Nur heute» sends `day`. 2–7 consecutive days send `week` (`SHARE_DAY_COUNT_MIN` is 2). «Alle geplanten Tage» sends `dates`: unique sorted ISO dates, at most 12, each with at least one meal, item index `i` into that list. `pickNearestDates` keeps today and future days first, then the most recent past days. Receive-in-place stores `dates` like other plan shares. `dropReceivedDay` removes one listed day and reindexes the rest. No new packages. Dexie stays schema v7.
+
 ## Shopping lists as a `#/geteilt` share kind (issue #132)
 
 Against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. `#/einkauf#import=` stays the QR codec. `#/geteilt` list payloads use catalog `i`, amount `a`, and unit `u` (`g` / `ml` / `pc`) only, with the existing size caps. The shopping list opens the same share sheet as recipes and plans. A stored list lands on `#/einkauf` with the sender chip and banner. Take-over writes only after keep-or-add answers, or immediately when no line needs a question. Remove drops the stored share after confirm and does not retract a take-over. Removing one day of a received week share drops only that day and deletes the share only when no meals remain. No new packages. Dexie stays schema v7.
