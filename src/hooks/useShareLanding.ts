@@ -36,7 +36,7 @@ export function useShareLanding(
   }, []);
 
   return {
-    visible: landingFrom !== null && senderName !== null,
+    visible: landingFrom !== null && senderName === landingFrom,
     from: landingFrom ?? '',
     dismiss,
   };

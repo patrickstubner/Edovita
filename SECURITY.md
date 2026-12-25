@@ -27,7 +27,7 @@ Reviewed against base `main` `b56243010d04fe6cb6517b6c0e4ef88988912b93`. No new 
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
-| 1 | Input validation and injection | List shares use catalog food ids, units `g`/`ml`/`pc`, amount caps, and a 40-line limit. Names stay React text. No `innerHTML`. | no finding | Keep list validation on the share codec. |
+| 1 | Input validation and injection | List shares validate food id format against `FOOD_ID_RE`. Acceptance requires at least one known catalog ingredient. Units stay `g`/`ml`/`pc`, amounts are capped, and a list has at most 40 lines. Full shopping-list take-over follows in `#132`. Names stay React text. No `innerHTML`. | no finding | Keep list validation on the share codec. |
 | 2 | Secrets and personal data | The banner shows the unverified-name hint. Received shares stay device-only. | no finding | Do not treat the display name as checked. |
 | 3 | Access control | Opening a list link does not write shopping rows. | no finding | Keep confirm-before-write for lists. |
 | 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |

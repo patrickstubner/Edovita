@@ -288,6 +288,37 @@ describe('receive a share in place', () => {
     });
   });
 
+  it('hides the landing banner after switching to a different sender', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.set(COMPLETE_PROFILE);
+    await storage.receivedShares.accept(
+      tokenOf({
+        v: 1,
+        kind: 'recipe',
+        sid: 'sadasend01',
+        rev: 1,
+        from: 'Ada',
+        r: 'lentil_curry',
+        p: 2,
+      }),
+      1_700_000_000_000,
+    );
+    await openShare(fragmentOf(recipePayload(1, 'Kitchen')), storage);
+    expect(await screen.findByTestId('shared-link-banner')).toHaveTextContent(
+      'Von Kitchen',
+    );
+    fireEvent.click(screen.getByTestId('recipe-filters-open'));
+    const senderButtons = await screen.findAllByTestId('filter-sender');
+    const ada = senderButtons.find((button) => button.textContent?.includes('Ada'));
+    expect(ada).toBeTruthy();
+    fireEvent.click(ada!);
+    fireEvent.click(screen.getByTestId('recipe-filter-apply'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('shared-link-banner')).toBeNull();
+    });
+    expect(screen.getByTestId('recipe-filters-chip-from')).toHaveTextContent('Von Ada');
+  });
+
   it('uses the anonymous sender label on the landing banner', async () => {
     const storage = createMemoryStorage();
     await storage.profile.set(COMPLETE_PROFILE);
