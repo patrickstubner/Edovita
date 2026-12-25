@@ -686,11 +686,16 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
         },
       ],
     });
+    await storage.ratings.setSaved('oven_salmon', true);
     window.location.hash = '#/rezepte';
     render(<App navigatorLanguages={['de-CH']} storage={storage} />);
     expect(
       await screen.findByRole('heading', { name: 'Rezepte für dich' }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('recipe-filters-open'));
+    fireEvent.click(screen.getByTestId('filter-prop-saved'));
+    fireEvent.click(screen.getByTestId('recipe-filter-apply'));
+    expect(screen.getByTestId('recipe-card-oven_salmon')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('recipe-card-add-plan-oven_salmon'));
     expect(screen.getByTestId('plan-sheet')).toBeInTheDocument();

@@ -138,7 +138,7 @@ export function SlotConflictDialog({
             </p>
           ))}
         </div>
-        <div className="edo-sheet-actions">
+        <div className="edo-slot-conflict-actions">
           <button
             type="button"
             className="edo-btn"

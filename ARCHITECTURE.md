@@ -2,7 +2,7 @@
 
 ## Plan take-over and slot conflict (issue #131)
 
-Against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`. Recipe cards open the same `PlanSheet` as recipe detail. Day chips follow `planPickerDates` (the next 14 days of the infinite plan) and mark a day when the selected slot is already filled. Shared day and week rows stay view-only until the user taps Take over on one meal. Breakfast, lunch, and dinner ask before replacing a filled slot; Keep existing writes nothing. Snack stays additive, matching `upsertPlanItem`. A single-meal take-over writes only the own plan. `receivedShares` and the receive log stay unchanged, so remaining shared meals stay visible and `plan.shared.from` rows are not duplicated. Names stay React text. No new packages. Dexie stays schema v7.
+Against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`. Recipe cards open the same `PlanSheet` as recipe detail. Day chips follow `planPickerDates` (the next 14 days of the infinite plan) and mark a day when the selected slot is already filled. Shared day and week rows stay view-only until the user taps Take over on one meal. Breakfast, lunch, and dinner ask before replacing a filled slot; Keep existing writes nothing. Snack stays additive, matching `upsertPlanItem`. A single-meal take-over writes only the own plan. `receivedShares` and the receive log stay unchanged, so remaining shared meals stay visible and `plan.shared.from` rows are not duplicated. The conflict dialog stacks its two actions. While the jump-to-today arrow is visible, shared Take over buttons leave inline-end room so the arrow does not cover them. Names stay React text. No new packages. Dexie stays schema v7.
 
 ## Shared-link banner (issue #130)
 

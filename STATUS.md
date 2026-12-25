@@ -1,5 +1,11 @@
 # STATUS.md – As of 25.12.2026, base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`
 
+## Addendum 25.12.2026: Plan take-over layout follow-up (issue #131)
+
+Against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`. The slot-conflict dialog stacks Overwrite and Keep existing as full-width buttons. While the jump-to-today arrow is visible, shared Take over buttons leave room on the inline end so the arrow does not cover them. Snack take-over stays additive.
+
+- **Checks (against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`):** `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2300 modules, 3070 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm run build` (`10143.0 kB`, `8104.1 kB` gzip); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10145.0 kB`, `8104.3 kB` gzip); Playwright `pnpm exec playwright test --workers=1` (96/96, light and dark `390×844`). Local `pnpm test` on this VM hit the 5 s Rstest timeout on unchanged recipe-list files after the suite slowed from about 50 s to about 110 s; GitHub CI is the remaining unit-test gate.
+
 ## Addendum 25.12.2026: Plan take-over and slot conflict (issue #131)
 
 Against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`. Recipe cards open the existing `PlanSheet` for day and meal. Filled days are marked. Shared plan meals have their own Take over button and show `Yours: <name>` when the own exclusive slot is filled. A filled breakfast, lunch, or dinner asks Overwrite or Keep existing; Keep writes nothing. Snack stays additive. The toast names the recipe, day, and meal. Taking over one shared meal writes only the own plan. The stored share and receive log stay in place, remaining meals stay visible, and `plan.shared.from` rows are not duplicated. No new packages. Dexie stays schema v7. `prototype/` is unchanged.

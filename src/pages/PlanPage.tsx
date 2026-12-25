@@ -594,7 +594,10 @@ export function PlanPage() {
         ) : null}
         <PlanAdaptSection />
 
-        <div className="edo-stack" data-testid="plan-list">
+        <div
+          className={infinite.showJump ? 'edo-stack edo-plan-list-jump' : 'edo-stack'}
+          data-testid="plan-list"
+        >
           {share.canShareWeek || share.weekCaption() ? (
             <div className="edo-card edo-stack-sm" data-testid="share-week-card">
               {share.canShareWeek ? (

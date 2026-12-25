@@ -16,6 +16,13 @@ function localTodayIso(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+function localAddDaysIso(delta: number): string {
+  const now = new Date();
+  const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + delta);
+  const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+}
+
 async function finishOnboarding(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByTestId('home-onboarding-btn').click();
@@ -66,6 +73,17 @@ test.describe('plan take-over and slot conflict', () => {
     await expect(page.getByTestId('slot-conflict-dialog')).toContainText(
       'Platz bereits belegt',
     );
+    const overwriteBox = await page
+      .getByTestId('slot-conflict-overwrite')
+      .boundingBox();
+    const keepBox = await page.getByTestId('slot-conflict-keep').boundingBox();
+    expect(overwriteBox).not.toBeNull();
+    expect(keepBox).not.toBeNull();
+    expect(keepBox!.y).toBeGreaterThanOrEqual(
+      overwriteBox!.y + overwriteBox!.height + 8,
+    );
+    expect(Math.abs(overwriteBox!.x - keepBox!.x)).toBeLessThan(2);
+    expect(Math.abs(overwriteBox!.width - keepBox!.width)).toBeLessThan(2);
     await page.getByTestId('slot-conflict-keep').click();
     await expect(page.getByTestId('slot-conflict-dialog')).toHaveCount(0);
     await page.goto('/#/plan');
@@ -142,6 +160,57 @@ test.describe('plan take-over and slot conflict', () => {
     await expect(page.getByTestId(`plan-day-${today}`)).toContainText(
       'Ofenlachs',
     );
+  });
+
+  test('keeps the jump-to-today arrow off shared Take over buttons', async ({
+    page,
+  }) => {
+    await finishOnboarding(page);
+    const later = localAddDaysIso(4);
+    await page.goto(
+      encodeShareUrl({
+        v: 1,
+        kind: 'day',
+        sid: 'sdayjump01',
+        rev: 1,
+        from: 'Kitchen',
+        date: later,
+        items: [
+          { s: 'lunch', r: 'pho', p: 2 },
+          { s: 'snack', r: 'apple_skyr_pb_dip', p: 1 },
+        ],
+      }),
+    );
+    await expect(page).toHaveURL(/#\/plan$/);
+    await expect(
+      page.getByTestId(`plan-take-${later}-snack-apple_skyr_pb_dip`),
+    ).toBeVisible();
+
+    const body = page.getByTestId('screen-body');
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await expect(page.getByTestId('plan-jump-today')).toBeVisible();
+    await expect(page.getByTestId('plan-list')).toHaveClass(/edo-plan-list-jump/);
+
+    const snackTake = page.getByTestId(
+      `plan-take-${later}-snack-apple_skyr_pb_dip`,
+    );
+    await snackTake.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('plan-jump-today')).toBeVisible();
+
+    const jumpBox = await page.getByTestId('plan-jump-today').boundingBox();
+    const takeBox = await snackTake.boundingBox();
+    expect(jumpBox).not.toBeNull();
+    expect(takeBox).not.toBeNull();
+    const overlaps =
+      takeBox!.x < jumpBox!.x + jumpBox!.width &&
+      takeBox!.x + takeBox!.width > jumpBox!.x &&
+      takeBox!.y < jumpBox!.y + jumpBox!.height &&
+      takeBox!.y + takeBox!.height > jumpBox!.y;
+    expect(overlaps).toBe(false);
+    expect(takeBox!.x + takeBox!.width).toBeLessThanOrEqual(jumpBox!.x);
   });
 
   test('keeps the shopping toast guard and the shared-link banner', async ({

@@ -1194,6 +1194,19 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
   min-block-size: 44px;
 }
 
+/* Keep Take over clear of the floating jump-to-today arrow. */
+.edo-plan-list-jump .edo-plan-take-btn {
+  inline-size: calc(100% - 44px);
+  margin-inline-end: 44px;
+}
+
+.edo-slot-conflict-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block-start: 12px;
+}
+
 .edo-plan-yours,
 .edo-plan-taken {
   font-weight: 700;
