@@ -521,6 +521,7 @@
   "sh.label.ph": "Par exemple la cuisine",
   "sh.label.hint": "Seul cet appareil garde ce libellé. Il ne fait pas partie du lien.",
   "sh.from.label": "Ton nom sur le plan partagé (facultatif)",
+  "sh.from.label.list": "Ton nom sur le lien partagé (facultatif)",
   "sh.from.hint": "Affiché comme « De … ». Le nom n'est pas vérifié : chacun peut saisir n'importe quel nom en créant un lien.",
   "sh.hist.title": "Déjà partagé",
   "sh.cap.shared": "Partagé avec {label} le {date}",

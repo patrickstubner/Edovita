@@ -521,6 +521,7 @@
   "sh.label.ph": "Por exemplo, a cozinha",
   "sh.label.hint": "Só este aparelho guarda este rótulo. Ele não faz parte do link.",
   "sh.from.label": "Seu nome no plano compartilhado (opcional)",
+  "sh.from.label.list": "Seu nome no link compartilhado (opcional)",
   "sh.from.hint": "Aparece como «De …». O nome não é verificado: qualquer pessoa pode digitar qualquer nome ao criar um link.",
   "sh.hist.title": "Já compartilhado",
   "sh.cap.shared": "Compartilhado com {label} em {date}",

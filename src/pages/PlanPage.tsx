@@ -123,11 +123,16 @@ export function PlanPage() {
     typeof locationState?.planToast === 'string' ? locationState.planToast : null;
 
   const { store: shareStore } = useShareHistory();
-  const { doc: receivedDoc, remove: removeReceivedShare } = useReceivedShares();
+  const {
+    doc: receivedDoc,
+    remove: removeReceivedShare,
+    dropDay: dropReceivedShareDay,
+  } = useReceivedShares();
   const [removeDay, setRemoveDay] = useState<{
     readonly sid: string;
     readonly from: string;
     readonly when: string;
+    readonly date: string | null;
   } | null>(null);
   const receivedPlans = receivedDoc.entries.filter(
     (entry) => entry.value.kind === 'day' || entry.value.kind === 'week',
@@ -581,6 +586,7 @@ export function PlanPage() {
                 setRemoveDay({
                   sid: entry.sid,
                   from: entry.value.from ?? '',
+                  date: null,
                   when: fmtDate(
                     parseIsoDateLocal(
                       entry.value.kind === 'day'
@@ -875,12 +881,13 @@ export function PlanPage() {
                     {block.meals[0] ? (
                       <button
                         type="button"
-                        className="edo-btn edo-btn-secondary"
+                        className="edo-btn edo-btn-secondary edo-plan-shared-remove"
                         data-testid={`plan-shared-remove-${iso}-${block.meals[0].sid}`}
                         onClick={() =>
                           setRemoveDay({
                             sid: block.meals[0]!.sid,
                             from: block.from,
+                            date: iso,
                             when: fmtDate(parseIsoDateLocal(iso), {
                               weekday: 'long',
                               day: 'numeric',
@@ -1080,8 +1087,12 @@ export function PlanPage() {
             return;
           }
           const sid = removeDay.sid;
+          const date = removeDay.date;
           setRemoveDay(null);
-          void removeReceivedShare(sid).then((ok) => {
+          const work = date
+            ? dropReceivedShareDay(sid, date)
+            : removeReceivedShare(sid);
+          void work.then((ok) => {
             if (ok) {
               setSenderName(null);
               setSenderPaused(false);

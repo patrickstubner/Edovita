@@ -157,7 +157,9 @@ export function ListQtyDialog({
                 <button
                   type="button"
                   className={
-                    conflict.choice === 'keep' ? 'edo-btn' : 'edo-btn edo-btn-secondary'
+                    conflict.choice === 'keep'
+                      ? 'edo-btn edo-qty-opt'
+                      : 'edo-btn edo-btn-secondary edo-qty-opt'
                   }
                   role="radio"
                   aria-checked={conflict.choice === 'keep'}
@@ -170,7 +172,9 @@ export function ListQtyDialog({
                 <button
                   type="button"
                   className={
-                    conflict.choice === 'add' ? 'edo-btn' : 'edo-btn edo-btn-secondary'
+                    conflict.choice === 'add'
+                      ? 'edo-btn edo-qty-opt'
+                      : 'edo-btn edo-btn-secondary edo-qty-opt'
                   }
                   role="radio"
                   aria-checked={conflict.choice === 'add'}

@@ -9,6 +9,7 @@ import {
   acceptReceived,
   emptyReceivedDocument,
   receivedPayloadUsable,
+  dropReceivedDay,
   removeReceived,
   sanitizeReceivedDocument,
   screenForReceivedKind,
@@ -222,5 +223,35 @@ describe('received shares', () => {
     }
     const next = removeReceived(second.document, 'sreceive01');
     expect(next.entries.map((entry) => entry.sid)).toEqual(['sreceive02']);
+  });
+
+  it('drops one day from a week share and keeps the other days', () => {
+    const week: SharePayload = {
+      v: 1,
+      kind: 'week',
+      sid: 'sweekdrop1',
+      rev: 1,
+      from: 'Kitchen',
+      start: '2026-12-25',
+      days: 7,
+      items: [
+        { i: 0, s: 'dinner', r: 'oven_salmon', p: 2 },
+        { i: 1, s: 'lunch', r: 'pho', p: 2 },
+      ],
+    };
+    const stored = acceptReceived(emptyReceivedDocument(), tokenOf(week), NOW);
+    expect(stored.ok).toBe(true);
+    if (!stored.ok) {
+      return;
+    }
+    const next = dropReceivedDay(stored.document, 'sweekdrop1', '2026-12-25');
+    expect(next.entries).toHaveLength(1);
+    const value = next.entries[0]?.value;
+    expect(value?.kind).toBe('week');
+    if (value?.kind === 'week') {
+      expect(value.items).toEqual([{ i: 1, s: 'lunch', r: 'pho', p: 2 }]);
+    }
+    const gone = dropReceivedDay(next, 'sweekdrop1', '2026-12-26');
+    expect(gone.entries).toEqual([]);
   });
 });

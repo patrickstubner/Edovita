@@ -276,7 +276,7 @@ export function useListShare(items: readonly ShoppingItem[]) {
       onPickChip: (label: string) => {
         setSession((prev) => (prev ? { ...prev, label, error: '' } : prev));
       },
-      fromHeading: t('sh.from.label'),
+      fromHeading: t('sh.from.label.list'),
       fromHint: t('sh.from.hint'),
       from: session.from,
       onFrom: (value: string) => {

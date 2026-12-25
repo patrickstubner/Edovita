@@ -117,6 +117,11 @@ export interface ReceivedShareRepository {
   replace(raw: unknown): Promise<void>;
   /** Drops one stored share. Does not retract a take-over already written. */
   remove(sid: string): Promise<ReceivedDocument>;
+  /**
+   * Drops one shared day. A week share keeps its other days.
+   * Does not retract a take-over already written.
+   */
+  dropDay(sid: string, date: string): Promise<ReceivedDocument>;
   clear(): Promise<void>;
 }
 

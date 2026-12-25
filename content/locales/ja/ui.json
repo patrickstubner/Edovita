@@ -521,6 +521,7 @@
   "sh.label.ph": "例: キッチン",
   "sh.label.hint": "このラベルはこの端末だけに保存されます。リンクには入りません。",
   "sh.from.label": "共有プランに載せる自分の名前（任意）",
+  "sh.from.label.list": "共有リンクに載せる自分の名前（任意）",
   "sh.from.hint": "«From …» と表示されます。名前は確認されません。リンクを作る人はどんな名前でも入力できます。",
   "sh.hist.title": "これまでに共有",
   "sh.cap.shared": "{date} に {label} と共有済み",

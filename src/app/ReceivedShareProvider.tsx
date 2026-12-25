@@ -41,6 +41,8 @@ export interface ReceivedShareContextValue {
   readonly clearIntent: () => void;
   /** Removes one stored share on this device. Taken-over rows stay. */
   readonly remove: (sid: string) => Promise<boolean>;
+  /** Drops one shared day. A week share keeps its other days. */
+  readonly dropDay: (sid: string, date: string) => Promise<boolean>;
 }
 
 export const ReceivedShareContext = createContext<ReceivedShareContextValue | null>(null);
@@ -198,6 +200,24 @@ export function ReceivedShareProvider({
     [publish, repository],
   );
 
+  const dropDay = useCallback(
+    async (sid: string, date: string): Promise<boolean> => {
+      try {
+        const next = await repository.dropDay(sid, date);
+        publish(next);
+        if (!next.entries.some((entry) => entry.sid === sid)) {
+          setIntent((current) => (current?.sid === sid ? null : current));
+        }
+        setError(null);
+        return true;
+      } catch (err) {
+        setError(classifyStorageError(err, 'write'));
+        return false;
+      }
+    },
+    [publish, repository],
+  );
+
   const value = useMemo<ReceivedShareContextValue>(
     () => ({
       doc,
@@ -211,12 +231,14 @@ export function ReceivedShareProvider({
       showNotice,
       clearIntent,
       remove,
+      dropDay,
     }),
     [
       accept,
       clearError,
       clearIntent,
       doc,
+      dropDay,
       error,
       intent,
       loading,

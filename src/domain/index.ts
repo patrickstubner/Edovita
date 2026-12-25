@@ -328,6 +328,7 @@ export {
   emptyReceivedDocument,
   persistedReceived,
   receivedPayloadUsable,
+  dropReceivedDay,
   removeReceived,
   sanitizeReceivedDocument,
   screenForReceivedKind,

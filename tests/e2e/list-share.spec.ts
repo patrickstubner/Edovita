@@ -44,6 +44,13 @@ function localTodayIso(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+function localAddDaysIso(delta: number): string {
+  const now = new Date();
+  const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + delta);
+  const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+}
+
 async function boxesDoNotOverlap(
   page: Page,
   first: string,
@@ -96,6 +103,8 @@ test.describe('shopping list as a #/geteilt share', () => {
     await page.getByTestId('shop-share-btn').click();
     const sheet = page.getByTestId('share-sheet');
     await expect(sheet).toBeVisible();
+    await expect(sheet).toContainText('geteilten Link');
+    await expect(sheet).not.toContainText('geteilten Plan');
     await page.getByTestId('share-label').fill('Kitchen');
     await page.getByTestId('share-submit').click();
     await expect(sheet).toHaveAttribute('data-share-url', /#\/geteilt#import=/);
@@ -140,6 +149,16 @@ test.describe('shopping list as a #/geteilt share', () => {
     const qty = page.getByTestId('list-qty-dialog');
     await expect(qty).toBeVisible();
     await expect(qty).toContainText('In die Einkaufsliste übernehmen?');
+    const keepOpt = page.getByTestId('list-qty-keep-eggs|pc');
+    const keepLabel = keepOpt.locator('span');
+    const keepHint = keepOpt.locator('.edo-qty-hint');
+    const keepLabelBox = await keepLabel.boundingBox();
+    const keepHintBox = await keepHint.boundingBox();
+    expect(keepLabelBox).not.toBeNull();
+    expect(keepHintBox).not.toBeNull();
+    expect(keepHintBox!.y).toBeGreaterThanOrEqual(
+      keepLabelBox!.y + keepLabelBox!.height - 1,
+    );
     await boxesDoNotOverlap(page, 'list-qty-confirm', 'list-qty-cancel');
     const confirmBox = await page.getByTestId('list-qty-confirm').boundingBox();
     const cancelBox = await page.getByTestId('list-qty-cancel').boundingBox();
@@ -210,5 +229,79 @@ test.describe('shopping list as a #/geteilt share', () => {
       () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? [],
     );
     expect(csp).toEqual([]);
+  });
+
+  test('removes one day of a received week share and keeps the other days', async ({
+    page,
+  }) => {
+    await finishOnboarding(page);
+    const today = localTodayIso();
+    const tomorrow = localAddDaysIso(1);
+    await page.goto(
+      encodeShareUrl({
+        v: 1,
+        kind: 'week',
+        sid: 'sweeke2e01',
+        rev: 1,
+        from: 'Kitchen',
+        start: today,
+        days: 7,
+        items: [
+          { i: 0, s: 'dinner', r: 'oven_salmon', p: 2 },
+          { i: 1, s: 'lunch', r: 'pho', p: 2 },
+        ],
+      }),
+    );
+    await expect(page).toHaveURL(/#\/plan$/);
+    await expect(page.getByTestId(`plan-shared-${today}`)).toContainText('Ofenlachs');
+    await page.getByTestId(`plan-shared-${tomorrow}`).scrollIntoViewIfNeeded();
+    await expect(page.getByTestId(`plan-shared-${tomorrow}`)).toContainText('Pho');
+    await page.getByTestId(`plan-shared-remove-${today}-sweeke2e01`).click();
+    await expect(page.getByTestId('remove-share-dialog')).toContainText('Wirklich entfernen?');
+    await page.getByTestId('remove-share-confirm').click();
+    await expect(page.getByTestId(`plan-shared-${today}`)).toHaveCount(0);
+    await page.getByTestId(`plan-shared-${tomorrow}`).scrollIntoViewIfNeeded();
+    await expect(page.getByTestId(`plan-shared-${tomorrow}`)).toContainText('Pho');
+  });
+
+  test('keeps the jump-to-today arrow off the shared-day Remove button', async ({
+    page,
+  }) => {
+    await finishOnboarding(page);
+    const later = localAddDaysIso(4);
+    await page.goto(
+      encodeShareUrl({
+        v: 1,
+        kind: 'day',
+        sid: 'sdayjump02',
+        rev: 1,
+        from: 'Kitchen',
+        date: later,
+        items: [{ s: 'dinner', r: 'oven_salmon', p: 2 }],
+      }),
+    );
+    await expect(page).toHaveURL(/#\/plan$/);
+    const removeBtn = page.getByTestId(`plan-shared-remove-${later}-sdayjump02`);
+    await expect(removeBtn).toBeVisible();
+    const body = page.getByTestId('screen-body');
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    await expect(page.getByTestId('plan-jump-today')).toBeVisible();
+    await expect(page.getByTestId('plan-list')).toHaveClass(/edo-plan-list-jump/);
+    await removeBtn.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('plan-jump-today')).toBeVisible();
+    const jumpBox = await page.getByTestId('plan-jump-today').boundingBox();
+    const removeBox = await removeBtn.boundingBox();
+    expect(jumpBox).not.toBeNull();
+    expect(removeBox).not.toBeNull();
+    const overlaps =
+      removeBox!.x < jumpBox!.x + jumpBox!.width &&
+      removeBox!.x + removeBox!.width > jumpBox!.x &&
+      removeBox!.y < jumpBox!.y + jumpBox!.height &&
+      removeBox!.y + removeBox!.height > jumpBox!.y;
+    expect(overlaps).toBe(false);
+    expect(removeBox!.x + removeBox!.width).toBeLessThanOrEqual(jumpBox!.x);
   });
 });

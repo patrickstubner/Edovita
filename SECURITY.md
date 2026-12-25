@@ -23,7 +23,7 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ## Security review: shopping lists as a `#/geteilt` share kind (issue #132)
 
-Reviewed against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. No new dependencies. No new network calls. CSP unchanged. List payloads accept catalog ids, `g`/`ml`/`pc`, and the existing size caps. Labels stay React text. Take-over writes the shopping list only after confirm. Remove is device-only.
+Reviewed against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. No new dependencies. No new network calls. CSP unchanged. List payloads accept catalog ids, `g`/`ml`/`pc`, and the existing size caps. Labels stay React text. Take-over writes the shopping list only after confirm. Remove is device-only. Dropping one week day re-encodes the remaining catalog meals on this device.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|

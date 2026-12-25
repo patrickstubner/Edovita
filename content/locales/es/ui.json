@@ -521,6 +521,7 @@
   "sh.label.ph": "Por ejemplo, la cocina",
   "sh.label.hint": "Solo este dispositivo guarda esta etiqueta. No forma parte del enlace.",
   "sh.from.label": "Tu nombre en el plan compartido (opcional)",
+  "sh.from.label.list": "Tu nombre en el enlace compartido (opcional)",
   "sh.from.hint": "Se muestra como «De …». El nombre no está verificado: cualquiera puede escribir cualquier nombre al crear un enlace.",
   "sh.hist.title": "Ya compartido",
   "sh.cap.shared": "Compartido con {label} el {date}",

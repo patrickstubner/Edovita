@@ -2,7 +2,7 @@
 
 ## Shopping lists as a `#/geteilt` share kind (issue #132)
 
-Against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. `#/einkauf#import=` stays the QR codec. `#/geteilt` list payloads use catalog `i`, amount `a`, and unit `u` (`g` / `ml` / `pc`) only, with the existing size caps. The shopping list opens the same share sheet as recipes and plans. A stored list lands on `#/einkauf` with the sender chip and banner. Take-over writes only after keep-or-add answers, or immediately when no line needs a question. Remove drops the stored share after confirm and does not retract a take-over. No new packages. Dexie stays schema v7.
+Against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. `#/einkauf#import=` stays the QR codec. `#/geteilt` list payloads use catalog `i`, amount `a`, and unit `u` (`g` / `ml` / `pc`) only, with the existing size caps. The shopping list opens the same share sheet as recipes and plans. A stored list lands on `#/einkauf` with the sender chip and banner. Take-over writes only after keep-or-add answers, or immediately when no line needs a question. Remove drops the stored share after confirm and does not retract a take-over. Removing one day of a received week share drops only that day and deletes the share only when no meals remain. No new packages. Dexie stays schema v7.
 
 ## Plan take-over and slot conflict (issue #131)
 

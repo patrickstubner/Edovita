@@ -521,6 +521,7 @@
   "sh.label.ph": "Zum Beispiel die Küche",
   "sh.label.hint": "Nur dieses Gerät speichert diese Bezeichnung. Sie steckt nicht im Link.",
   "sh.from.label": "Dein Name auf dem geteilten Plan (optional)",
+  "sh.from.label.list": "Dein Name auf dem geteilten Link (optional)",
   "sh.from.hint": "Wird als «Von …» angezeigt. Der Name ist nicht geprüft: Jede Person kann beim Erstellen eines Links einen beliebigen Namen angeben.",
   "sh.hist.title": "Bisher geteilt",
   "sh.cap.shared": "Geteilt mit {label} am {date}",

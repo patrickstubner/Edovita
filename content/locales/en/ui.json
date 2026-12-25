@@ -521,6 +521,7 @@
   "sh.label.ph": "For example, the kitchen",
   "sh.label.hint": "Only this device stores this label. It is not part of the link.",
   "sh.from.label": "Your name on the shared plan (optional)",
+  "sh.from.label.list": "Your name on the shared link (optional)",
   "sh.from.hint": "Shown as «From …». The name is not verified: anyone can type any name when creating a link.",
   "sh.hist.title": "Shared so far",
   "sh.cap.shared": "Shared with {label} on {date}",

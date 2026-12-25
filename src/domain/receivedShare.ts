@@ -17,6 +17,8 @@
 import {
   SHARE_IMPORT_ROUTE,
   SHARE_MAX_BASE64_LENGTH,
+  addShareDays,
+  encodeShareImport,
   parseShareImport,
   resolveShareImport,
 } from './parseShareImport.ts';
@@ -269,6 +271,97 @@ export function removeReceived(doc: ReceivedDocument, sid: string): ReceivedDocu
       })),
     landingSid: doc.landingSid === sid ? null : doc.landingSid,
   });
+}
+
+function replaceReceivedToken(
+  doc: ReceivedDocument,
+  sid: string,
+  token: string,
+): ReceivedDocument {
+  return sanitizeReceivedDocument({
+    entries: doc.entries.map((entry) => ({
+      sid: entry.sid,
+      at: entry.at,
+      token: entry.sid === sid ? token : entry.token,
+    })),
+    landingSid: doc.landingSid,
+  });
+}
+
+/**
+ * Removes one shared day from a stored day or week share.
+ * A day share is deleted. A week share keeps its other days; the record is
+ * deleted only when no meals remain. Taken-over plan rows stay untouched.
+ */
+export function dropReceivedDay(
+  doc: ReceivedDocument,
+  sid: string,
+  date: string,
+): ReceivedDocument {
+  if (!isShareSid(sid)) {
+    return sanitizeReceivedDocument({
+      entries: doc.entries.map((entry) => ({
+        sid: entry.sid,
+        at: entry.at,
+        token: entry.token,
+      })),
+      landingSid: doc.landingSid,
+    });
+  }
+  const entry = doc.entries.find((item) => item.sid === sid);
+  if (!entry) {
+    return removeReceived(doc, sid);
+  }
+  const payload = entry.value;
+  if (payload.kind === 'day') {
+    return payload.date === date ? removeReceived(doc, sid) : doc;
+  }
+  if (payload.kind !== 'week') {
+    return doc;
+  }
+  let index = -1;
+  for (let i = 0; i < payload.days; i += 1) {
+    if (addShareDays(payload.start, i) === date) {
+      index = i;
+      break;
+    }
+  }
+  if (index < 0) {
+    return doc;
+  }
+  const items = payload.items.filter((item) => item.i !== index);
+  if (items.length === 0) {
+    return removeReceived(doc, sid);
+  }
+  const nextPayload = payload.from
+    ? {
+        v: 1 as const,
+        kind: 'week' as const,
+        sid: payload.sid,
+        rev: payload.rev,
+        from: payload.from,
+        start: payload.start,
+        days: payload.days,
+        items,
+      }
+    : {
+        v: 1 as const,
+        kind: 'week' as const,
+        sid: payload.sid,
+        rev: payload.rev,
+        start: payload.start,
+        days: payload.days,
+        items,
+      };
+  const encoded = encodeShareImport(nextPayload);
+  if (!encoded.ok) {
+    return removeReceived(doc, sid);
+  }
+  return replaceReceivedToken(
+    doc,
+    sid,
+    encoded.value.fragment.slice(SHARE_IMPORT_ROUTE.length),
+  );
 }
 
 /** Plain object safe to put in IndexedDB. The parsed payload is not stored. */

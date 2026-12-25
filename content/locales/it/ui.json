@@ -521,6 +521,7 @@
   "sh.label.ph": "Per esempio la cucina",
   "sh.label.hint": "Solo questo dispositivo conserva questa etichetta. Non fa parte del link.",
   "sh.from.label": "Il tuo nome sul piano condiviso (facoltativo)",
+  "sh.from.label.list": "Il tuo nome sul link condiviso (facoltativo)",
   "sh.from.hint": "Mostrato come «Da …». Il nome non è verificato: chiunque può scrivere qualsiasi nome creando un link.",
   "sh.hist.title": "Già condiviso",
   "sh.cap.shared": "Condiviso con {label} il {date}",
