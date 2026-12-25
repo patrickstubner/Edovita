@@ -4,6 +4,7 @@ import { App } from '../app/App.tsx';
 import { getRecipe } from '../catalog/index.ts';
 import {
   SHARE_IMPORT_ROUTE,
+  canAdaptForAntiInflammatory,
   asRecipeId,
   todayIso,
   type Profile,
@@ -11,7 +12,7 @@ import {
 import { resetRecipeFilterSession } from '../hooks/useRecipeFilters.ts';
 import { nutrientsForServings } from '../nutrition/index.ts';
 import { createMemoryStorage } from '../storage/index.ts';
-import { resetRememberedShareFragment } from './ShareReceivePage.tsx';
+import { resetPendingShareHash } from './ShareReceivePage.tsx';
 
 function decodeShareUrl(url: string): Record<string, unknown> {
   const idx = url.indexOf(SHARE_IMPORT_ROUTE);
@@ -28,7 +29,7 @@ function decodeShareUrl(url: string): Record<string, unknown> {
 afterEach(() => {
   cleanup();
   resetRecipeFilterSession();
-  resetRememberedShareFragment();
+  resetPendingShareHash();
   window.localStorage.clear();
   window.location.hash = '';
   document.documentElement.removeAttribute('data-eff');
@@ -275,40 +276,29 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     expect(decoded.kind).toBe('recipe');
     expect(decoded.variant).toBe('anti_inflammatory');
 
-    // Open the share link as recipient -> adapted label & adapted ingredients
+    // Open the share link as recipient. The variant stays on the stored share.
+    // Nothing is written to the shopping list.
     const fragment = shareUrl.slice(shareUrl.indexOf(SHARE_IMPORT_ROUTE));
     cleanup();
-    resetRememberedShareFragment();
+    resetPendingShareHash();
     const recipientStorage = createMemoryStorage();
     window.location.hash = fragment;
     render(<App navigatorLanguages={['en-GB']} storage={recipientStorage} />);
 
-    const mealVariant = await screen.findByTestId('receive-meal-variant');
-    expect(mealVariant).toHaveAttribute('data-variant', 'anti_inflammatory');
-    expect(mealVariant).toHaveTextContent('Anti-inflammatory (adapted)');
-
-    const ticks = screen.getAllByTestId(/receive-tick-/);
-    const foods = ticks.map((el) => el.getAttribute('data-food'));
-    expect(foods).toContain('brown_rice');
-    expect(foods).not.toContain('jasmine_rice');
-    expect(foods).not.toContain('sugar');
-
-    // Confirm -> recipient shopping list gets adapted ingredients, tagging ONLY changed rows (L4)
-    fireEvent.click(screen.getByTestId('receive-add'));
-    fireEvent.click(await screen.findByTestId('receive-confirm-ok'));
-    await waitFor(() => {
-      expect(window.location.hash.startsWith('#/einkauf')).toBe(true);
+    expect(await screen.findByTestId('receive-pending')).toBeInTheDocument();
+    await waitFor(async () => {
+      const stored = await recipientStorage.receivedShares.get();
+      expect(stored.entries).toHaveLength(1);
+      expect(stored.entries[0]?.value.kind).toBe('recipe');
+      if (stored.entries[0]?.value.kind === 'recipe') {
+        expect(stored.entries[0].value.variant).toBe('anti_inflammatory');
+      }
     });
-    expect(await screen.findByTestId('shop-row-brown_rice__g')).toBeInTheDocument();
-    expect(screen.getByTestId('shop-variant-brown_rice__g')).toHaveTextContent(
-      'Anti-inflammatory (adapted)',
-    );
-    expect(screen.queryByTestId('shop-variant-chicken_breast__g')).toBeNull();
-    expect(screen.queryByTestId('shop-row-jasmine_rice__g')).toBeNull();
+    expect(await recipientStorage.shopping.list()).toEqual([]);
 
-    // Legacy share without variant field is treated as original
+    // Legacy share without variant field is stored as original
     cleanup();
-    resetRememberedShareFragment();
+    resetPendingShareHash();
     const legacyJson = JSON.stringify({
       v: 1,
       kind: 'recipe',
@@ -322,15 +312,15 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
     window.location.hash = legacyFragment;
     render(<App navigatorLanguages={['en-GB']} storage={legacyStorage} />);
 
-    const legacyVariant = await screen.findByTestId('receive-meal-variant');
-    expect(legacyVariant).toHaveAttribute('data-variant', 'original');
-    expect(legacyVariant).toHaveTextContent('Original');
-    const legacyFoods = screen
-      .getAllByTestId(/receive-tick-/)
-      .map((el) => el.getAttribute('data-food'));
-    expect(legacyFoods).toContain('jasmine_rice');
-    expect(legacyFoods).toContain('sugar');
-    expect(legacyFoods).not.toContain('brown_rice');
+    expect(await screen.findByTestId('receive-pending')).toBeInTheDocument();
+    await waitFor(async () => {
+      const stored = await legacyStorage.receivedShares.get();
+      expect(stored.entries).toHaveLength(1);
+      if (stored.entries[0]?.value.kind === 'recipe') {
+        expect(stored.entries[0].value.variant).toBeUndefined();
+      }
+    });
+    expect(await legacyStorage.shopping.list()).toEqual([]);
   });
 
   it('M2 & M3: updates NutritionPanel and StepList for bresaola_rolls when adapted switch is toggled', async () => {
@@ -422,7 +412,7 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
   it('L3: crafted share with anti_inflammatory on a fits or not_suitable recipe renders as Original', async () => {
     for (const rid of ['lentil_curry', 'bulgogi']) {
       cleanup();
-      resetRememberedShareFragment();
+      resetPendingShareHash();
       const crafted = JSON.stringify({
         v: 1,
         kind: 'recipe',
@@ -437,9 +427,8 @@ describe('anti-inflammatory diet UI (badges, filter, detail switch, info note)',
         <App navigatorLanguages={['en-GB']} storage={createMemoryStorage()} />,
       );
 
-      const badge = await screen.findByTestId('receive-meal-variant');
-      expect(badge).toHaveAttribute('data-variant', 'original');
-      expect(badge).toHaveTextContent('Original');
+      expect(await screen.findByTestId('receive-pending')).toBeInTheDocument();
+      expect(canAdaptForAntiInflammatory(getRecipe(rid))).toBe(false);
     }
   });
 

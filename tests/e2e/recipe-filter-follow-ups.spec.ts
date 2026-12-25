@@ -134,18 +134,12 @@ test.describe('Recipe filter follow-ups (#142)', () => {
     await expect(recv.getByText('Ofenlachs mit Broccoli und Kartoffeln')).toBeVisible();
 
     await recv.goto(weekUrl);
-    await recv.getByTestId('receive-add').click();
-    await recv.getByTestId('receive-confirm-ok').click();
-    await expect(recv).toHaveURL(/#\/einkauf/);
-    await expect(recv.getByTestId('shop-filters-open')).toBeVisible();
+    await expect(recv.getByTestId('receive-pending')).toBeVisible();
+    await recv.goto('/#/einkauf');
+    await expect(recv.locator('[data-testid^="shop-row-"]')).toHaveCount(0);
 
     await recv.goto('/#/plan');
     await expect(recv).toHaveURL(/#\/plan/);
-    await expect(recv.getByTestId('plan-filters-open')).toBeVisible();
-    await recv.getByTestId('plan-filters-open').click();
-    await recv.getByTestId('plan-filter-sheet-sender').click();
-    await recv.getByRole('button', { name: 'Fertig' }).click();
-    await expect(recv.getByTestId('plan-filter-note')).toContainText('Kitchen');
     await expect(
       recv.locator('[data-testid^="plan-open-"]').filter({
         hasText: 'Ofenlachs mit Broccoli und Kartoffeln',
@@ -155,13 +149,10 @@ test.describe('Recipe filter follow-ups (#142)', () => {
       recv.locator('[data-testid^="plan-open-"]').filter({
         hasText: 'Linsensalat mit Feta, Rüebli und Petersilie',
       }),
-    ).toHaveCount(0);
-    await recv.getByTestId('plan-filters-chip-from').getByRole('button').first().click();
-    await expect(
-      recv.locator('[data-testid^="plan-open-"]').filter({
-        hasText: 'Linsensalat mit Feta, Rüebli und Petersilie',
-      }),
     ).toBeVisible();
+    await expect(recv.getByTestId(`plan-shared-${today}`)).toContainText(
+      'Von Kitchen · Nur Ansicht',
+    );
     await recipient.close();
   });
 
@@ -191,28 +182,12 @@ test.describe('Recipe filter follow-ups (#142)', () => {
     await expect(recv.getByTestId('shop-row-oats__g')).toBeVisible();
 
     await recv.goto(recipeUrl);
-    await recv.getByTestId('receive-add').click();
-    await recv.getByTestId('receive-confirm-ok').click();
-    await expect(recv).toHaveURL(/#\/einkauf/);
+    await expect(recv.getByTestId('receive-pending')).toBeVisible();
+    await recv.goto('/#/einkauf');
     await expect(recv.getByTestId('shop-row-oats__g')).toBeVisible();
-
     const before = await recv.locator('[data-testid^="shop-row-"]').count();
-    expect(before).toBeGreaterThan(1);
-
-    await recv.getByTestId('shop-filters-open').click();
-    await recv.getByTestId('shop-filter-sheet-sender').click();
-    await recv.getByRole('button', { name: 'Fertig' }).click();
-    await expect(recv.getByTestId('shop-row-oats__g')).toHaveCount(0);
-    const after = await recv.locator('[data-testid^="shop-row-"]').count();
-    expect(after).toBeGreaterThan(0);
-    expect(after).toBeLessThan(before);
-    await expect(recv.getByTestId('shop-group-dairy')).toHaveCount(0);
-    const header = recv.getByTestId('shop-subtitle').or(recv.getByTestId('shop-sub'));
-    await expect(header).toBeVisible();
-    for (const group of await recv.locator('[data-testid^="shop-group-"]').all()) {
-      const groupRows = await group.locator('[data-testid^="shop-row-"]').count();
-      await expect(group).toContainText(`(${groupRows})`);
-    }
+    expect(before).toBeGreaterThan(0);
+    await expect(recv.getByTestId('shop-filters-open')).toBeVisible();
     await recipient.close();
   });
 });

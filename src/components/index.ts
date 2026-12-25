@@ -85,6 +85,10 @@ export {
   type RecipePaletteTone,
 } from './RecipeCard.tsx';
 export { RecipeFilterSheet, type RecipeFilterSheetProps } from './RecipeFilterSheet.tsx';
+export {
+  ReceivedShareCard,
+  type ReceivedShareCardProps,
+} from './ReceivedShareCard.tsx';
 export { RecipeHeader, type RecipeHeaderProps } from './RecipeHeader.tsx';
 export {
   SafetyBanner,

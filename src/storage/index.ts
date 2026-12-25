@@ -30,12 +30,14 @@ export {
   EDOVITA_SCHEMA_V3,
   EDOVITA_SCHEMA_V5,
   EDOVITA_SCHEMA_V6,
+  EDOVITA_SCHEMA_V7,
   EdovitaDb,
   applyMigrations,
   type SchemaMigration,
   type StoredPlanRow,
   type StoredProfileRow,
   type StoredRatingRow,
+  type StoredReceivedRow,
   type StoredShareHistoryRow,
   type StoredSavedRow,
   type StoredSettingsRow,
@@ -54,6 +56,7 @@ export type {
   ProfileRepository,
   RatingsRepository,
   SettingsRepository,
+  ReceivedShareRepository,
   ShareHistoryRepository,
   ShoppingRepository,
   StorageBundle,
@@ -71,6 +74,11 @@ export {
   MemoryJournalRepository,
   MemoryProfileRepository,
 } from './memoryHealthRepositories.ts';
+
+export {
+  DexieReceivedShareRepository,
+  MemoryReceivedShareRepository,
+} from './receivedShareRepository.ts';
 
 export {
   DexieShareHistoryRepository,

@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: receive shares in place (issue #128)
+
+Reviewed against base `main` `ebc4d61f04fe38d30485eb5b32dbc6bd19046e4b`. No new dependencies. No new network calls. CSP unchanged. `#/geteilt` stores a validated share token on the device and does not write the meal plan or the shopping list. Sender names stay unverified React text on the start notice and on the view-only cards.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Incoming `#/geteilt` payloads still go through `parseShareImport`. The on-device row stores only the base64url token, share id, and timestamp. Every load re-parses the token and drops mismatches, forbidden keys, bad clocks, and over-cap rows (30). Names are React text inside `<bdi>` where a recipe title is shown. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the hostile-token and cap tests. |
+| 2 | Secrets and personal data | The received store is device-only IndexedDB. It is omitted from `exportAll`, plan transfer, shopping share, QR, and `localStorage`. `wipeAll` clears it. The cards and the start notice show the sender name with the unverified hint. | no finding | Do not treat the display name as checked. |
+| 3 | Access control | Opening a link does not write the meal plan or the shopping list. Plan view-only rows from a stored share are display only. An older revision does not replace the stored token. | no finding | Keep the plan and shopping assertions. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged by this slice. | no finding | None. |
+| 5 | Error messages | Invalid links use the existing `sh.rx.err` code. Toasts are fixed sentences. None of them echo the payload. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect target, or cache rule. Dexie schema is v7 (`receivedShares` only). A tampered row loads as an empty or partial document and does not throw. | no finding | None. |
+
 ## Security review: recipe filter follow-ups (issue #142)
 
 Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables.

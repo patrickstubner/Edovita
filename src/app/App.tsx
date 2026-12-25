@@ -8,6 +8,7 @@ import { JournalProvider } from './JournalProvider.tsx';
 import { PlanProvider } from './PlanProvider.tsx';
 import { ProfileProvider } from './ProfileProvider.tsx';
 import { RatingsProvider } from './RatingsProvider.tsx';
+import { ReceivedShareProvider } from './ReceivedShareProvider.tsx';
 import { createAppRouter } from './router.tsx';
 import { SecondLangProvider } from './SecondLangProvider.tsx';
 import { SettingsProvider } from './SettingsProvider.tsx';
@@ -87,7 +88,9 @@ export function App({
                       repository={activeStorage.shareHistory}
                       confirmReceivedShare={activeStorage.confirmReceivedShare}
                     >
-                      <RouterProvider router={router} />
+                      <ReceivedShareProvider repository={activeStorage.receivedShares}>
+                        <RouterProvider router={router} />
+                      </ReceivedShareProvider>
                     </ShareHistoryProvider>
                   </PlanProvider>
                 </RatingsProvider>

@@ -1,7 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
 import { listRecipes } from '../catalog/index.ts';
 import { addDaysIso, todayIso } from './plan.ts';
-import { sharedPlanDaysFromHistory } from './sharedPlanDays.ts';
+import {
+  mergeSharedPlanDays,
+  sharedPlanDaysFromHistory,
+  sharedPlanDaysFromReceived,
+} from './sharedPlanDays.ts';
 
 const KNOWN = new Set(listRecipes().map((recipe) => recipe.id));
 const NOW = new Date(2026, 10, 25, 10, 0, 0);
@@ -88,5 +92,32 @@ describe('sharedPlanDaysFromHistory', () => {
       NOW,
     );
     expect(days).toEqual([]);
+  });
+
+  it('shows a stored day share and does not repeat a sid already in the receive log', () => {
+    const received = sharedPlanDaysFromReceived(
+      [
+        {
+          sid: 'sreceive01',
+          at: 1,
+          token: 'token',
+          value: {
+            v: 1,
+            kind: 'day',
+            sid: 'sreceive01',
+            rev: 1,
+            from: 'Kitchen',
+            date: TODAY,
+            items: [{ s: 'dinner', r: 'pho', p: 2 }],
+          },
+        },
+      ],
+      KNOWN,
+      NOW,
+    );
+    expect(received[0]?.senders[0]?.meals[0]?.recipeId).toBe('pho');
+    const merged = mergeSharedPlanDays(received, received);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.senders).toHaveLength(1);
   });
 });

@@ -1,3 +1,12 @@
+# STATUS.md – As of 25.12.2026, base `main` `ebc4d61f04fe38d30485eb5b32dbc6bd19046e4b`
+
+## Addendum 25.12.2026: Receive shares in place (issue #128)
+
+Against base `main` `ebc4d61f04fe38d30485eb5b32dbc6bd19046e4b`. `origin/main` was merged into `cursor/receive-in-place-aa2f` without a rebase. The in-place receive page and Dexie `receivedShares` (schema v7) stay. Plan keeps the receive-log view-only rows from issue `#133` (`plan.shared.from`). Stored day and week shares are shown in those same rows. A share id already present in the receive log is not listed twice. Recipes and Plan also show a view-only card (`recv.card.title`, anonymous `recv.card.anon`). The Plan card does not repeat the meal rows. The start notice uses `{name} hat etwas mit dir geteilt.` and an anonymous sentence, and it sits above the logo. The landing intent is cleared after the user leaves the destination screen. The misplaced share-history JSDoc on `ReceivedShareRepository` is back on `ShareHistoryRepository`. Take-over and the sender-filter chips stay for later issues. A newly stored share does not write the receive log, so the sender filter still lists only confirmed receive-log rows. No new packages. `prototype/` is unchanged.
+
+- **Checks (against base `main` `ebc4d61f04fe38d30485eb5b32dbc6bd19046e4b`):** `pnpm install --frozen-lockfile --ignore-scripts`; `pnpm run content:build` (idempotent); `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2295 modules, 3048 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23, 0 missing / 0 unused UI keys); `pnpm test` (Rstest `0.12.6`: 59 files, 440/440); `pnpm run build` (`10118.4 kB`, `8097.9 kB` gzip) + `pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 pre-existing low); `pnpm peers check` (0 issues); Playwright full suite, light and dark `390×844`: 84/84.
+- **Local tools:** `rg` and file reads for the merge conflicts, `PlanPage` view-only rows, and the receive store. No cloud-agent subagents.
+
 # STATUS.md – As of 21.12.2026, base `main` `def3265a20c11b6808c138e25468c1e79052ecf3`
 
 ## Pinned / held dependency versions and lift conditions (2026-12-24)

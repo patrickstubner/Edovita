@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { getRecipePhoto, listRecipes, recipeMatches } from '../catalog/index.ts';
+import {
+  getRecipePhoto,
+  getRecipeTitle,
+  listRecipes,
+  recipeMatches,
+} from '../catalog/index.ts';
 import {
   AntiInflammatoryInfoDialog,
   FilterChipBar,
   Icon,
   RecipeCard,
   RecipeFilterSheet,
+  ReceivedShareCard,
   Screen,
   ShareSheet,
   Toast,
@@ -25,6 +31,7 @@ import {
   useProfile,
   useRatings,
   useRecipeFilters,
+  useReceivedShares,
   useRecipeListScroll,
   useRecipes,
   useShareHistory,
@@ -73,7 +80,11 @@ function toneForRecipe(id: RecipeId, index: number): RecipePaletteTone {
  */
 export function RecipesPage() {
   const navigate = useNavigate();
-  const { t, fmtNumber } = useI18n();
+  const { t, fmtNumber, lang } = useI18n();
+  const { doc: receivedDoc } = useReceivedShares();
+  const receivedRecipes = receivedDoc.entries.filter(
+    (entry) => entry.value.kind === 'recipe',
+  );
   const { profile, loading: profileLoading } = useProfile();
   const { budgetFitIds } = useTodayEnergy();
   const { saved, setRating, toggleSaved } = useRatings();
@@ -290,6 +301,22 @@ export function RecipesPage() {
       actionsLabel={t('rezepte.actions_label')}
     >
       <div className="edo-stack">
+        {receivedRecipes.map((entry) => {
+          const value = entry.value;
+          if (value.kind !== 'recipe') {
+            return null;
+          }
+          const title = getRecipeTitle(value.r, lang) ?? value.r;
+          return (
+            <ReceivedShareCard
+              key={entry.sid}
+              sid={entry.sid}
+              from={value.from ?? ''}
+              lines={[`${title} · ${t('sh.plan.portions', { n: value.p })}`]}
+              t={t}
+            />
+          );
+        })}
         <FilterChipBar
           chips={chips}
           openLabel={filterOpenLabel(t, activeFilters)}

@@ -318,6 +318,23 @@ export {
 } from './shareHistory.ts';
 
 export {
+  RECEIVED_AT_MAX,
+  RECEIVED_MAX,
+  acceptReceived,
+  emptyReceivedDocument,
+  persistedReceived,
+  receivedPayloadUsable,
+  sanitizeReceivedDocument,
+  screenForReceivedKind,
+  type ReceivedAcceptResult,
+  type ReceivedDocument,
+  type ReceivedEntry,
+  type ReceivedScreen,
+  type ReceivedUpsertStatus,
+  type SenderFilterIntent,
+} from './receivedShare.ts';
+
+export {
   senderGroups,
   senderNamesFor,
   type SenderGroup,
@@ -346,7 +363,9 @@ export {
   type SharePlanRow,
 } from './shareCompose.ts';
 export {
+  mergeSharedPlanDays,
   sharedPlanDaysFromHistory,
+  sharedPlanDaysFromReceived,
   type SharedPlanDay,
   type SharedPlanMeal,
   type SharedPlanSenderBlock,

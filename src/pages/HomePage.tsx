@@ -1,8 +1,9 @@
 import { Navigate, useNavigate } from 'react-router';
+import { isHoldingHomeRedirect } from '../app/receivedLanding.ts';
 import { publicUrl } from '../app/publicBase.ts';
 import { Icon, Screen } from '../components/index.ts';
 import type { ThemePreference } from '../domain/index.ts';
-import { useI18n, useProfile, useTheme } from '../hooks/index.ts';
+import { useI18n, useProfile, useReceivedShares, useTheme } from '../hooks/index.ts';
 import type { UiKey } from '../i18n/index.ts';
 
 const THEME_OPTIONS: ReadonlyArray<{
@@ -30,9 +31,17 @@ export function HomePage() {
   const { preference, effective, setPreference } = useTheme();
   const { t } = useI18n();
   const { profile, loading } = useProfile();
+  const { doc, loading: receivedLoading, intent } = useReceivedShares();
   const navigate = useNavigate();
+  const pending = doc.landingSid
+    ? doc.entries.find((entry) => entry.sid === doc.landingSid)
+    : undefined;
+  const pendingName = pending?.value.from?.trim() ?? '';
 
   if (!loading && profile.onboardingComplete) {
+    if (receivedLoading || pending || (isHoldingHomeRedirect() && intent)) {
+      return null;
+    }
     return <Navigate to="/heute" replace />;
   }
 
@@ -81,6 +90,24 @@ export function HomePage() {
       actionsLabel={t('start.actions_label')}
     >
       <div className="edo-stack">
+        {pending ? (
+          <section
+            className="edo-card edo-card-mint edo-stack-sm"
+            aria-labelledby="receive-pending-title"
+            data-testid="receive-pending"
+          >
+            <h2 id="receive-pending-title">
+              {pendingName
+                ? t('recv.pending.title', { name: pendingName })
+                : t('recv.pending.anon')}
+            </h2>
+            <p>{t('recv.pending.text')}</p>
+            <p className="edo-cap" data-testid="receive-pending-unverified">
+              {t('sh.rx.unverified')}
+            </p>
+          </section>
+        ) : null}
+
         <div className="edo-logo-wrap">
           <img
             src={logoSrc}
