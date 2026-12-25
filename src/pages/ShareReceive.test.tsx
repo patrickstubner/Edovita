@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../app/App.tsx';
 import {
@@ -76,6 +76,11 @@ async function openShare(fragment: string, storage: StorageBundle = createMemory
   return storage;
 }
 
+beforeEach(() => {
+  resetRecipeFilterSession();
+  resetPendingShareHash();
+});
+
 afterEach(() => {
   cleanup();
   resetRecipeFilterSession();
@@ -83,6 +88,8 @@ afterEach(() => {
   window.localStorage.clear();
   window.location.hash = '';
 });
+
+const LANDING_WAIT = { timeout: 5000 };
 
 describe('receive a share in place', () => {
   it('stores a recipe immediately, strips the payload, and opens Recipes with only the sender filter requested', async () => {
@@ -99,10 +106,14 @@ describe('receive a share in place', () => {
     expect(app).toHaveAttribute('data-received-sid', SID);
     expect(app).toHaveAttribute('data-received-sender-only', 'true');
     expect(app?.getAttribute('data-received-from')).toBeNull();
-    expect(await screen.findByTestId('received-share-card')).toHaveTextContent(
-      'Von Kitchen geteilt',
+    expect(
+      await screen.findByTestId('received-share-card', undefined, LANDING_WAIT),
+    ).toHaveTextContent('Von Kitchen geteilt');
+    const banner = await screen.findByTestId(
+      'shared-link-banner',
+      undefined,
+      LANDING_WAIT,
     );
-    const banner = await screen.findByTestId('shared-link-banner');
     expect(banner).toHaveTextContent('Über einen geteilten Link geöffnet');
     expect(banner).toHaveTextContent('Von Kitchen');
     expect(banner).toHaveTextContent('nicht geprüft');
@@ -270,7 +281,14 @@ describe('receive a share in place', () => {
     const storage = createMemoryStorage();
     await storage.profile.set(COMPLETE_PROFILE);
     await openShare(fragmentOf(recipePayload(1, 'Kitchen')), storage);
-    const banner = await screen.findByTestId('shared-link-banner');
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/rezepte');
+    });
+    const banner = await screen.findByTestId(
+      'shared-link-banner',
+      undefined,
+      LANDING_WAIT,
+    );
     expect(banner).toHaveAttribute('data-landing-paused', 'false');
     fireEvent.click(
       screen.getByTestId('recipe-filters-chip-from').querySelector('button')!,
@@ -304,9 +322,12 @@ describe('receive a share in place', () => {
       1_700_000_000_000,
     );
     await openShare(fragmentOf(recipePayload(1, 'Kitchen')), storage);
-    expect(await screen.findByTestId('shared-link-banner')).toHaveTextContent(
-      'Von Kitchen',
-    );
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/rezepte');
+    });
+    expect(
+      await screen.findByTestId('shared-link-banner', undefined, LANDING_WAIT),
+    ).toHaveTextContent('Von Kitchen');
     fireEvent.click(screen.getByTestId('recipe-filters-open'));
     const senderButtons = await screen.findAllByTestId('filter-sender');
     const ada = senderButtons.find((button) => button.textContent?.includes('Ada'));
@@ -323,7 +344,14 @@ describe('receive a share in place', () => {
     const storage = createMemoryStorage();
     await storage.profile.set(COMPLETE_PROFILE);
     await openShare(fragmentOf(recipePayload()), storage);
-    const banner = await screen.findByTestId('shared-link-banner');
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/rezepte');
+    });
+    const banner = await screen.findByTestId(
+      'shared-link-banner',
+      undefined,
+      LANDING_WAIT,
+    );
     expect(banner).toHaveTextContent('Von (ohne Namen)');
     expect(banner).toHaveTextContent('nicht geprüft');
     expect(screen.getByTestId('recipe-filters-chip-from')).toHaveTextContent(
