@@ -1,4 +1,10 @@
-# STATUS.md – As of 25.12.2026, base `main` `ebc4d61f04fe38d30485eb5b32dbc6bd19046e4b`
+# STATUS.md – As of 25.12.2026, base `main` `b56243010d04fe6cb6517b6c0e4ef88988912b93`
+
+## Addendum 25.12.2026: Shared-link banner (issue #130)
+
+Against base `main` `b56243010d04fe6cb6517b6c0e4ef88988912b93`. Opening a share applies the sender chip on Recipes, Plan, or the shopping list. The landing banner uses the prototype copy for the active and paused chip, always includes `sh.rx.unverified`, and disappears when the chip is removed. The view-only card stays; it hides its own unverified line while the banner is visible. In-place shares now appear in the sender filter before a receive-log row exists. A `#/geteilt` list payload can be stored and opened on the shopping list; nothing is written until a later confirm (#132). Take-over stays a later issue. Names stay React text. No new packages. Dexie stays schema v7. `prototype/` is unchanged.
+
+- **Checks (against base `main` `b56243010d04fe6cb6517b6c0e4ef88988912b93`):** `pnpm install --frozen-lockfile --ignore-scripts`; `pnpm run content:build`; `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2299 modules, 3066 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23, 0 missing / 0 unused UI keys); `pnpm test` (Rstest `0.12.6`: 61 files, 446/446); `pnpm run build` (`10128.5 kB`, `8100.6 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10130.5 kB`, `8100.8 kB` gzip) + `DIST_DIR=dist-pages GITHUB_PAGES=true pnpm run security:check` (OK); `pnpm audit --audit-level=moderate` (0 moderate or higher; 1 pre-existing low); Playwright `pnpm exec playwright test --workers=1` (88/88, light and dark `390×844`).
 
 ## Addendum 25.12.2026: Receive shares in place (issue #128)
 

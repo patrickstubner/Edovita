@@ -511,6 +511,9 @@ export type ShareImportError =
 
 export type ShareKind = 'recipe' | 'day' | 'week';
 
+/** Receive-only kinds. `list` is stored and opened; take-over stays a later step. */
+export type ShareReceiveKind = ShareKind | 'list';
+
 interface SharePayloadBase {
   readonly v: 1;
   readonly sid: string;
@@ -554,7 +557,23 @@ export interface ShareWeekPayload extends SharePayloadBase {
   readonly items: readonly ShareWeekItem[];
 }
 
-export type SharePayload = ShareRecipePayload | ShareDayPayload | ShareWeekPayload;
+export interface ShareListItem {
+  readonly i: string;
+  readonly a: number;
+  readonly u: 'g' | 'ml' | 'pc';
+}
+
+/** Shopping-list share received in place. Nothing is written until a later confirm. */
+export interface ShareListPayload extends SharePayloadBase {
+  readonly kind: 'list';
+  readonly items: readonly ShareListItem[];
+}
+
+export type SharePayload =
+  | ShareRecipePayload
+  | ShareDayPayload
+  | ShareWeekPayload
+  | ShareListPayload;
 
 /** Successful `encodeShareImport` wire result. Lengths are the unpadded JSON and base64url. */
 export interface ShareEncoded {

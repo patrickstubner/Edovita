@@ -7,6 +7,7 @@
 
 import { isRecipeVariant } from './antiInflammatory.ts';
 import {
+  FOOD_ID_RE,
   RECIPE_ID_RE,
   hasForbiddenOwnKey,
   isSafeRecordKey,
@@ -23,6 +24,8 @@ import type {
   ShareEncoded,
   ShareImportError,
   ShareKind,
+  ShareListItem,
+  ShareListPayload,
   SharePayload,
   ShareRecipeContentSpec,
   ShareRecipePayload,
@@ -76,6 +79,12 @@ const DAY_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'date', 'items']);
 const WEEK_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'start', 'days', 'items']);
 const DAY_ITEM_KEYS = new Set(['s', 'r', 'p', 'variant']);
 const WEEK_ITEM_KEYS = new Set(['i', 's', 'r', 'p', 'variant']);
+const LIST_KEYS = new Set(['v', 'kind', 'sid', 'rev', 'from', 'items']);
+const LIST_ITEM_KEYS = new Set(['i', 'a', 'u']);
+const LIST_UNITS = new Set(['g', 'ml', 'pc']);
+const SHARE_MAX_LIST = 40;
+const SHARE_MAX_FOOD_ID_LENGTH = 30;
+const SHARE_LIST_AMOUNT_MAX = 100_000;
 
 /**
  * Tighter wire caps only. A value above the module maximum, or a non-finite
@@ -111,8 +120,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isShareKind(value: unknown): value is ShareKind {
-  return value === 'recipe' || value === 'day' || value === 'week';
+function isShareKind(value: unknown): value is ShareKind | 'list' {
+  return value === 'recipe' || value === 'day' || value === 'week' || value === 'list';
 }
 
 function isShareSlot(value: unknown): value is Meal {
@@ -267,6 +276,26 @@ function readRecipeId(value: unknown): Result<string, ShareImportError> {
   return ok(value);
 }
 
+function readFoodId(value: unknown): Result<string, ShareImportError> {
+  if (typeof value !== 'string' || value.length > SHARE_MAX_FOOD_ID_LENGTH) {
+    return fail('id');
+  }
+  if (!isSafeRecordKey(value) || !FOOD_ID_RE.test(value)) {
+    return fail('id');
+  }
+  return ok(value);
+}
+
+function isListAmount(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    value <= SHARE_LIST_AMOUNT_MAX &&
+    Math.round(value * 10) === value * 10
+  );
+}
+
 function readSid(value: unknown): Result<string, ShareImportError> {
   if (typeof value !== 'string' || !SHARE_SID_RE.test(value)) {
     return fail('id');
@@ -404,7 +433,7 @@ function readWeekMeal(
   });
 }
 
-function readItemList<T extends ShareDayItem>(
+function readItemList<T>(
   rawItems: readonly unknown[],
   readOne: (raw: unknown) => Result<T, ShareImportError>,
   keyOf: (item: T) => string,
@@ -512,6 +541,59 @@ function readDay(record: Record<string, unknown>): Result<ShareDayPayload, Share
   return ok(payload);
 }
 
+function readListItem(value: unknown): Result<ShareListItem, ShareImportError> {
+  if (!isRecord(value)) {
+    return fail('schema');
+  }
+  if (!hasOnlyAllowedKeys(value, LIST_ITEM_KEYS)) {
+    return fail('schema');
+  }
+  if (!Object.hasOwn(value, 'i')) {
+    return fail('id');
+  }
+  const foodId = readFoodId(value.i);
+  if (!foodId.ok) {
+    return foodId;
+  }
+  if (!Object.hasOwn(value, 'u') || typeof value.u !== 'string' || !LIST_UNITS.has(value.u)) {
+    return fail('schema');
+  }
+  if (!Object.hasOwn(value, 'a') || !isListAmount(value.a)) {
+    return fail('schema');
+  }
+  return ok({ i: foodId.value, a: value.a, u: value.u as ShareListItem['u'] });
+}
+
+function readList(record: Record<string, unknown>): Result<ShareListPayload, ShareImportError> {
+  if (!hasOnlyAllowedKeys(record, LIST_KEYS)) {
+    return fail('schema');
+  }
+  const envelope = readEnvelope(record);
+  if (!envelope.ok) {
+    return envelope;
+  }
+  if (!Object.hasOwn(record, 'items')) {
+    return fail('schema');
+  }
+  const rawItems: unknown = record.items;
+  if (!Array.isArray(rawItems)) {
+    return fail('schema');
+  }
+  if (rawItems.length < 1 || rawItems.length > SHARE_MAX_LIST) {
+    return fail('count');
+  }
+  const items = readItemList(rawItems, readListItem, (item) => `${item.i}|${item.u}`);
+  if (!items.ok) {
+    return items;
+  }
+  const payload: ShareListPayload = {
+    ...envelopeFields(envelope.value),
+    kind: 'list',
+    items: items.value,
+  };
+  return ok(payload);
+}
+
 function readWeek(record: Record<string, unknown>): Result<ShareWeekPayload, ShareImportError> {
   if (!hasOnlyAllowedKeys(record, WEEK_KEYS)) {
     return fail('schema');
@@ -577,6 +659,9 @@ function validateSharePayload(payload: unknown): Result<SharePayload, ShareImpor
   }
   if (payload.kind === 'day') {
     return readDay(payload);
+  }
+  if (payload.kind === 'list') {
+    return readList(payload);
   }
   return readWeek(payload);
 }
@@ -657,6 +742,9 @@ function stripOriginalVariantForWire(payload: SharePayload): SharePayload {
       }),
     };
   }
+  if (payload.kind === 'list') {
+    return payload;
+  }
   return {
     ...payload,
     items: payload.items.map((item) => {
@@ -669,7 +757,7 @@ function stripOriginalVariantForWire(payload: SharePayload): SharePayload {
 }
 
 /**
- * Encode a recipe, day, or week share. Refuses invalid payloads and oversized
+ * Encode a recipe, day, week, or list share. Refuses invalid payloads and oversized
  * wire text. Never truncates. Emits `variant` only for `'anti_inflammatory'` (L2).
  */
 export function encodeShareImport(
@@ -771,7 +859,7 @@ export function resolveShareImport(
     for (const item of payload.items) {
       push(payload.date, 0, item.s, item.r, item.p, item.variant);
     }
-  } else {
+  } else if (payload.kind === 'week') {
     for (const item of payload.items) {
       push(addShareDays(payload.start, item.i), item.i, item.s, item.r, item.p, item.variant);
     }

@@ -193,7 +193,10 @@ test.describe('receive a share in place', () => {
     const recipeCard = recv.getByTestId('received-share-card');
     await expect(recipeCard).toBeVisible();
     await expect(recipeCard).toContainText('Von Kitchen geteilt');
-    await expect(recipeCard).toContainText('nicht geprüft');
+    await expect(recv.getByTestId('shared-link-banner')).toContainText(
+      'Über einen geteilten Link geöffnet',
+    );
+    await expect(recv.getByTestId('shared-link-unverified')).toContainText('nicht geprüft');
     await expect(recv.getByRole('dialog')).toHaveCount(0);
 
     await recv.goto(weekUrl);
@@ -201,6 +204,9 @@ test.describe('receive a share in place', () => {
     const planCard = recv.getByTestId('received-share-card');
     await expect(planCard).toBeVisible();
     await expect(planCard).toContainText('Von Kitchen geteilt');
+    await expect(recv.getByTestId('shared-link-banner')).toContainText(
+      'Geteilte Tage sind nur zur Ansicht',
+    );
     await expect(planCard).not.toContainText('Von Kitchen · Nur Ansicht');
     await expect(recv.getByTestId(`plan-shared-${today}`)).toContainText(
       'Von Kitchen · Nur Ansicht',

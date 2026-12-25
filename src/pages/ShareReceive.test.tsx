@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../app/App.tsx';
 import {
   RECEIVED_MAX,
@@ -7,6 +7,7 @@ import {
   encodeShareImport,
   type SharePayload,
 } from '../domain/index.ts';
+import { resetRecipeFilterSession } from '../hooks/useRecipeFilters.ts';
 import { createMemoryStorage, type StorageBundle } from '../storage/index.ts';
 import { resetPendingShareHash } from './ShareReceivePage.tsx';
 
@@ -77,6 +78,7 @@ async function openShare(fragment: string, storage: StorageBundle = createMemory
 
 afterEach(() => {
   cleanup();
+  resetRecipeFilterSession();
   resetPendingShareHash();
   window.localStorage.clear();
   window.location.hash = '';
@@ -100,6 +102,11 @@ describe('receive a share in place', () => {
     expect(await screen.findByTestId('received-share-card')).toHaveTextContent(
       'Von Kitchen geteilt',
     );
+    const banner = await screen.findByTestId('shared-link-banner');
+    expect(banner).toHaveTextContent('Über einen geteilten Link geöffnet');
+    expect(banner).toHaveTextContent('Von Kitchen');
+    expect(banner).toHaveTextContent('nicht geprüft');
+    expect(screen.getByTestId('recipe-filters-chip-from')).toHaveTextContent('Von Kitchen');
     expect(screen.queryByText(/geprüft und bestätigt|verified sender/i)).toBeNull();
     const stored = await storage.receivedShares.get();
     expect(stored.entries).toHaveLength(1);
@@ -122,6 +129,9 @@ describe('receive a share in place', () => {
     expect(document.getElementById('app')).toHaveAttribute('data-received-screen', 'plan');
     expect(await screen.findByTestId('received-share-card')).toHaveTextContent(
       'Von Kitchen geteilt',
+    );
+    expect(await screen.findByTestId('shared-link-banner')).toHaveTextContent(
+      'Geteilte Tage sind nur zur Ansicht',
     );
     expect(screen.getByTestId('received-share-card')).not.toHaveTextContent(
       'From Kitchen',
@@ -254,5 +264,62 @@ describe('receive a share in place', () => {
     expect(await screen.findByTestId('receive-rejected')).toHaveTextContent('id');
     expect(await unknown.receivedShares.get()).toEqual({ entries: [], landingSid: null });
     expect(window.location.hash).not.toContain('not_a_recipe');
+  });
+
+  it('switches the landing banner when the sender chip is paused and hides it when removed', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.set(COMPLETE_PROFILE);
+    await openShare(fragmentOf(recipePayload(1, 'Kitchen')), storage);
+    const banner = await screen.findByTestId('shared-link-banner');
+    expect(banner).toHaveAttribute('data-landing-paused', 'false');
+    fireEvent.click(
+      screen.getByTestId('recipe-filters-chip-from').querySelector('button')!,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('shared-link-banner')).toHaveAttribute(
+        'data-landing-paused',
+        'true',
+      );
+    });
+    expect(screen.getByTestId('shared-link-banner')).toHaveTextContent('pausiert');
+    fireEvent.click(screen.getByTestId('recipe-filters-remove-from'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('shared-link-banner')).toBeNull();
+    });
+  });
+
+  it('uses the anonymous sender label on the landing banner', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.set(COMPLETE_PROFILE);
+    await openShare(fragmentOf(recipePayload()), storage);
+    const banner = await screen.findByTestId('shared-link-banner');
+    expect(banner).toHaveTextContent('Von (ohne Namen)');
+    expect(banner).toHaveTextContent('nicht geprüft');
+    expect(screen.getByTestId('recipe-filters-chip-from')).toHaveTextContent(
+      'Von (ohne Namen)',
+    );
+  });
+
+  it('opens a list share on the shopping list without writing items', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.set(COMPLETE_PROFILE);
+    await openShare(
+      fragmentOf({
+        v: 1,
+        kind: 'list',
+        sid: 'slistrecv1',
+        rev: 1,
+        from: 'Kitchen',
+        items: [{ i: 'potato', a: 500, u: 'g' }],
+      }),
+      storage,
+    );
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/einkauf');
+    });
+    const banner = await screen.findByTestId('shared-link-banner');
+    expect(banner).toHaveTextContent('erst nach deiner Bestätigung');
+    expect(banner).toHaveTextContent('nicht geprüft');
+    expect(await storage.shopping.list()).toEqual([]);
   });
 });

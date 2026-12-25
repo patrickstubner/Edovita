@@ -61,6 +61,15 @@ describe('received shares', () => {
       items: [{ s: 'dinner', r: 'missing_meal', p: 2 }],
     };
     expect(receivedPayloadUsable(day, known)).toBe(false);
+    const list: SharePayload = {
+      v: 1,
+      kind: 'list',
+      sid: 'slistrecv1',
+      rev: 1,
+      items: [{ i: 'potato', a: 500, u: 'g' }],
+    };
+    expect(receivedPayloadUsable(list, known, (id) => id === 'potato')).toBe(true);
+    expect(receivedPayloadUsable(list, known, (id) => id === 'milk')).toBe(false);
   });
 
   it('stores a valid link, replaces a newer revision, and ignores an older one', () => {

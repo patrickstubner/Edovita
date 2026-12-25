@@ -71,6 +71,7 @@ export {
   displayFilterChips,
   filterOpenLabel,
   recipeChipLabel,
+  senderChipLabel,
   type DisplayFilterChip,
   type FilterTranslate,
 } from './filterLabels.ts';

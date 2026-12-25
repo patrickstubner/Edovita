@@ -10,6 +10,7 @@ import {
   QrImportDialog,
   QrSheet,
   Screen,
+  SharedLinkBanner,
   SenderFilterSheet,
   ShopGroup,
   ShopHaveSheet,
@@ -26,7 +27,7 @@ import {
   planShoppingDayCount,
   parseShopImport,
   receiveLineKey,
-  senderGroups,
+  senderGroupsWithReceived,
   senderNamesFor,
   type FoodId,
   type ImportShopItem,
@@ -38,7 +39,9 @@ import {
   usePlan,
   usePlanShopping,
   useSecondLang,
+  useReceivedShares,
   useShareHistory,
+  useShareLanding,
   useShareList,
   useShoppingList,
 } from '../hooks/index.ts';
@@ -49,6 +52,7 @@ import {
   REGION_LABEL_KEYS,
   displayFilterChips,
   filterOpenLabel,
+  senderChipLabel,
 } from '../i18n/index.ts';
 import {
   STORE_BRANDS,
@@ -135,8 +139,14 @@ export function ShoppingListPage() {
   const [haveDraft, setHaveDraft] = useState<HaveDraftState | null>(null);
   const [dismissedHash, setDismissedHash] = useState<string | null>(null);
   const { store: shareStore } = useShareHistory();
+  const { doc: receivedDoc } = useReceivedShares();
   const [senderName, setSenderName] = useState<string | null>(null);
   const [senderPaused, setSenderPaused] = useState(false);
+  const applyLandingSender = useCallback((name: string) => {
+    setSenderName(name);
+    setSenderPaused(false);
+  }, [setSenderName, setSenderPaused]);
+  const landing = useShareLanding('einkauf', senderName, applyLandingSender);
   const [filterOpen, setFilterOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(() => initialShopToast);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -721,7 +731,10 @@ export function ShoppingListPage() {
 
   const titleSecondary = tSecond('einkauf.einkaufsliste');
 
-  const shopGroups = useMemo(() => senderGroups(shareStore), [shareStore]);
+  const shopGroups = useMemo(
+    () => senderGroupsWithReceived(shareStore, receivedDoc.entries),
+    [receivedDoc.entries, shareStore],
+  );
   const shopSenders = useMemo(
     () => senderNamesFor(shopGroups, 'shopping'),
     [shopGroups],
@@ -868,8 +881,17 @@ export function ShoppingListPage() {
           onRemove={() => {
             setSenderName(null);
             setSenderPaused(false);
+            landing.dismiss();
           }}
         />
+        {landing.visible ? (
+          <SharedLinkBanner
+            screen="einkauf"
+            paused={senderPaused}
+            senderLabel={senderChipLabel(t, landing.from)}
+            t={t}
+          />
+        ) : null}
         {importError ? (
           <div
             className="edo-banner edo-banner-bad"
@@ -921,7 +943,11 @@ export function ShoppingListPage() {
                 role="status"
                 data-testid="shop-filter-empty"
               >
-                <h2>{t('e.filter.shop.empty', { name: senderName })}</h2>
+                <h2>
+                  {t('e.filter.shop.empty', {
+                    name: senderName || t('e.from.unknown'),
+                  })}
+                </h2>
               </section>
             ) : null}
 
@@ -1074,6 +1100,9 @@ export function ShoppingListPage() {
         onSelect={(name) => {
           setSenderName(name);
           setSenderPaused(false);
+          if (name === null) {
+            landing.dismiss();
+          }
         }}
         onClose={() => setFilterOpen(false)}
       />
