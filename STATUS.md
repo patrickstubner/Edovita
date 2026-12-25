@@ -1,5 +1,15 @@
 # STATUS.md – As of 21.12.2026, base `main` `def3265a20c11b6808c138e25468c1e79052ecf3`
 
+## Pinned / held dependency versions and lift conditions (2026-12-24)
+
+Based on PR #169 (branch `chore/dependabot-ignore-jsdom-31-3`, base `main` `9c4f8a7a`). Documentation only: no app code, `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml` change.
+
+| Dependency | Current version / hold | Why held | How / when to lift |
+| --- | --- | --- | --- |
+| `jsdom` (dev) | `package.json`: `^31.0.1` (resolved `31.0.1`); `.github/dependabot.yml` ignore: `>= 31.3.0` | `jsdom` `31.3.0` removed `lib/generated/idl/utils.js`, which `@rstest/core` `0.12.6` imports in its jsdom test setup. With `jsdom` `31.3.0`, all 58 test files failed in Dependabot PR #167. Waiting 4 days does not fix this; it is a compatibility problem, not an age problem. | Once a new `@rstest/core` release that is compatible with `jsdom >= 31.3.0` is published **and** is at least 4 days (96 h) old, upgrade `@rstest/core` and `@rstest/adapter-rsbuild` in a dedicated PR (ADR-006). Then remove the `jsdom` ignore entry from `.github/dependabot.yml` and confirm that the full test suite and CI pass. |
+| `@rstest/core`, `@rstest/adapter-rsbuild` (dev) | Pinned exactly to `0.12.6` in `package.json`; both ignored in `.github/dependabot.yml` | Pre-1.0 test runner, pinned exactly per ADR-006. Upgrades are intentional and only in a dedicated PR. | Dedicated PR after the new release is at least 4 days (96 h) old. Check compatibility with `jsdom` (see the `jsdom` row) and verify that the full test suite and CI pass. |
+| `minimatch` (transitive dev dependency via `@typescript-eslint/typescript-estree`) | Resolved `11.0.9`; observed, not overridden | Open low-severity Dependabot alert #1 (`GHSA-3924-r96c-gp9w`, fixed in `>= 11.0.10`). Dependabot's automatic security update failed on 2026-12-24 (`dependency_file_not_resolvable`: pnpm resolved `11.0.22` instead of the requested `11.0.19`). Intentionally left untouched in #169 pending an explicit decision. | Wait for upstream (`typescript-eslint` etc.) to pull `>= 11.0.10`, or add a deliberate `pnpm.overrides` entry to a fixed version that is at least 4 days old, in its own PR. |
+
 ## Addendum 19.12.2026: Infinite dated plan list (issue #133)
 
 Against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new packages. `prototype/` is unchanged. Version stays `0.1.0`. Dexie stays schema v6 with 8 tables.
