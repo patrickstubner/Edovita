@@ -6,9 +6,8 @@
  * Every load re-parses the stored token with `parseShareImport`. Broken rows
  * are dropped. The list is capped at 30, newest first.
  *
- * `dates` (#134) is a routing extension point only. This module does not
- * define that payload. Once `parseShareImport` returns it, the same store
- * and `screenForReceivedKind` accept it.
+ * `dates` shares use the same store and `screenForReceivedKind` as day and
+ * week shares. Dropping one day rewrites the remaining date list.
  * The sender-filter chips (#129) and the landing banner (#130) read
  * `SenderFilterIntent`. This module does not render them.
  * Sender names stay unverified text.
@@ -289,9 +288,9 @@ function replaceReceivedToken(
 }
 
 /**
- * Removes one shared day from a stored day or week share.
- * A day share is deleted. A week share keeps its other days; the record is
- * deleted only when no meals remain. Taken-over plan rows stay untouched.
+ * Removes one shared day from a stored day, week, or dates share.
+ * A day share is deleted. A week or dates share keeps its other days; the
+ * record is deleted only when no meals remain. Taken-over plan rows stay untouched.
  */
 export function dropReceivedDay(
   doc: ReceivedDocument,
@@ -315,6 +314,49 @@ export function dropReceivedDay(
   const payload = entry.value;
   if (payload.kind === 'day') {
     return payload.date === date ? removeReceived(doc, sid) : doc;
+  }
+  if (payload.kind === 'dates') {
+    const index = payload.dates.indexOf(date);
+    if (index < 0) {
+      return doc;
+    }
+    const dates = payload.dates.filter((_, itemIndex) => itemIndex !== index);
+    const items = payload.items
+      .filter((item) => item.i !== index)
+      .map((item) => ({
+        ...item,
+        i: item.i > index ? item.i - 1 : item.i,
+      }));
+    if (dates.length === 0 || items.length === 0) {
+      return removeReceived(doc, sid);
+    }
+    const nextPayload = payload.from
+      ? {
+          v: 1 as const,
+          kind: 'dates' as const,
+          sid: payload.sid,
+          rev: payload.rev,
+          from: payload.from,
+          dates,
+          items,
+        }
+      : {
+          v: 1 as const,
+          kind: 'dates' as const,
+          sid: payload.sid,
+          rev: payload.rev,
+          dates,
+          items,
+        };
+    const encoded = encodeShareImport(nextPayload);
+    if (!encoded.ok) {
+      return removeReceived(doc, sid);
+    }
+    return replaceReceivedToken(
+      doc,
+      sid,
+      encoded.value.fragment.slice(SHARE_IMPORT_ROUTE.length),
+    );
   }
   if (payload.kind !== 'week') {
     return doc;

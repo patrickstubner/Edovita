@@ -120,4 +120,32 @@ describe('sharedPlanDaysFromHistory', () => {
     expect(merged).toHaveLength(1);
     expect(merged[0]?.senders).toHaveLength(1);
   });
+
+  it('shows a stored dates share on each listed day', () => {
+    const received = sharedPlanDaysFromReceived(
+      [
+        {
+          sid: 'sdatesrecv1',
+          at: 1,
+          token: 'token',
+          value: {
+            v: 1,
+            kind: 'dates',
+            sid: 'sdatesrecv1',
+            rev: 1,
+            from: 'Kitchen',
+            dates: [TODAY, addDaysIso(TODAY, 2)],
+            items: [
+              { i: 0, s: 'dinner', r: 'pho', p: 2 },
+              { i: 1, s: 'lunch', r: 'oven_salmon', p: 2 },
+            ],
+          },
+        },
+      ],
+      KNOWN,
+      NOW,
+    );
+    expect(received.map((day) => day.date)).toEqual([TODAY, addDaysIso(TODAY, 2)]);
+    expect(received[1]?.senders[0]?.meals[0]?.recipeId).toBe('oven_salmon');
+  });
 });

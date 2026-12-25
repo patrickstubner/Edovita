@@ -27,7 +27,7 @@ export const SHARE_HISTORY_MAX_RX = 100;
 const SHARE_REV_MAX = 9999;
 const SHARE_AT_MAX = 4_102_444_800_000;
 const SHARE_JSON_MAX_CHARS = 524_288;
-export const SHARE_RECEIVE_MEALS_MAX = 28;
+export const SHARE_RECEIVE_MEALS_MAX = 48;
 const SHARE_LABEL_SCAN = 64;
 const SID_BODY_LENGTH = 10;
 const SID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -128,7 +128,13 @@ function own(value: object, key: string): unknown {
 }
 
 function isShareKind(value: unknown): value is ShareKind {
-  return value === 'recipe' || value === 'day' || value === 'week' || value === 'list';
+  return (
+    value === 'recipe' ||
+    value === 'day' ||
+    value === 'week' ||
+    value === 'list' ||
+    value === 'dates'
+  );
 }
 
 function isRev(value: unknown): value is number {
@@ -392,7 +398,10 @@ function readReceiveMeta(
     extra.recipes = recipes;
   }
   const meals = normalizeReceiveMeals(own(raw, 'meals'), now);
-  if (meals.length > 0 && (extra.kind === 'day' || extra.kind === 'week')) {
+  if (
+    meals.length > 0 &&
+    (extra.kind === 'day' || extra.kind === 'week' || extra.kind === 'dates')
+  ) {
     extra.meals = meals;
   }
   return extra;

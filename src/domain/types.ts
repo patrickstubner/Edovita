@@ -509,7 +509,7 @@ export type ShareImportError =
   | 'id'
   | 'name';
 
-export type ShareKind = 'recipe' | 'day' | 'week' | 'list';
+export type ShareKind = 'recipe' | 'day' | 'week' | 'list' | 'dates';
 
 /** Receive kinds stored on the device. `list` is taken over after a quantity question. */
 export type ShareReceiveKind = ShareKind;
@@ -569,6 +569,16 @@ export interface ShareListPayload extends SharePayloadBase {
   readonly items: readonly ShareListItem[];
 }
 
+/**
+ * Explicit planned-day list. `dates` is unique, sorted, and capped.
+ * Item index `i` refers to that list. Checkbox and from-date stay off the wire.
+ */
+export interface ShareDatesPayload extends SharePayloadBase {
+  readonly kind: 'dates';
+  readonly dates: readonly string[];
+  readonly items: readonly ShareWeekItem[];
+}
+
 export interface ShareListContentSpec {
   readonly items: readonly ShareListItem[];
 }
@@ -577,7 +587,8 @@ export type SharePayload =
   | ShareRecipePayload
   | ShareDayPayload
   | ShareWeekPayload
-  | ShareListPayload;
+  | ShareListPayload
+  | ShareDatesPayload;
 
 /** Successful `encodeShareImport` wire result. Lengths are the unpadded JSON and base64url. */
 export interface ShareEncoded {
@@ -627,11 +638,17 @@ export interface ShareWeekContentSpec {
   readonly items: readonly ShareContentItem[];
 }
 
+export interface ShareDatesContentSpec {
+  readonly dates: readonly string[];
+  readonly items: readonly ShareContentItem[];
+}
+
 export type ShareContentSpec =
   | ShareRecipeContentSpec
   | ShareDayContentSpec
   | ShareWeekContentSpec
-  | ShareListContentSpec;
+  | ShareListContentSpec
+  | ShareDatesContentSpec;
 
 export type Result<T, E = string> =
   | { readonly ok: true; readonly value: T }

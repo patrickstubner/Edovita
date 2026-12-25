@@ -1,8 +1,13 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { getRecipe, getRecipeText } from '../catalog/index.ts';
+import type { PlanShareSheetProps } from '../components/PlanShareSheet.tsx';
 import type { ShareSheetProps } from '../components/ShareSheet.tsx';
 import {
+  SHARE_MAX_DATES,
+  SHARE_RANGE_DAYS_MAX,
+  SHARE_RANGE_DAYS_MIN,
   addDaysIso,
+  buildDatesShare,
   buildDayShare,
   buildRecipeShare,
   buildWeekShare,
@@ -16,18 +21,22 @@ import {
   otherRecipientLabels,
   parseIsoDateLocal,
   payloadForShare,
-  planWeekShareDates,
+  pickNearestDates,
   prefillRecipient,
   recordShare,
+  sanitizeShareFromDate,
   shareActionFor,
   shareCaption,
   shareDisplayName,
   shareHistoryFor,
   sharePageUrl,
+  shareRangeDates,
+  todayIso,
   type RecipeVariant,
   type ShareBuilt,
   type ShareHistoryStore,
   type ShareKind,
+  type SharePlanRow,
 } from '../domain/index.ts';
 import { MEAL_LABEL_KEYS, type UiKey } from '../i18n/index.ts';
 import { buildShareQrMatrix } from '../shopping/index.ts';
@@ -36,7 +45,7 @@ import { usePlan } from './usePlan.ts';
 import { useShareHistory } from './useShareHistory.ts';
 
 interface SessionBase {
-  readonly view: 'compose' | 'result';
+  readonly view: 'length' | 'compose' | 'result';
   readonly label: string;
   readonly from: string;
   readonly error: '' | 'label' | 'encode';
@@ -52,6 +61,8 @@ interface SessionBase {
   };
 }
 
+type PlanShareMode = 'all' | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
 type Session = SessionBase &
   (
     | {
@@ -61,8 +72,13 @@ type Session = SessionBase &
         readonly variant: RecipeVariant;
         readonly canAdapt: boolean;
       }
-    | { readonly kind: 'day'; readonly date: string }
-    | { readonly kind: 'week' }
+    | {
+        readonly kind: 'plan';
+        readonly start: string;
+        readonly mode: PlanShareMode;
+        readonly includePast: boolean;
+        readonly fromDate: string;
+      }
   );
 
 export interface OpenRecipeShareOptions {
@@ -78,12 +94,59 @@ const EMPTY_FIELDS = {
   result: null,
 };
 
-function kindOf(session: Session): ShareKind {
-  return session.kind;
+function plannedDates(rows: readonly SharePlanRow[]): string[] {
+  const dates = new Set<string>();
+  for (const row of rows) {
+    dates.add(row.date);
+  }
+  return [...dates].sort();
+}
+
+function clampPlanMode(raw: string): PlanShareMode {
+  if (raw === 'all') {
+    return 'all';
+  }
+  const value = Number(raw);
+  if (value === 1) {
+    return 1;
+  }
+  if (
+    Number.isInteger(value) &&
+    value >= SHARE_RANGE_DAYS_MIN &&
+    value <= SHARE_RANGE_DAYS_MAX
+  ) {
+    return value as PlanShareMode;
+  }
+  return 'all';
+}
+
+function builtPlanShare(
+  session: Extract<Session, { kind: 'plan' }>,
+  rows: readonly SharePlanRow[],
+  today: string,
+): { built: ShareBuilt | null; omitted: readonly string[] } {
+  if (session.mode === 'all') {
+    const pick = pickNearestDates(
+      plannedDates(rows),
+      today,
+      SHARE_MAX_DATES,
+      session.includePast,
+      session.includePast ? session.fromDate : '',
+    );
+    return { built: buildDatesShare(pick.dates, rows), omitted: pick.omitted };
+  }
+  if (session.mode === 1) {
+    return { built: buildDayShare(session.start, rows), omitted: [] };
+  }
+  return {
+    built: buildWeekShare(shareRangeDates(session.start, session.mode), rows),
+    omitted: [],
+  };
 }
 
 /**
- * Sender sheet state for a recipe, a day, or the current week.
+ * Sender sheet state for a recipe or a plan share.
+ * Plan shares open a duration picker first: all planned days, today, or 2–7 days.
  * History captions on a recipe card stay on the "shared" wording: the card
  * has no current portion, so a portion chosen in the sheet is not a change
  * of the card. The sheet button still says "Share update" when that hash differs.
@@ -104,8 +167,6 @@ export function useMealShare() {
   useLayoutEffect(() => {
     storeRef.current = store;
   }, [store]);
-
-  const dates = useMemo(() => planWeekShareDates(), []);
 
   const titleOf = useCallback(
     (recipeId: string): string => getRecipeText(recipeId, lang)?.title ?? recipeId,
@@ -134,17 +195,24 @@ export function useMealShare() {
     [fmtDate],
   );
 
+  const compactDate = useCallback(
+    (iso: string): string =>
+      fmtDate(parseIsoDateLocal(iso), {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'numeric',
+      }),
+    [fmtDate],
+  );
+
   const builtFor = useCallback(
     (current: Session): ShareBuilt | null => {
       if (current.kind === 'recipe') {
         return buildRecipeShare(current.recipeId, current.portions, current.variant);
       }
-      if (current.kind === 'day') {
-        return buildDayShare(current.date, plan.items);
-      }
-      return buildWeekShare(dates, plan.items);
+      return builtPlanShare(current, plan.items, todayIso()).built;
     },
-    [dates, plan.items],
+    [plan.items],
   );
 
   const captionText = useCallback(
@@ -193,38 +261,40 @@ export function useMealShare() {
     [],
   );
 
-  const openDay = useCallback(
-    (date: string) => {
-      if (!buildDayShare(date, plan.items)) {
+  const openPlan = useCallback(
+    (start: string) => {
+      if (plannedDates(plan.items).length === 0) {
         return;
       }
       setSession({
         ...EMPTY_FIELDS,
-        kind: 'day',
-        date,
-        label: prefillRecipient(storeRef.current, 'day', date),
+        view: 'length',
+        kind: 'plan',
+        start,
+        mode: 'all',
+        includePast: false,
+        fromDate: '',
+        label: '',
         from: storeRef.current.from,
       });
     },
     [plan.items],
   );
 
+  const openDay = useCallback(
+    (date: string) => {
+      openPlan(date);
+    },
+    [openPlan],
+  );
+
   const openWeek = useCallback(() => {
-    if (!buildWeekShare(dates, plan.items)) {
-      return;
-    }
-    const tk = buildWeekShare(dates, plan.items)?.draft.tk ?? '';
-    setSession({
-      ...EMPTY_FIELDS,
-      kind: 'week',
-      label: prefillRecipient(storeRef.current, 'week', tk),
-      from: storeRef.current.from,
-    });
-  }, [dates, plan.items]);
+    openPlan(todayIso());
+  }, [openPlan]);
 
   const submit = useCallback(async () => {
     const current = sessionRef.current;
-    if (!current || current.busy || current.view === 'result') {
+    if (!current || current.busy || current.view !== 'compose') {
       return;
     }
     const built = builtFor(current);
@@ -302,6 +372,19 @@ export function useMealShare() {
           }),
         );
       }
+    } else if (built.draft.kind === 'dates') {
+      heading = t('sh.text.dates');
+      for (const item of built.draft.spec.items) {
+        const date = built.draft.spec.dates[item.i ?? 0] ?? '';
+        mealLines.push(
+          t('sh.text.line', {
+            when: date ? shortDate(date) : '',
+            slot: t(MEAL_LABEL_KEYS[item.s]),
+            name: nameWithVariant(item.r, item.variant),
+            portions: t('sh.plan.portions', { n: item.p }),
+          }),
+        );
+      }
     }
     textRef.current = formatMealShareText({
       heading,
@@ -361,12 +444,15 @@ export function useMealShare() {
     if (!current?.result) {
       return;
     }
+    const built = builtFor(current);
     const titleKey: UiKey =
       current.kind === 'recipe'
         ? 'sh.title.recipe'
-        : current.kind === 'day'
+        : built?.draft.kind === 'day'
           ? 'sh.title.day'
-          : 'sh.title.week';
+          : built?.draft.kind === 'dates'
+            ? 'sh.title.dates'
+            : 'sh.title.week';
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: t(titleKey), text: textRef.current });
@@ -379,15 +465,133 @@ export function useMealShare() {
       }
     }
     await onCopy();
-  }, [onCopy, t]);
+  }, [builtFor, onCopy, t]);
+
+  const lengthSheet: PlanShareSheetProps | null = (() => {
+    if (!session || session.kind !== 'plan' || session.view !== 'length') {
+      return null;
+    }
+    const today = todayIso();
+    const picked = builtPlanShare(session, plan.items, today);
+    const mealCount =
+      picked.built?.draft.kind === 'day' ||
+      picked.built?.draft.kind === 'week' ||
+      picked.built?.draft.kind === 'dates'
+        ? picked.built.draft.spec.items.length
+        : 0;
+    const dayCount =
+      session.mode === 'all'
+        ? picked.built?.draft.kind === 'dates'
+          ? picked.built.draft.spec.dates.length
+          : 0
+        : session.mode;
+    const fromCheck =
+      session.mode === 'all' && session.includePast
+        ? sanitizeShareFromDate(session.fromDate, today)
+        : { ok: true, value: null };
+    const durationOptions = [
+      { value: 'all', label: t('sh.ps.all') },
+      {
+        value: '1',
+        label: session.start === today ? t('sh.ps.today') : t('sh.ps.oneday'),
+      },
+    ];
+    for (let days = SHARE_RANGE_DAYS_MIN; days <= SHARE_RANGE_DAYS_MAX; days += 1) {
+      durationOptions.push({ value: String(days), label: t('sh.ps.days', { n: days }) });
+    }
+    let summary = '';
+    if (session.mode === 'all') {
+      summary = t('sh.ps.sum.all', { n: dayCount, m: mealCount });
+    } else if (session.mode === 1) {
+      summary = t('sh.ps.sum1', { n: mealCount });
+    } else {
+      summary = t('sh.ps.sum', {
+        a: shortDate(session.start),
+        b: shortDate(addDaysIso(session.start, session.mode - 1)),
+        n: mealCount,
+      });
+    }
+    return {
+      title: t('sh.ps.title'),
+      fromLine:
+        session.mode === 'all' ? '' : t('sh.ps.from', { when: longDate(session.start) }),
+      durationLabel: t('sh.ps.duration'),
+      duration: session.mode === 'all' ? 'all' : String(session.mode),
+      durationOptions,
+      onDuration: (value: string) => {
+        setSession((prev) =>
+          prev && prev.kind === 'plan'
+            ? { ...prev, mode: clampPlanMode(value), error: '' }
+            : prev,
+        );
+      },
+      showPast: session.mode === 'all',
+      includePast: session.includePast,
+      includePastLabel: t('sh.ps.includePast'),
+      onIncludePast: (value: boolean) => {
+        setSession((prev) =>
+          prev && prev.kind === 'plan'
+            ? {
+                ...prev,
+                includePast: value,
+                fromDate: value ? prev.fromDate : '',
+                error: '',
+              }
+            : prev,
+        );
+      },
+      showFromDate: session.mode === 'all' && session.includePast,
+      fromDateLabel: t('sh.ps.ab'),
+      fromDate: fromCheck.ok ? (fromCheck.value ?? '') : session.fromDate,
+      fromDateMax: today,
+      fromDateHint: fromCheck.ok ? '' : t('sh.ps.fromDate.invalid'),
+      onFromDate: (value: string) => {
+        setSession((prev) =>
+          prev && prev.kind === 'plan' ? { ...prev, fromDate: value, error: '' } : prev,
+        );
+      },
+      summary,
+      omittedLine:
+        session.mode === 'all' && picked.omitted.length > 0
+          ? t('sh.ps.omitted', {
+              days: picked.omitted.map(compactDate).join(', '),
+            })
+          : '',
+      emptyHint:
+        mealCount === 0
+          ? t(session.mode === 'all' ? 'sh.ps.empty.all' : 'sh.ps.empty')
+          : '',
+      nextLabel: t('sh.ps.next'),
+      cancelLabel: t('sh.btn.cancel'),
+      closeLabel: t('sh.close'),
+      nextDisabled: mealCount === 0,
+      onNext: () => {
+        const current = sessionRef.current;
+        if (!current || current.kind !== 'plan') {
+          return;
+        }
+        const nextBuilt = builtPlanShare(current, plan.items, todayIso()).built;
+        if (!nextBuilt) {
+          return;
+        }
+        setSession({
+          ...current,
+          view: 'compose',
+          label: prefillRecipient(storeRef.current, nextBuilt.draft.kind, nextBuilt.draft.tk),
+          from: storeRef.current.from,
+        });
+      },
+      onClose: close,
+    };
+  })();
 
   const sheet: ShareSheetProps | null = (() => {
-    if (!session) {
+    if (!session || session.view === 'length') {
       return null;
     }
     const built = builtFor(session);
-    const kind = kindOf(session);
-    const tk = built?.draft.tk ?? (session.kind === 'day' ? session.date : '');
+    const kind: ShareKind = session.kind === 'recipe' ? 'recipe' : (built?.draft.kind ?? 'dates');
+    const tk = built?.draft.tk ?? '';
     const hash = built?.draft.hash ?? '';
     const cleaned = shareDisplayName(session.label);
     const action = shareActionFor(
@@ -401,9 +605,11 @@ export function useMealShare() {
         ? 'sh.res.title'
         : session.kind === 'recipe'
           ? 'sh.title.recipe'
-          : session.kind === 'day'
+          : built?.draft.kind === 'day'
             ? 'sh.title.day'
-            : 'sh.title.week';
+            : built?.draft.kind === 'dates'
+              ? 'sh.title.dates'
+              : 'sh.title.week';
     const portions =
       session.kind === 'recipe' ? session.portions : null;
     const summary = summaryFor(built, titleOf, t, longDate, shortDate);
@@ -479,7 +685,7 @@ export function useMealShare() {
       fromHint: t('sh.from.hint'),
       from: session.from,
       onFrom: (value: string) => {
-        setSession((prev) => (prev ? { ...prev, from: value } : prev));
+        setSession((prev) => (prev ? { ...prev, from: value, error: '' } : prev));
       },
       unverified: t('sh.rx.unverified'),
       error:
@@ -494,7 +700,7 @@ export function useMealShare() {
       onSubmit: () => {
         void submit();
       },
-      view: session.view,
+      view: session.view === 'result' ? 'result' : 'compose',
       resultTo: session.result ? t('sh.res.to', { label: session.result.label }) : '',
       resultVersion:
         session.result && session.result.rev > 1
@@ -520,12 +726,15 @@ export function useMealShare() {
     };
   })();
 
+  const planHasMeals = plannedDates(plan.items).length > 0;
+
   return {
     openRecipe,
     openDay,
     openWeek,
-    canShareDay: (date: string) => buildDayShare(date, plan.items) !== null,
-    canShareWeek: buildWeekShare(dates, plan.items) !== null,
+    canShareDay: (date: string) =>
+      planHasMeals && plan.items.some((item) => item.date === date),
+    canShareWeek: planHasMeals,
     recipeCaption: (recipeId: string) => captionText('recipe', recipeId, '', true),
     dayCaption: (date: string) => {
       const built = buildDayShare(date, plan.items);
@@ -535,12 +744,28 @@ export function useMealShare() {
       return captionText('day', built.draft.tk, built.draft.hash, false);
     },
     weekCaption: () => {
-      const built = buildWeekShare(dates, plan.items);
-      if (!built) {
-        return null;
+      const datesBuilt = buildDatesShare(
+        pickNearestDates(plannedDates(plan.items), todayIso(), SHARE_MAX_DATES, false).dates,
+        plan.items,
+      );
+      if (datesBuilt) {
+        const datesCaption = captionText(
+          'dates',
+          datesBuilt.draft.tk,
+          datesBuilt.draft.hash,
+          false,
+        );
+        if (datesCaption) {
+          return datesCaption;
+        }
       }
-      return captionText('week', built.draft.tk, built.draft.hash, false);
+      const weekBuilt = buildWeekShare(shareRangeDates(todayIso(), 7), plan.items);
+      if (!weekBuilt) {
+        return captionText('dates', 'dates', 'none', false);
+      }
+      return captionText('week', weekBuilt.draft.tk, weekBuilt.draft.hash, false);
     },
+    lengthSheet,
     sheet,
   };
 }
@@ -575,6 +800,12 @@ function summaryFor(
       a: shortDate(built.draft.spec.start),
       b: shortDate(addDaysIso(built.draft.spec.start, built.draft.spec.days - 1)),
       n: built.draft.spec.items.length,
+    });
+  }
+  if (built.draft.kind === 'dates') {
+    return t('sh.ps.sum.all', {
+      n: built.draft.spec.dates.length,
+      m: built.draft.spec.items.length,
     });
   }
   return '';

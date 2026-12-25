@@ -51,7 +51,7 @@ export function sharedPlanDaysFromHistory(
   const byDate = new Map<string, Map<string, SharedPlanMeal[]>>();
 
   for (const entry of safe.rx) {
-    if (entry.kind !== 'day' && entry.kind !== 'week') {
+    if (entry.kind !== 'day' && entry.kind !== 'week' && entry.kind !== 'dates') {
       continue;
     }
     const from = entry.from ?? '';
@@ -139,7 +139,11 @@ export function sharedPlanDaysFromReceived(
   const { minDate, maxDate } = planDateBounds(now);
   const rows: { from: string; meal: SharedPlanMeal }[] = [];
   for (const entry of entries) {
-    if (entry.value.kind !== 'day' && entry.value.kind !== 'week') {
+    if (
+      entry.value.kind !== 'day' &&
+      entry.value.kind !== 'week' &&
+      entry.value.kind !== 'dates'
+    ) {
       continue;
     }
     const from = entry.value.from ?? '';

@@ -254,4 +254,42 @@ describe('received shares', () => {
     const gone = dropReceivedDay(next, 'sweekdrop1', '2026-12-26');
     expect(gone.entries).toEqual([]);
   });
+
+  it('drops one day from a dates share and reindexes the remaining meals', () => {
+    const datesShare: SharePayload = {
+      v: 1,
+      kind: 'dates',
+      sid: 'sdatesdrop1',
+      rev: 1,
+      from: 'Kitchen',
+      dates: ['2026-12-25', '2026-12-27', '2026-12-29'],
+      items: [
+        { i: 0, s: 'dinner', r: 'oven_salmon', p: 2 },
+        { i: 1, s: 'lunch', r: 'pho', p: 2 },
+        { i: 2, s: 'breakfast', r: 'oats', p: 1 },
+      ],
+    };
+    const stored = acceptReceived(emptyReceivedDocument(), tokenOf(datesShare), NOW);
+    expect(stored.ok).toBe(true);
+    if (!stored.ok) {
+      return;
+    }
+    const next = dropReceivedDay(stored.document, 'sdatesdrop1', '2026-12-27');
+    expect(next.entries).toHaveLength(1);
+    const value = next.entries[0]?.value;
+    expect(value?.kind).toBe('dates');
+    if (value?.kind === 'dates') {
+      expect(value.dates).toEqual(['2026-12-25', '2026-12-29']);
+      expect(value.items).toEqual([
+        { i: 0, s: 'dinner', r: 'oven_salmon', p: 2 },
+        { i: 1, s: 'breakfast', r: 'oats', p: 1 },
+      ]);
+    }
+    const gone = dropReceivedDay(
+      dropReceivedDay(next, 'sdatesdrop1', '2026-12-25'),
+      'sdatesdrop1',
+      '2026-12-29',
+    );
+    expect(gone.entries).toEqual([]);
+  });
 });

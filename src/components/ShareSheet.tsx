@@ -71,7 +71,7 @@ export interface ShareSheetProps {
 }
 
 const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), textarea:not([disabled])';
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
 /**
  * Compose sheet, then result sheet, for a recipe, day, week, or list share.
@@ -199,7 +199,7 @@ export function ShareSheet(props: ShareSheetProps) {
         </div>
 
         {props.view === 'compose' ? (
-          <div className="edo-sheet-actions">
+          <div className="edo-sheet-actions edo-sheet-actions-stack">
             <button
               type="button"
               className="edo-btn"

@@ -100,6 +100,8 @@ test.describe('E15d / E15f share a recipe and a week plan', () => {
     await page.getByTestId('plan-pick-oven_salmon').click();
     await page.getByTestId('plan-sheet-confirm').click();
     await page.getByTestId('share-week').click();
+    await page.getByTestId('share-plan-duration').selectOption('7');
+    await page.getByTestId('share-plan-next').click();
     await page.getByTestId('share-label').fill('Kitchen');
     await page.getByTestId('share-submit').click();
     await expect(page.getByTestId('share-done')).toBeVisible();
@@ -115,6 +117,8 @@ test.describe('E15d / E15f share a recipe and a week plan', () => {
     await page.getByTestId('plan-pick-oven_salmon').click();
     await page.getByTestId('plan-sheet-confirm').click();
     await page.getByTestId('share-week').click();
+    await page.getByTestId('share-plan-duration').selectOption('7');
+    await page.getByTestId('share-plan-next').click();
     await expect(page.getByTestId('share-submit')).toHaveText('Aktualisierung teilen');
     await page.getByTestId('share-submit').click();
     await expect(page.getByTestId('share-result-to')).toContainText('Version 2');

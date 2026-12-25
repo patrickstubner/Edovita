@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: plan share length and `dates` shares (issue #134)
+
+Reviewed against base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`. No new dependencies. No new network calls. CSP unchanged. `dates` payloads accept unique real ISO dates, at most 12, with at least one catalog meal per date and `i` in range. Oversized payloads fail with `size` and are never truncated. «Ab» accepts only a real ISO date on or before today. Labels and omitted-day lines stay React text.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `dates` is allow-listed (unique sorted ISO dates, meal index, slot, catalog id, portions). Invalid or future «Ab» values are unused. No `innerHTML`. | no finding | Keep whitelist parsing and the 12-day cap. |
+| 2 | Secrets and personal data | The past-days checkbox and «Ab» date stay off the payload. Share text uses catalog names only. | no finding | Do not put health data on a plan share. |
+| 3 | Access control | Opening a `dates` share writes nothing. Take-over writes only the own plan. Dropping one day stays on this device. | no finding | Keep confirm-before-write. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |
+| 5 | Error messages | Parse errors stay fixed codes and never echo the payload. | no finding | None. |
+| 6 | Attack surface | No new endpoint or cache rule. Dexie stays schema v7. Receive-log meals cap is 48 to cover 12 days × 4 slots. | no finding | None. |
+
 ## Security review: shopping lists as a `#/geteilt` share kind (issue #132)
 
 Reviewed against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. No new dependencies. No new network calls. CSP unchanged. List payloads accept catalog ids, `g`/`ml`/`pc`, and the existing size caps. Labels stay React text. Take-over writes the shopping list only after confirm. Remove is device-only. Dropping one week day re-encodes the remaining catalog meals on this device.
