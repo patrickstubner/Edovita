@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { foodName, getFood, getRecipePhoto } from '../catalog/index.ts';
+import {
+  foodName,
+  getFood,
+  getRecipePhoto,
+  getRecipeText,
+} from '../catalog/index.ts';
 import {
   AntiInflammatoryInfoDialog,
   AntiInflammatoryPanel,
@@ -12,6 +17,7 @@ import {
   Screen,
   ServingsStepper,
   ShareSheet,
+  SlotConflictDialog,
   StepList,
   Toast,
   type IngredientRowItem,
@@ -28,10 +34,13 @@ import {
   newPlanItemId,
   parseIsoDateLocal,
   planPickerDates,
+  planSlotConflictItem,
+  planSlotIsFilled,
   todayIso,
   type AdaptedIngredient,
   type Allergen,
   type FoodId,
+  type PlanItem,
   type PlanSlot,
   type RecipeId,
   type RecipeVariant,
@@ -39,6 +48,7 @@ import {
 import {
   useI18n,
   useMealShare,
+  usePlan,
   usePlanShopping,
   useRatings,
   useRecipe,
@@ -98,6 +108,7 @@ export function RecipeDetailPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { lang, t, fmtDate, fmtNumber, fmtAmount } = useI18n();
+  const { plan } = usePlan();
   const { addRecipeToList, syncUpsertPlanItem, undoPlanAndShopping } =
     usePlanShopping();
   const { effectiveMeta: secondMeta, secondFoodName } = useSecondLang();
@@ -105,6 +116,14 @@ export function RecipeDetailPage() {
     useRecipe(id);
   const share = useMealShare();
   const [planDraft, setPlanDraft] = useState<DetailPlanDraft | null>(null);
+  const [pendingWrite, setPendingWrite] = useState<{
+    readonly item: PlanItem;
+    readonly ownName: string;
+    readonly newName: string;
+    readonly when: string;
+    readonly slotLabel: string;
+    readonly toastWhen: string;
+  } | null>(null);
   const { getRating, setRating, isSaved, toggleSaved } = useRatings();
 
   const navVariant = (location.state as { variant?: RecipeVariant } | null)
@@ -359,6 +378,7 @@ export function RecipeDetailPage() {
   const planDayOptions = useMemo<readonly PlanDayOption[]>(() => {
     const today = todayIso();
     const tomorrow = addDaysIso(today, 1);
+    const slot = planDraft?.slot;
     return planPickerDates().map((iso) => ({
       iso,
       label:
@@ -371,8 +391,11 @@ export function RecipeDetailPage() {
                 day: 'numeric',
                 month: 'short',
               }),
+      ...(slot && planSlotIsFilled(plan, iso, slot)
+        ? { filledLabel: t('plan.day.filled') }
+        : {}),
     }));
-  }, [fmtDate, t]);
+  }, [fmtDate, plan, planDraft?.slot, t]);
 
   const planSlotOptions = useMemo<readonly PlanSlotOption[]>(
     () =>
@@ -393,9 +416,25 @@ export function RecipeDetailPage() {
     });
   }, [aiMode, recipe, servings]);
 
+  const recipeTitleForPlan = text ? text.title : recipe?.id ?? '';
+
+  const finishPlanWrite = useCallback(
+    (item: PlanItem, name: string, when: string, slotLabel: string) => {
+      void syncUpsertPlanItem(item).then(() => {
+        void navigate('/plan', {
+          state: {
+            planAdded: true,
+            planToast: t('plan.take.done', { name, when, slot: slotLabel }),
+          },
+        });
+      });
+    },
+    [navigate, syncUpsertPlanItem, t],
+  );
+
   const handleConfirmPlanSheet = useCallback(() => {
     if (!recipe || !planDraft) return;
-    const item = {
+    const item: PlanItem = {
       id: newPlanItemId(),
       date: planDraft.date,
       slot: planDraft.slot,
@@ -405,11 +444,60 @@ export function RecipeDetailPage() {
         ? { variant: 'anti_inflammatory' as const }
         : {}),
     };
-    setPlanDraft(null);
-    void syncUpsertPlanItem(item).then(() => {
-      void navigate('/plan', { state: { planAdded: true } });
+    const name = recipeTitleForPlan;
+    const toastWhen = fmtDate(parseIsoDateLocal(item.date), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
     });
-  }, [navigate, planDraft, recipe, syncUpsertPlanItem]);
+    const slotLabel = t(MEAL_LABEL_KEYS[item.slot]);
+    const conflict = planSlotConflictItem(
+      plan,
+      item.date,
+      item.slot,
+      item.recipeId,
+    );
+    setPlanDraft(null);
+    if (conflict) {
+      const ownText = getRecipeText(conflict.recipeId, lang);
+      setPendingWrite({
+        item,
+        ownName: ownText ? ownText.title : conflict.recipeId,
+        newName: name,
+        when: fmtDate(parseIsoDateLocal(item.date), {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        }),
+        slotLabel,
+        toastWhen,
+      });
+      return;
+    }
+    finishPlanWrite(item, name, toastWhen, slotLabel);
+  }, [
+    finishPlanWrite,
+    fmtDate,
+    plan,
+    planDraft,
+    recipe,
+    recipeTitleForPlan,
+    lang,
+    t,
+  ]);
+
+  const handleOverwriteSlot = useCallback(() => {
+    if (!pendingWrite) return;
+    const { item, newName, toastWhen, slotLabel } = pendingWrite;
+    setPendingWrite(null);
+    finishPlanWrite(item, newName, toastWhen, slotLabel);
+  }, [finishPlanWrite, pendingWrite]);
+
+  const handleKeepSlot = useCallback(() => {
+    if (!pendingWrite) return;
+    setPendingWrite(null);
+    showToast({ message: t('plan.conflict.kept'), canUndo: false });
+  }, [pendingWrite, showToast, t]);
 
   if (notFound || !recipe || !nutrition) {
     return (
@@ -781,6 +869,29 @@ export function RecipeDetailPage() {
         avoid={t('ai.info.avoid')}
         closeLabel={t('dialog.close')}
         onClose={() => setAiInfoOpen(false)}
+      />
+
+      <SlotConflictDialog
+        open={pendingWrite !== null}
+        title={t('plan.conflict.title')}
+        lines={
+          pendingWrite
+            ? [
+                t('plan.conflict.own', {
+                  when: pendingWrite.when,
+                  slot: pendingWrite.slotLabel,
+                  name: pendingWrite.ownName,
+                }),
+                t('plan.conflict.new', { name: pendingWrite.newName }),
+                t('plan.conflict.ask'),
+              ]
+            : []
+        }
+        overwriteLabel={t('plan.conflict.overwrite')}
+        keepLabel={t('plan.conflict.keep')}
+        closeLabel={t('dialog.close')}
+        onOverwrite={handleOverwriteSlot}
+        onKeep={handleKeepSlot}
       />
 
       <Toast

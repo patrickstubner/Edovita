@@ -16,6 +16,10 @@ import {
   isValidPlanItemId,
   newPlanItemId,
   recipeFitsPlanSlot,
+  exclusivePlanSlotItem,
+  planSlotConflictItem,
+  planSlotIsFilled,
+  sharedMealAlreadyTaken,
   parsePlanExportBundle,
   planPickerDates,
   planVisibleDates,
@@ -99,6 +103,44 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
     expect(coercePlanPortions(12)).toBe(8);
     expect(coercePlanPortions('3')).toBe(3);
     expect(coercePlanPortions(Number.NaN)).toBe(2);
+  });
+
+  it('asks on a filled breakfast/lunch/dinner slot and leaves snacks additive', () => {
+    const plan: MealPlan = {
+      days: 5,
+      items: [
+        {
+          id: 'plunch01',
+          date: TODAY,
+          slot: 'lunch',
+          recipeId: asRecipeId('pho'),
+          portions: 2,
+        },
+        {
+          id: 'psnack01',
+          date: TODAY,
+          slot: 'snack',
+          recipeId: asRecipeId('apple_skyr_pb_dip'),
+          portions: 1,
+        },
+      ],
+    };
+    expect(planSlotIsFilled(plan, TODAY, 'lunch')).toBe(true);
+    expect(planSlotIsFilled(plan, TODAY, 'dinner')).toBe(false);
+    expect(exclusivePlanSlotItem(plan, TODAY, 'lunch')?.recipeId).toBe('pho');
+    expect(exclusivePlanSlotItem(plan, TODAY, 'snack')).toBeUndefined();
+    expect(planSlotConflictItem(plan, TODAY, 'lunch', 'oven_salmon')?.id).toBe(
+      'plunch01',
+    );
+    expect(planSlotConflictItem(plan, TODAY, 'lunch', 'pho')).toBeUndefined();
+    expect(
+      planSlotConflictItem(plan, TODAY, 'lunch', 'oven_salmon', 'plunch01'),
+    ).toBeUndefined();
+    expect(planSlotConflictItem(plan, TODAY, 'snack', 'oven_salmon')).toBeUndefined();
+    expect(sharedMealAlreadyTaken(plan, TODAY, 'lunch', 'pho')).toBe(true);
+    expect(sharedMealAlreadyTaken(plan, TODAY, 'snack', 'apple_skyr_pb_dip')).toBe(
+      true,
+    );
   });
 
   it('coercePlan bereinigt Grenzwerte, unbekannte Rezepte, ungültige Slots, Datumsfenster, XSS-IDs und maximal 80 Einträge', () => {

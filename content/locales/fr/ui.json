@@ -785,5 +785,19 @@
   "progress.latest_measurement": "Dernière mesure",
   "progress.date.today": "Aujourd’hui",
   "progress.chart.start": "Départ {kg}",
-  "progress.chart.now": "Maintenant {kg}"
+  "progress.chart.now": "Maintenant {kg}",
+  "plan.day.filled": "Occupé",
+  "plan.take": "Reprendre",
+  "plan.take.aria": "Reprendre {name}, {slot}",
+  "plan.take.yours": "Le tien : {name}",
+  "plan.take.taken": "Repris",
+  "plan.take.done": "{name} · {when} · {slot}",
+  "plan.conflict.title": "Créneau déjà pris",
+  "plan.conflict.own": "{when}, {slot} : ton planning a déjà {name}.",
+  "plan.conflict.new": "Le nouveau plat est {name}.",
+  "plan.conflict.new.from": "{from} propose {name}.",
+  "plan.conflict.ask": "Tu veux écraser l’entrée existante ou la garder ?",
+  "plan.conflict.overwrite": "Écraser",
+  "plan.conflict.keep": "Garder l’existant",
+  "plan.conflict.kept": "Plat existant gardé."
 }

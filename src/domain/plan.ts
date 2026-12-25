@@ -363,6 +363,74 @@ export function recipeFitsPlanSlot(
   );
 }
 
+/** Breakfast, lunch, and dinner hold one meal. Snack may hold several. */
+export function isExclusivePlanSlot(slot: PlanSlot): boolean {
+  return slot !== 'snack';
+}
+
+export function planItemsInSlot(
+  plan: MealPlan,
+  date: string,
+  slot: PlanSlot,
+): readonly PlanItem[] {
+  return plan.items.filter((item) => item.date === date && item.slot === slot);
+}
+
+export function exclusivePlanSlotItem(
+  plan: MealPlan,
+  date: string,
+  slot: PlanSlot,
+): PlanItem | undefined {
+  if (!isExclusivePlanSlot(slot)) {
+    return undefined;
+  }
+  return planItemsInSlot(plan, date, slot)[0];
+}
+
+export function planSlotIsFilled(
+  plan: MealPlan,
+  date: string,
+  slot: PlanSlot,
+): boolean {
+  return planItemsInSlot(plan, date, slot).length > 0;
+}
+
+/**
+ * Occupant that must be confirmed before a write.
+ * Snack never conflicts: existing plan logic allows several snacks.
+ * The same recipe, or the item being swapped, is not a conflict.
+ */
+export function planSlotConflictItem(
+  plan: MealPlan,
+  date: string,
+  slot: PlanSlot,
+  recipeId: string,
+  ignoreItemId?: string,
+): PlanItem | undefined {
+  const occupant = exclusivePlanSlotItem(plan, date, slot);
+  if (!occupant) {
+    return undefined;
+  }
+  if (ignoreItemId && occupant.id === ignoreItemId) {
+    return undefined;
+  }
+  if (occupant.recipeId === recipeId) {
+    return undefined;
+  }
+  return occupant;
+}
+
+export function sharedMealAlreadyTaken(
+  plan: MealPlan,
+  date: string,
+  slot: PlanSlot,
+  recipeId: string,
+): boolean {
+  return planItemsInSlot(plan, date, slot).some(
+    (item) => item.recipeId === recipeId,
+  );
+}
+
 export function coercePlanDays(value: unknown): number {
   const num =
     typeof value === 'number'

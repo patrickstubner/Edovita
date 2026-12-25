@@ -1183,6 +1183,34 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
   font-weight: 700;
 }
 
+.edo-plan-shared-meal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block: 6px;
+}
+
+.edo-plan-take-btn {
+  min-block-size: 44px;
+}
+
+.edo-plan-yours,
+.edo-plan-taken {
+  font-weight: 700;
+}
+
+.edo-plan-day-filled {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--edo-warn-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.edo-recipe-plan-btn {
+  min-block-size: 44px;
+}
+
 .edo-plan-jump {
   position: absolute;
   inset-inline-end: 20px;

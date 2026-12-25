@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: plan take-over and slot conflict (issue #131)
+
+Reviewed against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`. No new dependencies. No new network calls. CSP unchanged. Take-over writes the own plan only after an explicit tap. Keep existing writes nothing. Shared recipe ids must match the catalog. Names stay React text.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Shared meals are already catalog-filtered. Take-over checks `knownRecipeIds` again. No `innerHTML`. | no finding | Keep catalog checks on take-over. |
+| 2 | Secrets and personal data | Sender and recipe names stay unverified React text. | no finding | Do not treat the display name as checked. |
+| 3 | Access control | Opening a share still writes nothing. Keep existing writes nothing. There is no bulk plan import. | no finding | Keep confirm-before-write for filled exclusive slots. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |
+| 5 | Error messages | Invalid take-over is ignored without echoing share payloads. | no finding | None. |
+| 6 | Attack surface | No new endpoint or cache rule. Dexie stays schema v7. `receivedShares` is not mutated by take-over. | no finding | None. |
+
 ## Security review: shared-link banner (issue #130)
 
 Reviewed against base `main` `b56243010d04fe6cb6517b6c0e4ef88988912b93`. No new dependencies. No new network calls. CSP unchanged. The banner and sender chip render names as React text. The unverified-name line stays on the banner. List payloads are allow-listed (`i`, `a`, `u`) and do not write the shopping list.
