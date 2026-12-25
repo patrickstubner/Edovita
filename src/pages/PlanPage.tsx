@@ -11,6 +11,7 @@ import {
   Icon,
   PlanSheet,
   ReceivedShareCard,
+  RemoveShareDialog,
   Screen,
   SharedLinkBanner,
   SenderFilterSheet,
@@ -36,6 +37,7 @@ import {
   planSlotConflictItem,
   planSlotIsFilled,
   sharedMealAlreadyTaken,
+  todayIso,
   sharedPlanDaysFromHistory,
   sharedPlanDaysFromReceived,
   asRecipeId,
@@ -121,7 +123,17 @@ export function PlanPage() {
     typeof locationState?.planToast === 'string' ? locationState.planToast : null;
 
   const { store: shareStore } = useShareHistory();
-  const { doc: receivedDoc } = useReceivedShares();
+  const {
+    doc: receivedDoc,
+    remove: removeReceivedShare,
+    dropDay: dropReceivedShareDay,
+  } = useReceivedShares();
+  const [removeDay, setRemoveDay] = useState<{
+    readonly sid: string;
+    readonly from: string;
+    readonly when: string;
+    readonly date: string | null;
+  } | null>(null);
   const receivedPlans = receivedDoc.entries.filter(
     (entry) => entry.value.kind === 'day' || entry.value.kind === 'week',
   );
@@ -569,6 +581,28 @@ export function PlanPage() {
               lines={[]}
               t={t}
               hideUnverified={landing.visible}
+              removeLabel={t('e.remove')}
+              onRemove={() =>
+                setRemoveDay({
+                  sid: entry.sid,
+                  from: entry.value.from ?? '',
+                  date: null,
+                  when: fmtDate(
+                    parseIsoDateLocal(
+                      entry.value.kind === 'day'
+                        ? entry.value.date
+                        : entry.value.kind === 'week'
+                          ? entry.value.start
+                          : todayIso(),
+                    ),
+                    {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                    },
+                  ),
+                })
+              }
             />
           );
         })}
@@ -844,6 +878,27 @@ export function PlanPage() {
                         ? t('plan.shared.from', { name: block.from })
                         : t('plan.shared.unknown')}
                     </p>
+                    {block.meals[0] ? (
+                      <button
+                        type="button"
+                        className="edo-btn edo-btn-secondary edo-plan-shared-remove"
+                        data-testid={`plan-shared-remove-${iso}-${block.meals[0].sid}`}
+                        onClick={() =>
+                          setRemoveDay({
+                            sid: block.meals[0]!.sid,
+                            from: block.from,
+                            date: iso,
+                            when: fmtDate(parseIsoDateLocal(iso), {
+                              weekday: 'long',
+                              day: 'numeric',
+                              month: 'long',
+                            }),
+                          })
+                        }
+                      >
+                        {t('e.remove')}
+                      </button>
+                    ) : null}
                     {block.meals.map((meal, index) => {
                       const mealTitle = recipeTitle(asRecipeId(meal.recipeId));
                       const taken = sharedMealAlreadyTaken(
@@ -1013,6 +1068,39 @@ export function PlanPage() {
           }
         }}
         onClose={() => setFilterOpen(false)}
+      />
+      <RemoveShareDialog
+        open={removeDay !== null}
+        title={t('e.remove.title')}
+        text={t('e.remove.text', {
+          what: t('e.remove.what.day', { when: removeDay?.when ?? '' }),
+          from: removeDay?.from.trim()
+            ? t('sh.rx.from', { name: removeDay.from.trim() })
+            : t('e.from.unknown'),
+        })}
+        note={t('e.remove.note')}
+        removeLabel={t('e.remove')}
+        cancelLabel={t('sh.btn.cancel')}
+        closeLabel={t('dialog.close')}
+        onRemove={() => {
+          if (!removeDay) {
+            return;
+          }
+          const sid = removeDay.sid;
+          const date = removeDay.date;
+          setRemoveDay(null);
+          const work = date
+            ? dropReceivedShareDay(sid, date)
+            : removeReceivedShare(sid);
+          void work.then((ok) => {
+            if (ok) {
+              setSenderName(null);
+              setSenderPaused(false);
+              landing.dismiss();
+            }
+          });
+        }}
+        onCancel={() => setRemoveDay(null)}
       />
       <Toast message={toastMsg} />
       {share.sheet ? <ShareSheet {...share.sheet} /> : null}

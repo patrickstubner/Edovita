@@ -755,6 +755,30 @@ describe('list share codec', () => {
       'schema',
     );
     assertCode(fragmentOf({ ...list, items: [{ i: 'Potato', a: 1, u: 'g' }] }), 'id');
+    assertCode(fragmentOf({ ...list, items: [{ i: 'potato', a: 1.25, u: 'g' }] }), 'schema');
+    assertCode(fragmentOf({ ...list, items: [{ i: 'potato', a: 0, u: 'g' }] }), 'schema');
+    assertCode(
+      fragmentOf({ ...list, items: [{ i: 'potato', a: 100_000.1, u: 'g' }] }),
+      'schema',
+    );
+    assertCode(
+      fragmentOf({
+        ...list,
+        items: Array.from({ length: 41 }, (_, index) => ({
+          i: `food${index}`,
+          a: 1,
+          u: 'g',
+        })),
+      }),
+      'count',
+    );
+    assertCode(
+      fragmentOf({
+        ...list,
+        items: [{ i: 'potato', a: 500, u: 'g', n: 'Kartoffel' }],
+      }),
+      'schema',
+    );
   });
 });
 

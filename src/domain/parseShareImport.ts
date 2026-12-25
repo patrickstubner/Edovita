@@ -24,6 +24,7 @@ import type {
   ShareEncoded,
   ShareImportError,
   ShareKind,
+  ShareListContentSpec,
   ShareListItem,
   ShareListPayload,
   SharePayload,
@@ -120,7 +121,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isShareKind(value: unknown): value is ShareKind | 'list' {
+function isShareKind(value: unknown): value is ShareKind {
   return value === 'recipe' || value === 'day' || value === 'week' || value === 'list';
 }
 
@@ -868,13 +869,16 @@ export function resolveShareImport(
   return { meals, skipped };
 }
 
-/** Recipe id, ISO date, or `start+days` (for example `2026-11-30+5`). */
+/** Recipe id, ISO date, `start+days` (for example `2026-11-30+5`), or `list`. */
 export function shareTargetKey(kind: ShareKind, spec: ShareContentSpec): string {
   if (kind === 'recipe') {
     return (spec as ShareRecipeContentSpec).r;
   }
   if (kind === 'day') {
     return (spec as ShareDayContentSpec).date;
+  }
+  if (kind === 'list') {
+    return 'list';
   }
   const week = spec as ShareWeekContentSpec;
   return `${week.start}+${week.days}`;
@@ -898,6 +902,21 @@ export function shareContentHash(kind: ShareKind, spec: ShareContentSpec): strin
   if (kind === 'day') {
     const day = spec as ShareDayContentSpec;
     return fnv1a(`${kind}${JSON.stringify({ t: day.date, it: hashRows(day.items) })}`);
+  }
+  if (kind === 'list') {
+    const list = spec as ShareListContentSpec;
+    const rows = list.items
+      .map((item) => [item.i, item.a, item.u] as [string, number, string])
+      .sort((left, right) => {
+        if (left[0] !== right[0]) {
+          return left[0] < right[0] ? -1 : 1;
+        }
+        if (left[2] !== right[2]) {
+          return left[2] < right[2] ? -1 : 1;
+        }
+        return left[1] - right[1];
+      });
+    return fnv1a(`${kind}${JSON.stringify(rows)}`);
   }
   const week = spec as ShareWeekContentSpec;
   return fnv1a(

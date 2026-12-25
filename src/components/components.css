@@ -1194,17 +1194,35 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
   min-block-size: 44px;
 }
 
-/* Keep Take over clear of the floating jump-to-today arrow. */
-.edo-plan-list-jump .edo-plan-take-btn {
+/* Keep Take over and shared-day Remove clear of the floating jump-to-today arrow. */
+.edo-plan-list-jump .edo-plan-take-btn,
+.edo-plan-list-jump .edo-plan-shared-remove {
   inline-size: calc(100% - 44px);
   margin-inline-end: 44px;
 }
 
-.edo-slot-conflict-actions {
+.edo-slot-conflict-actions,
+.edo-dialog-stack-actions {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-block-start: 12px;
+}
+
+.edo-dialog-stack-actions > .edo-btn {
+  inline-size: 100%;
+}
+
+.edo-qty-opt {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: start;
+}
+
+.edo-qty-hint {
+  display: block;
+  font-weight: 500;
 }
 
 .edo-plan-yours,

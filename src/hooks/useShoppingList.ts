@@ -12,6 +12,7 @@ import {
   addCatalogItem,
   addRecipe as addRecipeToList,
   applyHave as applyItemHave,
+  applyListTakeOver,
   applyShopImport,
   clearCartItems,
   clearDone as clearDoneItems,
@@ -23,6 +24,8 @@ import {
   setState as setItemState,
   type ApplyHaveOptions,
   type GroupedShoppingList,
+  type ListQtyChoice,
+  type ListTakeOverPlan,
 } from '../shopping/index.ts';
 import { useI18n } from './useI18n.ts';
 import { useShopping } from './useShopping.ts';
@@ -58,6 +61,10 @@ export interface UseShoppingListResult {
     imported: readonly ImportShopItem[],
     mode: 'replace' | 'merge',
   ) => Promise<void>;
+  readonly applySharedList: (
+    plan: ListTakeOverPlan,
+    choices: Readonly<Record<string, ListQtyChoice>>,
+  ) => Promise<number>;
 }
 
 /**
@@ -189,6 +196,18 @@ export function useShoppingList(): UseShoppingListResult {
     [commit, items],
   );
 
+  const applySharedList = useCallback(
+    async (
+      plan: ListTakeOverPlan,
+      choices: Readonly<Record<string, ListQtyChoice>>,
+    ): Promise<number> => {
+      const result = applyListTakeOver(items, plan, choices);
+      await commit(result.items, true);
+      return result.added;
+    },
+    [commit, items],
+  );
+
   return {
     items,
     grouped,
@@ -205,5 +224,6 @@ export function useShoppingList(): UseShoppingListResult {
     clearDone,
     clearCartIds,
     applyImport,
+    applySharedList,
   };
 }

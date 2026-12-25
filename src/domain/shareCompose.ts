@@ -38,6 +38,8 @@ import type {
   ShareDayContentSpec,
   ShareDayItem,
   ShareKind,
+  ShareListContentSpec,
+  ShareListItem,
   SharePayload,
   ShareRecipeContentSpec,
   ShareWeekContentSpec,
@@ -71,6 +73,12 @@ export type ShareDraft =
       readonly tk: string;
       readonly hash: string;
       readonly spec: ShareWeekContentSpec;
+    }
+  | {
+      readonly kind: 'list';
+      readonly tk: string;
+      readonly hash: string;
+      readonly spec: ShareListContentSpec;
     };
 
 export interface ShareBuilt {
@@ -269,6 +277,55 @@ export function buildWeekShare(
   };
 }
 
+const LIST_UNITS = new Set(['g', 'ml', 'pc']);
+const LIST_MAX = 40;
+const LIST_AMOUNT_MAX = 100_000;
+
+function roundListAmount(value: number): number {
+  return Math.round((value + Number.EPSILON) * 10) / 10;
+}
+
+/** Catalog shopping lines for a `#/geteilt` list share. Caps at 40 unique id+unit rows. */
+export function buildListShare(items: readonly ShareListItem[]): ShareBuilt | null {
+  const merged = new Map<string, ShareListItem>();
+  for (const item of items) {
+    if (!LIST_UNITS.has(item.u)) {
+      continue;
+    }
+    const amount = roundListAmount(item.a);
+    if (!(amount > 0) || amount > LIST_AMOUNT_MAX) {
+      continue;
+    }
+    const key = `${item.i}|${item.u}`;
+    const prev = merged.get(key);
+    if (prev) {
+      const next = roundListAmount(prev.a + amount);
+      if (next > LIST_AMOUNT_MAX) {
+        continue;
+      }
+      merged.set(key, { i: item.i, a: next, u: item.u });
+      continue;
+    }
+    if (merged.size >= LIST_MAX) {
+      continue;
+    }
+    merged.set(key, { i: item.i, a: amount, u: item.u });
+  }
+  if (merged.size === 0) {
+    return null;
+  }
+  const spec: ShareListContentSpec = { items: [...merged.values()] };
+  return {
+    omittedSnacks: 0,
+    draft: {
+      kind: 'list',
+      tk: shareTargetKey('list', spec),
+      hash: shareContentHash('list', spec),
+      spec,
+    },
+  };
+}
+
 /** Full snapshot. The recipient label is not a field. `from` is omitted when empty. */
 export function payloadForShare(
   draft: ShareDraft,
@@ -298,6 +355,13 @@ export function payloadForShare(
         p: item.p,
         ...optionalAdaptedVariant(item.variant),
       })),
+    };
+  }
+  if (draft.kind === 'list') {
+    return {
+      ...envelope,
+      kind: 'list',
+      items: draft.spec.items.map((item) => ({ i: item.i, a: item.a, u: item.u })),
     };
   }
   return {

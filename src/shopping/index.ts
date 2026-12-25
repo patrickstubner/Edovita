@@ -24,6 +24,17 @@ export {
   type ShopSourceSummary,
 } from './have.ts';
 export {
+  applyListTakeOver,
+  listLineKey,
+  planListTakeOver,
+  shoppingItemsToListShare,
+  type ListQtyChoice,
+  type ListShareUnit,
+  type ListTakeOverConflict,
+  type ListTakeOverPlan,
+  type SharedListLine,
+} from './listTakeOver.ts';
+export {
   SHOP_GROUP_ORDER,
   addCatalogItem,
   addRecipe,

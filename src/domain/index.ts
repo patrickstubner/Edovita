@@ -103,6 +103,7 @@ export {
   type ShareDayContentSpec,
   type ShareDayItem,
   type ShareDayPayload,
+  type ShareListContentSpec,
   type ShareEncoded,
   type ShareImportError,
   type ShareKind,
@@ -327,6 +328,8 @@ export {
   emptyReceivedDocument,
   persistedReceived,
   receivedPayloadUsable,
+  dropReceivedDay,
+  removeReceived,
   sanitizeReceivedDocument,
   screenForReceivedKind,
   type ReceivedAcceptResult,
@@ -346,6 +349,7 @@ export {
 
 export {
   buildDayShare,
+  buildListShare,
   buildRecipeShare,
   buildWeekShare,
   clampSharePortions,

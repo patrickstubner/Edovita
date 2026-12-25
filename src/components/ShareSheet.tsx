@@ -74,7 +74,7 @@ const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), textarea:not([disabled])';
 
 /**
- * Compose sheet, then result sheet, for a recipe, day, or week share.
+ * Compose sheet, then result sheet, for a recipe, day, week, or list share.
  * Names are React text only. The unverified-name hint stays visible.
  */
 export function ShareSheet(props: ShareSheetProps) {

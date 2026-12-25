@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { foodName, getRecipe, getRecipeText, listFoods } from '../catalog/index.ts';
+import { foodName, getFood, getRecipe, getRecipeText, listFoods } from '../catalog/index.ts';
 import {
   BilingualText,
   BrandsSheet,
   CatalogAddPanel,
   FilterChipBar,
   Icon,
+  ListQtyDialog,
   QrImportDialog,
   QrSheet,
+  ReceivedShareCard,
+  RemoveShareDialog,
   Screen,
   SharedLinkBanner,
   SenderFilterSheet,
+  ShareSheet,
   ShopGroup,
   ShopHaveSheet,
   ShopRow,
@@ -39,6 +43,7 @@ import {
   usePlan,
   usePlanShopping,
   useSecondLang,
+  useListShare,
   useReceivedShares,
   useShareHistory,
   useShareLanding,
@@ -61,11 +66,14 @@ import {
   isHaveAll,
   isPartialHave,
   planWhenLabel,
+  planListTakeOver,
   resolveQrImportItems,
   shopBuyQty,
   shopHaveOf,
   shopNeedOf,
   snapHaveQty,
+  type ListQtyChoice,
+  type ListTakeOverPlan,
 } from '../shopping/index.ts';
 
 interface ToastState {
@@ -98,9 +106,10 @@ function normalizeSearch(value: string): string {
  * - Rezept-Herkunft über ⓘ-Knopf pro Rezept-Zutat mit Herkunfts-Sheet (Gericht, Plan-Slot `{when} · {qty}`, Summe)
  * - «Hab ich» / «Teilweise» / «Doch kaufen» öffnen einheitlich das Vorrats-Sheet (Alles vorhanden oder Teilmenge)
  * - Manuelle Katalog-Suche (`foods.json`, bewusste Ergänzung), Hausmarken-Info oben
- * - Fixe `BottomActions`: «QR-Einkaufsliste» (lokales `qrcode-generator`, reines React-SVG)
- *   und «Liste teilen» (Web Share API / Zwischenablage; nie G-Daten, nie `qtyHave`)
- * - Gehärteter QR-Import (`#/einkauf#import=...`) mit `resolveQrImportItems` + Bestätigungsdialog
+ * - Fixed `BottomActions`: QR shopping list (`#/einkauf#import=`) and list share
+ *   (`#/geteilt` list kind). Never G-data, never `qtyHave`.
+ * - Hardened QR import (`#/einkauf#import=`) with `resolveQrImportItems` and confirm dialog
+ * - Received `#/geteilt` lists stay view-only until take-over. Matching units ask keep or add.
  */
 export function ShoppingListPage() {
   const navigate = useNavigate();
@@ -126,6 +135,7 @@ export function ShoppingListPage() {
     addFromCatalog,
     clearCartIds,
     applyImport,
+    applySharedList,
   } = useShoppingList();
 
   const initialShopToast =
@@ -139,7 +149,13 @@ export function ShoppingListPage() {
   const [haveDraft, setHaveDraft] = useState<HaveDraftState | null>(null);
   const [dismissedHash, setDismissedHash] = useState<string | null>(null);
   const { store: shareStore } = useShareHistory();
-  const { doc: receivedDoc } = useReceivedShares();
+  const { doc: receivedDoc, remove: removeReceivedShare } = useReceivedShares();
+  const listShare = useListShare(items);
+  const [qtyPlan, setQtyPlan] = useState<ListTakeOverPlan | null>(null);
+  const [qtyFrom, setQtyFrom] = useState('');
+  const [qtyChoices, setQtyChoices] = useState<Record<string, ListQtyChoice>>({});
+  const [removeSid, setRemoveSid] = useState<string | null>(null);
+  const [removeFrom, setRemoveFrom] = useState('');
   const [senderName, setSenderName] = useState<string | null>(null);
   const [senderPaused, setSenderPaused] = useState(false);
   const applyLandingSender = useCallback((name: string) => {
@@ -226,7 +242,7 @@ export function ShoppingListPage() {
     navigate('/einkauf', { replace: true });
   }, [incomingImport, navigate]);
 
-  const { qrFragment, qrMatrix, shareList, copyQrLink } = useShareList({
+  const { qrFragment, qrMatrix, copyQrLink } = useShareList({
     items,
     grouped,
     resolveItemName,
@@ -475,16 +491,90 @@ export function ShoppingListPage() {
   };
 
   const handleShare = useCallback(() => {
-    void shareList().then((outcome) => {
-      if (outcome === 'shared') {
-        showToast({ message: t('shop.share.shared'), canUndo: false }, 2400);
-      } else if (outcome === 'copied') {
-        showToast({ message: t('shop.share.copied'), canUndo: false }, 2400);
-      } else {
-        showToast({ message: t('shop.share.failed'), canUndo: false }, 2400);
+    listShare.openList();
+  }, [listShare]);
+
+  const isKnownFood = useCallback((id: string) => getFood(id) !== undefined, []);
+
+  const receivedLists = useMemo(
+    () => receivedDoc.entries.filter((entry) => entry.value.kind === 'list'),
+    [receivedDoc.entries],
+  );
+
+  const finishTakeOver = useCallback(
+    (plan: ListTakeOverPlan, choices: Readonly<Record<string, ListQtyChoice>>) => {
+      void applySharedList(plan, choices).then((added) => {
+        const skipped = plan.skipped;
+        const done = t('e.list.done', { n: added });
+        showToast(
+          {
+            message: skipped > 0 ? `${done} ${t('e.list.skipped', { n: skipped })}` : done,
+            canUndo: true,
+          },
+          3600,
+        );
+      });
+    },
+    [applySharedList, showToast, t],
+  );
+
+  const handleTakeList = useCallback(
+    (sid: string) => {
+      const entry = receivedDoc.entries.find((item) => item.sid === sid);
+      if (!entry || entry.value.kind !== 'list') {
+        return;
+      }
+      const planned = planListTakeOver(entry.value.items, items, isKnownFood);
+      if (planned.conflicts.length === 0) {
+        finishTakeOver(planned, {});
+        return;
+      }
+      const nextChoices: Record<string, ListQtyChoice> = {};
+      for (const conflict of planned.conflicts) {
+        nextChoices[conflict.key] = 'keep';
+      }
+      setQtyPlan(planned);
+      setQtyFrom(entry.value.from ?? '');
+      setQtyChoices(nextChoices);
+    },
+    [finishTakeOver, isKnownFood, items, receivedDoc.entries],
+  );
+
+  const handleConfirmQty = useCallback(() => {
+    if (!qtyPlan) {
+      return;
+    }
+    const plan = qtyPlan;
+    const choices = qtyChoices;
+    setQtyPlan(null);
+    finishTakeOver(plan, choices);
+  }, [finishTakeOver, qtyChoices, qtyPlan]);
+
+  const handleCancelQty = useCallback(() => {
+    setQtyPlan(null);
+    setQtyChoices({});
+  }, []);
+
+  const handleAskRemove = useCallback((sid: string, from: string) => {
+    setRemoveSid(sid);
+    setRemoveFrom(from);
+  }, []);
+
+  const handleConfirmRemove = useCallback(() => {
+    if (!removeSid) {
+      return;
+    }
+    const sid = removeSid;
+    setRemoveSid(null);
+    void removeReceivedShare(sid).then((ok) => {
+      if (ok) {
+        setSenderName(null);
+        setSenderPaused(false);
+        landing.dismiss();
+        showToast({ message: t('e.remove.done'), canUndo: false }, 2400);
       }
     });
-  }, [shareList, showToast, t]);
+  }, [landing, removeReceivedShare, removeSid, showToast, t]);
 
   const handleCopyQr = useCallback(() => {
     void copyQrLink().then((copied) => {
@@ -892,6 +982,47 @@ export function ShoppingListPage() {
             t={t}
           />
         ) : null}
+        {receivedLists.map((entry) => {
+          if (entry.value.kind !== 'list') {
+            return null;
+          }
+          if (
+            senderName !== null &&
+            !senderPaused &&
+            (entry.value.from ?? '') !== senderName
+          ) {
+            return null;
+          }
+          const lines = entry.value.items
+            .filter((line) => isKnownFood(line.i))
+            .map((line) => {
+              const name = foodName(line.i, lang) ?? line.i;
+              return `${name} · ${fmtAmount(line.a, line.u)}`;
+            });
+          return (
+            <ReceivedShareCard
+              key={entry.sid}
+              sid={entry.sid}
+              from={entry.value.from ?? ''}
+              title={t('e.list.title')}
+              lines={lines}
+              t={t}
+              hideUnverified={landing.visible}
+              takeLabel={t('e.list.take')}
+              removeLabel={t('e.list.remove')}
+              onTake={() => handleTakeList(entry.sid)}
+              onRemove={() => handleAskRemove(entry.sid, entry.value.from ?? '')}
+            />
+          );
+        })}
+        {senderName !== null &&
+        !senderPaused &&
+        receivedLists.every((entry) => (entry.value.from ?? '') !== senderName) ? (
+          <section className="edo-card edo-card-mint" role="status" data-testid="shop-recv-none">
+            {t('e.recv.none.list')}
+          </section>
+        ) : null}
+
         {importError ? (
           <div
             className="edo-banner edo-banner-bad"
@@ -1024,7 +1155,7 @@ export function ShoppingListPage() {
               </ShopGroup>
             ) : null}
           </>
-        ) : (
+        ) : receivedLists.length === 0 ? (
           <section
             className="edo-card edo-card-mint edo-stack"
             data-testid="shop-empty"
@@ -1040,7 +1171,7 @@ export function ShoppingListPage() {
               <span>{t('shop.empty.cta')}</span>
             </button>
           </section>
-        )}
+        ) : null}
       </div>
 
       <ShopSourceSheet
@@ -1152,6 +1283,66 @@ export function ShoppingListPage() {
         closeLabel={t('dialog.close')}
         onClose={() => setBrandsOpen(false)}
       />
+
+      <ListQtyDialog
+        open={qtyPlan !== null}
+        title={t('e.qty.title')}
+        conflicts={(qtyPlan?.conflicts ?? []).map((conflict) => {
+          const name = foodName(conflict.food, lang) ?? conflict.food;
+          const mine = fmtAmount(conflict.ownAmount, conflict.unit);
+          const theirs = fmtAmount(conflict.sharedAmount, conflict.unit);
+          const sum = fmtAmount(conflict.sum, conflict.unit);
+          const from = qtyFrom.trim()
+            ? t('sh.rx.from', { name: qtyFrom.trim() })
+            : t('e.from.unknown');
+          return {
+            key: conflict.key,
+            name,
+            text: t('e.qty.text', { mine, theirs, name, from }),
+            keepLabel: t('e.qty.keep', { amt: mine, name }),
+            keepHint: t('e.qty.keep.x'),
+            addLabel: t('e.qty.add', { amt: sum, name }),
+            addHint: t('e.qty.add.x', { theirs, sum }),
+            choice: qtyChoices[conflict.key] ?? 'keep',
+          };
+        })}
+        restText={
+          qtyPlan && qtyPlan.plain.length > 0
+            ? t('e.qty.rest', {
+                names: qtyPlan.plain
+                  .map((line) => foodName(line.i, lang) ?? line.i)
+                  .join(', '),
+              })
+            : ''
+        }
+        confirmLabel={t('e.qty.ok')}
+        cancelLabel={t('sh.btn.cancel')}
+        closeLabel={t('dialog.close')}
+        onChoice={(key, choice) => {
+          setQtyChoices((prev) => ({ ...prev, [key]: choice }));
+        }}
+        onConfirm={handleConfirmQty}
+        onCancel={handleCancelQty}
+      />
+
+      <RemoveShareDialog
+        open={removeSid !== null}
+        title={t('e.remove.title')}
+        text={t('e.remove.text', {
+          what: t('e.remove.what.list'),
+          from: removeFrom.trim()
+            ? t('sh.rx.from', { name: removeFrom.trim() })
+            : t('e.from.unknown'),
+        })}
+        note={t('e.remove.note')}
+        removeLabel={t('e.remove')}
+        cancelLabel={t('sh.btn.cancel')}
+        closeLabel={t('dialog.close')}
+        onRemove={handleConfirmRemove}
+        onCancel={() => setRemoveSid(null)}
+      />
+
+      {listShare.sheet ? <ShareSheet {...listShare.sheet} /> : null}
 
       <Toast
         message={toast?.message ?? null}

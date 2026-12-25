@@ -8,8 +8,10 @@
 
 import {
   acceptReceived,
+  dropReceivedDay,
   emptyReceivedDocument,
   persistedReceived,
+  removeReceived,
   sanitizeReceivedDocument,
   type ReceivedAcceptResult,
   type ReceivedDocument,
@@ -87,6 +89,34 @@ export class DexieReceivedShareRepository implements ReceivedShareRepository {
     }
   }
 
+  async remove(sid: string): Promise<ReceivedDocument> {
+    try {
+      return await this.db.transaction('rw', this.db.receivedShares, async () => {
+        const row = await this.db.receivedShares.get('current');
+        const current = row ? readRow(row.value) : emptyReceivedDocument();
+        const next = persistedReceived(removeReceived(current, sid));
+        await this.db.receivedShares.put({ key: 'current', value: next });
+        return readRow(next);
+      });
+    } catch (err) {
+      throw toGenericStorageError(err, 'write');
+    }
+  }
+
+  async dropDay(sid: string, date: string): Promise<ReceivedDocument> {
+    try {
+      return await this.db.transaction('rw', this.db.receivedShares, async () => {
+        const row = await this.db.receivedShares.get('current');
+        const current = row ? readRow(row.value) : emptyReceivedDocument();
+        const next = persistedReceived(dropReceivedDay(current, sid, date));
+        await this.db.receivedShares.put({ key: 'current', value: next });
+        return readRow(next);
+      });
+    } catch (err) {
+      throw toGenericStorageError(err, 'write');
+    }
+  }
+
   async clear(): Promise<void> {
     try {
       await this.db.receivedShares.clear();
@@ -133,6 +163,26 @@ export class MemoryReceivedShareRepository implements ReceivedShareRepository {
   async replace(raw: unknown): Promise<void> {
     try {
       this.raw = persistedReceived(readRow(raw));
+    } catch (err) {
+      throw toGenericStorageError(err, 'write');
+    }
+  }
+
+  async remove(sid: string): Promise<ReceivedDocument> {
+    try {
+      const next = persistedReceived(removeReceived(readRow(this.raw), sid));
+      this.raw = next;
+      return readRow(next);
+    } catch (err) {
+      throw toGenericStorageError(err, 'write');
+    }
+  }
+
+  async dropDay(sid: string, date: string): Promise<ReceivedDocument> {
+    try {
+      const next = persistedReceived(dropReceivedDay(readRow(this.raw), sid, date));
+      this.raw = next;
+      return readRow(next);
     } catch (err) {
       throw toGenericStorageError(err, 'write');
     }

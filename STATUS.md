@@ -1,10 +1,16 @@
-# STATUS.md – As of 25.12.2026, base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`
+# STATUS.md – As of 25.12.2026, base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`
+
+## Addendum 25.12.2026: Shopping lists as a `#/geteilt` share kind (issue #132)
+
+Against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. The shopping list can be shared as a `#/geteilt` `list` link beside the existing `#/einkauf` QR. Receive-in-place, the sender filter, and the landing banner work as for other share kinds. Take-over asks keep or add when the same unit is already on the list; other lines are added without asking, and unknown ingredients are skipped and counted. Nothing is written until that confirm. Removing a received recipe, list, or shared day asks first and stays on this device. Removing one day of a week share drops only that day. Taken-over rows stay. Opposite dialog actions stack full width. The quantity-option hint sits under the label. The list share sheet uses a shared-link sender label. Shared-day Remove stays clear of the jump-to-today arrow. No new packages. Dexie stays schema v7. `prototype/` is unchanged.
+
+- **Checks (against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`):** `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2305 modules, 3095 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23, 0 missing / 0 unused UI keys); `pnpm test` (Rstest `0.12.6`: 62 files, 457/457); `pnpm run build` (`10171.3 kB`, `8111.0 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10173.3 kB`, `8111.2 kB` gzip) + `GITHUB_PAGES=true DIST_DIR=dist-pages pnpm run security:check` (OK); Playwright `pnpm exec playwright test --workers=1` (102/102, light and dark `390×844`).
 
 ## Addendum 25.12.2026: Plan take-over layout follow-up (issue #131)
 
 Against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`. The slot-conflict dialog stacks Overwrite and Keep existing as full-width buttons. While the jump-to-today arrow is visible, shared Take over buttons leave room on the inline end so the arrow does not cover them. Snack take-over stays additive.
 
-- **Checks (against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`):** `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2300 modules, 3070 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm run build` (`10143.0 kB`, `8104.1 kB` gzip); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10145.0 kB`, `8104.3 kB` gzip); Playwright `pnpm exec playwright test --workers=1` (96/96, light and dark `390×844`). Local `pnpm test` on this VM hit the 5 s Rstest timeout on unchanged recipe-list files after the suite slowed from about 50 s to about 110 s; GitHub CI is the remaining unit-test gate.
+- **Checks (against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`):** `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2300 modules, 3070 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23); `pnpm run build` (`10143.0 kB`, `8104.1 kB` gzip); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10145.0 kB`, `8104.3 kB` gzip); Playwright `pnpm exec playwright test --workers=1` (96/96, light and dark `390×844`).
 
 ## Addendum 25.12.2026: Plan take-over and slot conflict (issue #131)
 

@@ -40,6 +40,7 @@ export {
 export { useServings, type UseServingsResult } from './useServings.ts';
 export { useSettings } from './useSettings.ts';
 export { useShareHistory } from './useShareHistory.ts';
+export { useListShare } from './useListShare.ts';
 export { useMealShare } from './useMealShare.ts';
 export {
   useShareList,
