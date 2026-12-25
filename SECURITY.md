@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: shopping lists as a `#/geteilt` share kind (issue #132)
+
+Reviewed against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. No new dependencies. No new network calls. CSP unchanged. List payloads accept catalog ids, `g`/`ml`/`pc`, and the existing size caps. Labels stay React text. Take-over writes the shopping list only after confirm. Remove is device-only.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | List lines are allow-listed (`i`, `a`, `u`). Unknown foods are skipped. No `innerHTML`. | no finding | Keep catalog checks on share and take-over. |
+| 2 | Secrets and personal data | Share text uses catalog names and amounts. `qtyHave` stays off the link. | no finding | Do not put health data on a list share. |
+| 3 | Access control | Opening a list writes nothing. Keep writes nothing for that line. Remove does not retract a take-over. | no finding | Keep confirm-before-write. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |
+| 5 | Error messages | Invalid take-over is ignored without echoing share payloads. | no finding | None. |
+| 6 | Attack surface | No new endpoint or cache rule. Dexie stays schema v7. | no finding | None. |
+
 ## Security review: plan take-over and slot conflict (issue #131)
 
 Reviewed against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`. No new dependencies. No new network calls. CSP unchanged. Take-over writes the own plan only after an explicit tap. Keep existing writes nothing. Shared recipe ids must match the catalog. Names stay React text.

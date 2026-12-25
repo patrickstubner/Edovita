@@ -128,7 +128,7 @@ function own(value: object, key: string): unknown {
 }
 
 function isShareKind(value: unknown): value is ShareKind {
-  return value === 'recipe' || value === 'day' || value === 'week';
+  return value === 'recipe' || value === 'day' || value === 'week' || value === 'list';
 }
 
 function isRev(value: unknown): value is number {

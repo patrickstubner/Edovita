@@ -9,9 +9,15 @@ import {
 } from '@testing-library/react';
 import { App } from '../app/App.tsx';
 import { getRecipe } from '../catalog/index.ts';
-import { encodeShopImport } from '../domain/index.ts';
+import {
+  SHARE_IMPORT_ROUTE,
+  encodeShareImport,
+  encodeShopImport,
+  type SharePayload,
+} from '../domain/index.ts';
 import { addRecipe } from '../shopping/index.ts';
 import { createMemoryStorage } from '../storage/index.ts';
+import { resetPendingShareHash } from './ShareReceivePage.tsx';
 
 function toBase64Url(str: string): string {
   return Buffer.from(str, 'utf8')
@@ -23,6 +29,7 @@ function toBase64Url(str: string): string {
 
 afterEach(() => {
   cleanup();
+  resetPendingShareHash();
   window.localStorage.clear();
   window.location.hash = '';
   document.documentElement.removeAttribute('data-eff');
@@ -250,7 +257,7 @@ describe('Paket E5 + E5b: Einkaufsliste v5.9 (ⓘ-Sheet, «Hab ich»-Sheet, Teil
     expect(await storage.shopping.list()).toHaveLength(2);
   });
 
-  it('teilt über Web Share API ausschliesslich Artikelnamen, Mengen und Zustände (nie G-Daten und nie qtyHave)', async () => {
+  it('shares a #/geteilt list link and keeps qtyHave and health data out of the payload', async () => {
     const storage = createMemoryStorage();
     const salmon = getRecipe('oven_salmon')!;
     const initial = addRecipe([], salmon, 2).map((it) =>
@@ -273,15 +280,31 @@ describe('Paket E5 + E5b: Einkaufsliste v5.9 (ⓘ-Sheet, «Hab ich»-Sheet, Teil
       expect(await screen.findByTestId('shop-group-veg')).toBeInTheDocument();
 
       fireEvent.click(screen.getByTestId('shop-share-btn'));
-      expect(await screen.findByRole('status')).toHaveTextContent('geteilt');
-
-      expect(sharedPayloads).toHaveLength(1);
+      const sheet = await screen.findByTestId('share-sheet');
+      fireEvent.change(screen.getByTestId('share-label'), { target: { value: 'Kitchen' } });
+      fireEvent.click(screen.getByTestId('share-submit'));
+      await waitFor(() => {
+        expect(sheet.getAttribute('data-share-url') ?? '').toContain('#/geteilt#import=');
+      });
+      const url = sheet.getAttribute('data-share-url') ?? '';
+      const body = url.slice(url.indexOf(SHARE_IMPORT_ROUTE) + SHARE_IMPORT_ROUTE.length);
+      const padded = body.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (body.length % 4)) % 4);
+      const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as SharePayload;
+      expect(payload.kind).toBe('list');
+      if (payload.kind === 'list') {
+        expect(payload.items.every((item) => Object.keys(item).sort().join() === 'a,i,u')).toBe(
+          true,
+        );
+        expect(payload.items.some((item) => item.i === 'potato' && item.u === 'g')).toBe(true);
+      }
+      fireEvent.click(screen.getByTestId('share-system'));
+      await waitFor(() => {
+        expect(sharedPayloads).toHaveLength(1);
+      });
       const text = sharedPayloads[0]?.text ?? '';
       expect(text).toContain('Kartoffeln');
-      expect(text).toContain('500 g');
-      expect(text).toContain('[Offen]');
+      expect(text).toContain('#/geteilt#import=');
       expect(text).not.toContain('qtyHave');
-      expect(text).not.toContain('200 g');
       expect(text).not.toMatch(/BMI|kcal|Gewicht|Geburtsdatum|Profil/i);
     } finally {
       Object.defineProperty(navigator, 'share', {
@@ -349,5 +372,90 @@ describe('Paket E5 + E5b: Einkaufsliste v5.9 (ⓘ-Sheet, «Hab ich»-Sheet, Teil
 
     expect(await screen.findByTestId('qr-import-error')).toBeInTheDocument();
     expect(screen.queryByTestId('qr-import-dialog')).toBeNull();
+  });
+});
+
+describe('list share take-over and remove confirm', () => {
+  function fragmentOf(payload: SharePayload): string {
+    const encoded = encodeShareImport(payload);
+    if (!encoded.ok) {
+      throw new Error(encoded.error);
+    }
+    return encoded.value.fragment;
+  }
+
+  it('asks keep or add before writing a matching line, and remove stays device-only', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.set({
+      id: 'primary',
+      name: 'User',
+      birthDate: '1988-03-10',
+      sexForCalc: 'm',
+      heightCm: 180,
+      currentWeightKg: 85,
+      targetWeightKg: 75,
+      goal: 'lose',
+      pace: 'sustainable',
+      proteinTargetG: 110,
+      onboardingComplete: true,
+    });
+    await storage.shopping.replaceAll([
+      {
+        id: 'eggs__pc',
+        food: 'eggs' as never,
+        amount: 4,
+        unit: 'pc',
+        qtyPlan: 0,
+        qtyExtra: 4,
+        state: 'open',
+        fromRecipes: [],
+        addedAt: '2026-12-01T00:00:00.000Z',
+      },
+    ]);
+    window.location.hash = fragmentOf({
+      v: 1,
+      kind: 'list',
+      sid: 'slisttake1',
+      rev: 1,
+      from: 'Kitchen',
+      items: [
+        { i: 'eggs', a: 4, u: 'pc' },
+        { i: 'salmon', a: 150, u: 'g' },
+      ],
+    });
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    expect(await screen.findByTestId('received-share-card')).toHaveTextContent(
+      'Geteilte Einkaufsliste',
+    );
+    expect(await storage.shopping.list()).toHaveLength(1);
+
+    fireEvent.click(screen.getByTestId('received-take-slisttake1'));
+    const dialog = await screen.findByTestId('list-qty-dialog');
+    expect(dialog).toHaveTextContent('In die Einkaufsliste übernehmen?');
+    expect(await storage.shopping.list()).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('list-qty-add-eggs|pc'));
+    fireEvent.click(screen.getByTestId('list-qty-confirm'));
+    await waitFor(async () => {
+      const rows = await storage.shopping.list();
+      expect(rows.find((row) => row.food === 'eggs')?.amount).toBe(8);
+      expect(rows.find((row) => row.food === 'salmon')?.amount).toBe(150);
+    });
+
+    fireEvent.click(screen.getByTestId('received-remove-slisttake1'));
+    expect(await screen.findByTestId('remove-share-dialog')).toHaveTextContent(
+      'Wirklich entfernen?',
+    );
+    fireEvent.click(screen.getByTestId('remove-share-cancel'));
+    expect(screen.queryByTestId('remove-share-dialog')).toBeNull();
+    expect(screen.getByTestId('received-share-card')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('received-remove-slisttake1'));
+    fireEvent.click(screen.getByTestId('remove-share-confirm'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('received-share-card')).toBeNull();
+    });
+    const kept = await storage.shopping.list();
+    expect(kept.find((row) => row.food === 'eggs')?.amount).toBe(8);
+    expect(kept.find((row) => row.food === 'salmon')?.amount).toBe(150);
   });
 });

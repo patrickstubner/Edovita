@@ -1,14 +1,14 @@
 /**
  * Device-only received shares (issue #128).
  * A link is stored as soon as it validates. Nothing here writes the meal plan
- * or the shopping list. Take-over stays a later step.
+ * or the shopping list. Take-over is a separate confirm.
  *
  * Every load re-parses the stored token with `parseShareImport`. Broken rows
  * are dropped. The list is capped at 30, newest first.
  *
- * `list` (#132) and `dates` (#134) are routing extension points only. This
- * module does not define those payloads. Once `parseShareImport` returns them,
- * the same store and `screenForReceivedKind` accept them.
+ * `dates` (#134) is a routing extension point only. This module does not
+ * define that payload. Once `parseShareImport` returns it, the same store
+ * and `screenForReceivedKind` accept it.
  * The sender-filter chips (#129) and the landing banner (#130) read
  * `SenderFilterIntent`. This module does not render them.
  * Sender names stay unverified text.
@@ -245,6 +245,30 @@ export function acceptReceived(
       landingSid: nextEntry.sid,
     }),
   };
+}
+
+/** Drops one stored share. Taken-over plan or shopping rows stay untouched. */
+export function removeReceived(doc: ReceivedDocument, sid: string): ReceivedDocument {
+  if (!isShareSid(sid)) {
+    return sanitizeReceivedDocument({
+      entries: doc.entries.map((entry) => ({
+        sid: entry.sid,
+        at: entry.at,
+        token: entry.token,
+      })),
+      landingSid: doc.landingSid,
+    });
+  }
+  return sanitizeReceivedDocument({
+    entries: doc.entries
+      .filter((entry) => entry.sid !== sid)
+      .map((entry) => ({
+        sid: entry.sid,
+        at: entry.at,
+        token: entry.token,
+      })),
+    landingSid: doc.landingSid === sid ? null : doc.landingSid,
+  });
 }
 
 /** Plain object safe to put in IndexedDB. The parsed payload is not stored. */

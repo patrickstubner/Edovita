@@ -86,9 +86,18 @@ export {
 } from './RecipeCard.tsx';
 export { RecipeFilterSheet, type RecipeFilterSheetProps } from './RecipeFilterSheet.tsx';
 export {
+  ListQtyDialog,
+  type ListQtyConflictView,
+  type ListQtyDialogProps,
+} from './ListQtyDialog.tsx';
+export {
   ReceivedShareCard,
   type ReceivedShareCardProps,
 } from './ReceivedShareCard.tsx';
+export {
+  RemoveShareDialog,
+  type RemoveShareDialogProps,
+} from './RemoveShareDialog.tsx';
 export {
   SharedLinkBanner,
   type SharedLinkBannerProps,

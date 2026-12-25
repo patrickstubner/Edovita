@@ -9,6 +9,7 @@ import {
   acceptReceived,
   emptyReceivedDocument,
   receivedPayloadUsable,
+  removeReceived,
   sanitizeReceivedDocument,
   screenForReceivedKind,
 } from './receivedShare.ts';
@@ -206,5 +207,20 @@ describe('received shares', () => {
         landingSid: 'sreceive01',
       }),
     ).toEqual(emptyReceivedDocument());
+  });
+
+  it('drops one stored share and leaves the others', () => {
+    const first = acceptReceived(emptyReceivedDocument(), tokenOf(recipe('sreceive01', 1)), NOW);
+    expect(first.ok).toBe(true);
+    if (!first.ok) {
+      return;
+    }
+    const second = acceptReceived(first.document, tokenOf(recipe('sreceive02', 1, 'Ada')), NOW + 1);
+    expect(second.ok).toBe(true);
+    if (!second.ok) {
+      return;
+    }
+    const next = removeReceived(second.document, 'sreceive01');
+    expect(next.entries.map((entry) => entry.sid)).toEqual(['sreceive02']);
   });
 });

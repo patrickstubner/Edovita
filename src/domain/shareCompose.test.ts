@@ -6,6 +6,7 @@ import {
 } from './shareHistory.ts';
 import {
   buildDayShare,
+  buildListShare,
   buildRecipeShare,
   buildWeekShare,
   defaultSharePortions,
@@ -164,5 +165,35 @@ describe('shareCompose', () => {
     expect(text).toContain("From O'Brien");
     expect(text).toContain('https://example.invalid/#/geteilt#import=abc');
     expect(text).not.toMatch(/kcal|BMI|weight|kg/i);
+  });
+
+  it('builds a list share with catalog id, amount, and unit only', () => {
+    const built = buildListShare([
+      { i: 'eggs', a: 4, u: 'pc' },
+      { i: 'salmon', a: 150, u: 'g' },
+    ]);
+    expect(built).not.toBeNull();
+    if (!built || built.draft.kind !== 'list') {
+      return;
+    }
+    const payload = payloadForShare(built.draft, { sid: 'slistshare1', rev: 1 }, 'Kitchen');
+    expect(payload).toEqual({
+      v: 1,
+      kind: 'list',
+      sid: 'slistshare1',
+      rev: 1,
+      from: 'Kitchen',
+      items: [
+        { i: 'eggs', a: 4, u: 'pc' },
+        { i: 'salmon', a: 150, u: 'g' },
+      ],
+    });
+    const encoded = encodeShareImport(payload);
+    expect(encoded.ok).toBe(true);
+    if (encoded.ok) {
+      expect(encoded.value.fragment.startsWith('#/geteilt#import=')).toBe(true);
+      const parsed = parseShareImport(encoded.value.fragment);
+      expect(parsed.ok).toBe(true);
+    }
   });
 });

@@ -39,6 +39,8 @@ export interface ReceivedShareContextValue {
   readonly showNotice: (status: ReceivedUpsertStatus) => void;
   /** Drops the one-shot landing intent after the destination screen has used it. */
   readonly clearIntent: () => void;
+  /** Removes one stored share on this device. Taken-over rows stay. */
+  readonly remove: (sid: string) => Promise<boolean>;
 }
 
 export const ReceivedShareContext = createContext<ReceivedShareContextValue | null>(null);
@@ -180,6 +182,22 @@ export function ReceivedShareProvider({
     }
   }, [publish, repository]);
 
+  const remove = useCallback(
+    async (sid: string): Promise<boolean> => {
+      try {
+        const next = await repository.remove(sid);
+        publish(next);
+        setIntent((current) => (current?.sid === sid ? null : current));
+        setError(null);
+        return true;
+      } catch (err) {
+        setError(classifyStorageError(err, 'write'));
+        return false;
+      }
+    },
+    [publish, repository],
+  );
+
   const value = useMemo<ReceivedShareContextValue>(
     () => ({
       doc,
@@ -192,6 +210,7 @@ export function ReceivedShareProvider({
       openPending,
       showNotice,
       clearIntent,
+      remove,
     }),
     [
       accept,
@@ -203,6 +222,7 @@ export function ReceivedShareProvider({
       loading,
       noticeKey,
       openPending,
+      remove,
       showNotice,
     ],
   );

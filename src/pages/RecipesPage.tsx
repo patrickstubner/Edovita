@@ -15,6 +15,7 @@ import {
   RecipeCard,
   RecipeFilterSheet,
   ReceivedShareCard,
+  RemoveShareDialog,
   Screen,
   SharedLinkBanner,
   ShareSheet,
@@ -120,7 +121,12 @@ function toneForRecipe(id: RecipeId, index: number): RecipePaletteTone {
 export function RecipesPage() {
   const navigate = useNavigate();
   const { t, fmtNumber, fmtDate, lang } = useI18n();
-  const { doc: receivedDoc } = useReceivedShares();
+  const { doc: receivedDoc, remove: removeReceivedShare } = useReceivedShares();
+  const [removeShare, setRemoveShare] = useState<{
+    readonly sid: string;
+    readonly from: string;
+    readonly name: string;
+  } | null>(null);
   const receivedRecipes = receivedDoc.entries.filter(
     (entry) => entry.value.kind === 'recipe',
   );
@@ -537,6 +543,32 @@ export function RecipesPage() {
               lines={[`${title} · ${t('sh.plan.portions', { n: value.p })}`]}
               t={t}
               hideUnverified={landing.visible}
+              takeLabel={t('e.take.recipe')}
+              removeLabel={t('e.remove')}
+              onTake={() => {
+                const recipe = getRecipe(value.r);
+                if (!recipe) {
+                  return;
+                }
+                setPlanDraft({
+                  recipeId: recipe.id,
+                  date: todayIso(),
+                  slot: recipe.meal,
+                  portions: coercePlanPortions(value.p),
+                  variant:
+                    value.variant === 'anti_inflammatory' &&
+                    canAdaptForAntiInflammatory(recipe)
+                      ? 'anti_inflammatory'
+                      : 'original',
+                });
+              }}
+              onRemove={() =>
+                setRemoveShare({
+                  sid: entry.sid,
+                  from: value.from ?? '',
+                  name: title,
+                })
+              }
             />
           );
         })}
@@ -741,6 +773,35 @@ export function RecipesPage() {
         closeLabel={t('dialog.close')}
         onOverwrite={handleOverwriteSlot}
         onKeep={handleKeepSlot}
+      />
+      <RemoveShareDialog
+        open={removeShare !== null}
+        title={t('e.remove.title')}
+        text={t('e.remove.text', {
+          what: t('e.remove.what.recipe', { name: removeShare?.name ?? '' }),
+          from: removeShare?.from.trim()
+            ? t('sh.rx.from', { name: removeShare.from.trim() })
+            : t('e.from.unknown'),
+        })}
+        note={t('e.remove.note')}
+        removeLabel={t('e.remove')}
+        cancelLabel={t('sh.btn.cancel')}
+        closeLabel={t('dialog.close')}
+        onRemove={() => {
+          if (!removeShare) {
+            return;
+          }
+          const sid = removeShare.sid;
+          setRemoveShare(null);
+          void removeReceivedShare(sid).then((ok) => {
+            if (ok) {
+              setSenderFilter(null, false);
+              landing.dismiss();
+              showToast({ message: t('e.remove.done'), canUndo: false });
+            }
+          });
+        }}
+        onCancel={() => setRemoveShare(null)}
       />
       <Toast
         message={toast?.message ?? null}

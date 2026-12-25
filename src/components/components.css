@@ -1200,11 +1200,21 @@ html[dir='rtl'] .edo-back-btn .edo-ic {
   margin-inline-end: 44px;
 }
 
-.edo-slot-conflict-actions {
+.edo-slot-conflict-actions,
+.edo-dialog-stack-actions {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-block-start: 12px;
+}
+
+.edo-dialog-stack-actions > .edo-btn {
+  inline-size: 100%;
+}
+
+.edo-qty-hint {
+  display: block;
+  font-weight: 500;
 }
 
 .edo-plan-yours,

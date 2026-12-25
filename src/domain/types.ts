@@ -509,10 +509,10 @@ export type ShareImportError =
   | 'id'
   | 'name';
 
-export type ShareKind = 'recipe' | 'day' | 'week';
+export type ShareKind = 'recipe' | 'day' | 'week' | 'list';
 
-/** Receive-only kinds. `list` is stored and opened; take-over stays a later step. */
-export type ShareReceiveKind = ShareKind | 'list';
+/** Receive kinds stored on the device. `list` is taken over after a quantity question. */
+export type ShareReceiveKind = ShareKind;
 
 interface SharePayloadBase {
   readonly v: 1;
@@ -563,9 +563,13 @@ export interface ShareListItem {
   readonly u: 'g' | 'ml' | 'pc';
 }
 
-/** Shopping-list share received in place. Nothing is written until a later confirm. */
+/** Shopping-list share received in place. Nothing is written until take-over. */
 export interface ShareListPayload extends SharePayloadBase {
   readonly kind: 'list';
+  readonly items: readonly ShareListItem[];
+}
+
+export interface ShareListContentSpec {
   readonly items: readonly ShareListItem[];
 }
 
@@ -626,7 +630,8 @@ export interface ShareWeekContentSpec {
 export type ShareContentSpec =
   | ShareRecipeContentSpec
   | ShareDayContentSpec
-  | ShareWeekContentSpec;
+  | ShareWeekContentSpec
+  | ShareListContentSpec;
 
 export type Result<T, E = string> =
   | { readonly ok: true; readonly value: T }

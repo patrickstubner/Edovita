@@ -1,5 +1,9 @@
 # ARCHITECTURE.md – Edovita
 
+## Shopping lists as a `#/geteilt` share kind (issue #132)
+
+Against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. `#/einkauf#import=` stays the QR codec. `#/geteilt` list payloads use catalog `i`, amount `a`, and unit `u` (`g` / `ml` / `pc`) only, with the existing size caps. The shopping list opens the same share sheet as recipes and plans. A stored list lands on `#/einkauf` with the sender chip and banner. Take-over writes only after keep-or-add answers, or immediately when no line needs a question. Remove drops the stored share after confirm and does not retract a take-over. No new packages. Dexie stays schema v7.
+
 ## Plan take-over and slot conflict (issue #131)
 
 Against base `main` `8bc6a227cbb4e29c9b67c88fd6fca114dae541b1`. Recipe cards open the same `PlanSheet` as recipe detail. Day chips follow `planPickerDates` (the next 14 days of the infinite plan) and mark a day when the selected slot is already filled. Shared day and week rows stay view-only until the user taps Take over on one meal. Breakfast, lunch, and dinner ask before replacing a filled slot; Keep existing writes nothing. Snack stays additive, matching `upsertPlanItem`. A single-meal take-over writes only the own plan. `receivedShares` and the receive log stay unchanged, so remaining shared meals stay visible and `plan.shared.from` rows are not duplicated. The conflict dialog stacks its two actions. While the jump-to-today arrow is visible, shared Take over buttons leave inline-end room so the arrow does not cover them. Names stay React text. No new packages. Dexie stays schema v7.

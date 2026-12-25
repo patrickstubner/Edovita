@@ -380,5 +380,16 @@ describe('receive a share in place', () => {
     expect(banner).toHaveTextContent('erst nach deiner Bestätigung');
     expect(banner).toHaveTextContent('nicht geprüft');
     expect(await storage.shopping.list()).toEqual([]);
+    expect(await screen.findByTestId('received-share-card')).toHaveTextContent(
+      'Geteilte Einkaufsliste',
+    );
+    fireEvent.click(screen.getByTestId('received-take-slistrecv1'));
+    await waitFor(async () => {
+      const rows = await storage.shopping.list();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.food).toBe('potato');
+      expect(rows[0]?.amount).toBe(500);
+      expect(rows[0]?.unit).toBe('g');
+    });
   });
 });

@@ -287,7 +287,7 @@ export function useMealShare() {
           }),
         );
       }
-    } else {
+    } else if (built.draft.kind === 'week') {
       heading = t('sh.text.week', {
         a: shortDate(built.draft.spec.start),
         b: shortDate(addDaysIso(built.draft.spec.start, built.draft.spec.days - 1)),
@@ -570,9 +570,12 @@ function summaryFor(
       n: built.draft.spec.items.length,
     });
   }
-  return t('sh.sum.week', {
-    a: shortDate(built.draft.spec.start),
-    b: shortDate(addDaysIso(built.draft.spec.start, built.draft.spec.days - 1)),
-    n: built.draft.spec.items.length,
-  });
+  if (built.draft.kind === 'week') {
+    return t('sh.sum.week', {
+      a: shortDate(built.draft.spec.start),
+      b: shortDate(addDaysIso(built.draft.spec.start, built.draft.spec.days - 1)),
+      n: built.draft.spec.items.length,
+    });
+  }
+  return '';
 }

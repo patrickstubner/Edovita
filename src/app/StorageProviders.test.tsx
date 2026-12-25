@@ -319,6 +319,7 @@ describe('Separate storage providers with repository injection (ADR-001 Rule 6, 
         accept: async () => ({ ok: false as const }),
         openPending: async () => null,
         replace: async () => {},
+        remove: async () => ({ entries: [], landingSid: null }),
         clear: async () => {},
       },
       confirmReceivedShare: async () => ({
