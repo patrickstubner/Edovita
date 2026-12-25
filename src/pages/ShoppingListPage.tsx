@@ -175,6 +175,11 @@ export function ShoppingListPage() {
       },
       initialShopToast.canUndo ? 4500 : 3200,
     );
+    // A later route change can land before this effect runs. Replacing the
+    // history entry then would send the user back to the shopping list.
+    if (!window.location.hash.startsWith('#/einkauf')) {
+      return;
+    }
     const target = location.hash ? `/einkauf${location.hash}` : '/einkauf';
     void navigate(target, { replace: true, state: null });
   }, [initialShopToast, location.hash, navigate]);

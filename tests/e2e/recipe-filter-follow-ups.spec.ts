@@ -137,8 +137,11 @@ test.describe('Recipe filter follow-ups (#142)', () => {
     await recv.getByTestId('receive-add').click();
     await recv.getByTestId('receive-confirm-ok').click();
     await expect(recv).toHaveURL(/#\/einkauf/);
+    await expect(recv.getByTestId('shop-filters-open')).toBeVisible();
 
     await recv.goto('/#/plan');
+    await expect(recv).toHaveURL(/#\/plan/);
+    await expect(recv.getByTestId('plan-filters-open')).toBeVisible();
     await recv.getByTestId('plan-filters-open').click();
     await recv.getByTestId('plan-filter-sheet-sender').click();
     await recv.getByRole('button', { name: 'Fertig' }).click();
