@@ -1,11 +1,14 @@
 import { getFoodsMap } from '../catalog/index.ts';
 import {
+  adaptRecipeIngredients,
+  adaptableAntiInflammatoryChanges,
   computeRecipeNutrition,
   type Food,
   type FoodId,
   type Nutrients,
   type NutritionSummary,
   type Recipe,
+  type RecipeVariant,
 } from '../domain/index.ts';
 import { MAX_SERVINGS, MIN_SERVINGS } from './scale.ts';
 
@@ -27,23 +30,42 @@ function roundTo(value: number, decimals: number): number {
 }
 
 /**
- * Berechnet die Nährwerte pro Portion aus den Zutaten (`grams × per100g`)
- * gemäss ADR-005 (nichts geschätzt; abgesiebte und optionale Zutaten zählen nicht).
+ * Computes per-serving nutrition from ingredients (`grams × per100g`) per ADR-005.
+ * When `variant === 'anti_inflammatory'` and the recipe defines adaptable changes,
+ * computes nutrition from the adapted ingredient list.
  */
 export function nutrientsPerServing(
   recipe: Recipe,
   foods?: ReadonlyMap<FoodId, Food> | readonly Food[],
+  variant?: RecipeVariant,
 ): NutritionSummary {
-  return computeRecipeNutrition(recipe, toFoodMap(foods));
+  const foodMap = toFoodMap(foods);
+  const changes =
+    variant === 'anti_inflammatory'
+      ? adaptableAntiInflammatoryChanges(recipe)
+      : undefined;
+  if (!changes) {
+    return computeRecipeNutrition(recipe, foodMap);
+  }
+  return computeRecipeNutrition(
+    {
+      servings: recipe.servings,
+      ingredients: adaptRecipeIngredients(recipe.ingredients, changes),
+      nutritionPerServing: recipe.nutritionPerServing,
+    },
+    foodMap,
+  );
 }
 
 /**
- * Skaliert die Nährwerte pro Portion auf eine gewählte Portionszahl (1–12).
+ * Scales per-serving nutrition to the selected number of servings (1–12),
+ * respecting an optional recipe variant (`original` vs `anti_inflammatory`).
  */
 export function nutrientsForServings(
   recipe: Recipe,
   servings: number,
   foods?: ReadonlyMap<FoodId, Food> | readonly Food[],
+  variant?: RecipeVariant,
 ): Nutrients {
   if (
     !Number.isInteger(servings) ||
@@ -54,7 +76,7 @@ export function nutrientsForServings(
       `Portionszahl muss ganzzahlig zwischen ${MIN_SERVINGS} und ${MAX_SERVINGS} liegen (erhalten: ${servings}).`,
     );
   }
-  const per = nutrientsPerServing(recipe, foods).values;
+  const per = nutrientsPerServing(recipe, foods, variant).values;
   return {
     kcal: Math.round(per.kcal * servings),
     fat: roundTo(per.fat * servings, 1),
@@ -74,11 +96,16 @@ export interface DayPlanNutritionTotal {
 }
 
 /**
- * Berechnet das Tagestotal (`kcal` und `protein`) eines Essensplans exakt über
- * `nutrientsForServings` für jeden eingeplanten Eintrag (E10 / ADR-005).
+ * Computes daily totals (`kcal` and `protein`) for a meal plan via
+ * `nutrientsForServings`, applying adapted ingredients when an item uses
+ * `variant: 'anti_inflammatory'` (E10 / ADR-005 / M2).
  */
 export function dayPlanNutrition(
-  items: ReadonlyArray<{ readonly recipeId: string; readonly portions: number }>,
+  items: ReadonlyArray<{
+    readonly recipeId: string;
+    readonly portions: number;
+    readonly variant?: RecipeVariant;
+  }>,
   getRecipeById: (id: string) => Recipe | undefined,
   foods?: ReadonlyMap<FoodId, Food> | readonly Food[],
 ): DayPlanNutritionTotal {
@@ -91,7 +118,12 @@ export function dayPlanNutrition(
     if (!recipe) {
       continue;
     }
-    const totals = nutrientsForServings(recipe, item.portions, foods);
+    const totals = nutrientsForServings(
+      recipe,
+      item.portions,
+      foods,
+      item.variant,
+    );
     kcal += totals.kcal;
     protein += totals.protein;
     count += 1;

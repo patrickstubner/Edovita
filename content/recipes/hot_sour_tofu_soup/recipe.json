@@ -109,7 +109,7 @@
       "kcal": 404,
       "fat": 21.9,
       "satFat": 4.3,
-      "carbs": 18.0,
+      "carbs": 18,
       "sugars": 5.5,
       "fiber": 2.9,
       "protein": 32.7,
@@ -130,6 +130,22 @@
       "rice_vinegar"
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "ultra_processed",
+        "food": "cornstarch"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "cornstarch",
+        "hint": "omit_ultra_processed"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

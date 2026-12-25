@@ -138,45 +138,43 @@ function OnboardingWizard({
   const applyDraftPatch = useCallback(
     (patch: Partial<Profile>) => {
       setStepError('');
-      setDraft((prev) => {
-        const merged: Profile = { ...prev, ...patch };
-        if (patch.sexForCalc !== undefined) {
-          setShowSexError(false);
+      if (patch.sexForCalc !== undefined) {
+        setShowSexError(false);
+      }
+      const prev = draft;
+      const merged: Profile = { ...prev, ...patch };
+      if (merged.targetWeightKg !== undefined && merged.heightCm !== undefined) {
+        const clampedTarget = clampTargetWeight(
+          merged.targetWeightKg,
+          merged.heightCm,
+        );
+        if (clampedTarget !== null) {
+          merged.targetWeightKg = clampedTarget;
         }
+      }
 
-        if (merged.targetWeightKg !== undefined && merged.heightCm !== undefined) {
-          const clampedTarget = clampTargetWeight(
-            merged.targetWeightKg,
-            merged.heightCm,
-          );
-          if (clampedTarget !== null) {
-            merged.targetWeightKg = clampedTarget;
-          }
-        }
-
-        const guarded = enforceLoseGoalGuard(merged);
-        const nextWeight = guarded.currentWeightKg;
-        const nextHeight = guarded.heightCm;
-        const nextBlocked =
-          nextWeight !== undefined &&
-          (nextWeight < WEIGHT_MIN_LOSE_KG ||
-            (nextHeight !== undefined && isLoseBlocked(nextWeight, nextHeight)));
-        if (
-          prev.goal === 'lose' &&
-          guarded.goal === 'keep' &&
-          guarded.goalBeforeLoseBlock === 'lose'
-        ) {
-          setWasLoseBlocked(true);
-          showToast(t('goal.lose.blocked_toast'));
-        } else if (!nextBlocked) {
-          setWasLoseBlocked(false);
-        } else {
-          setWasLoseBlocked(guarded.goalBeforeLoseBlock === 'lose');
-        }
-        return guarded;
-      });
+      const guarded = enforceLoseGoalGuard(merged);
+      const nextWeight = guarded.currentWeightKg;
+      const nextHeight = guarded.heightCm;
+      const nextBlocked =
+        nextWeight !== undefined &&
+        (nextWeight < WEIGHT_MIN_LOSE_KG ||
+          (nextHeight !== undefined && isLoseBlocked(nextWeight, nextHeight)));
+      if (
+        prev.goal === 'lose' &&
+        guarded.goal === 'keep' &&
+        guarded.goalBeforeLoseBlock === 'lose'
+      ) {
+        setWasLoseBlocked(true);
+        showToast(t('goal.lose.blocked_toast'));
+      } else if (!nextBlocked) {
+        setWasLoseBlocked(false);
+      } else {
+        setWasLoseBlocked(guarded.goalBeforeLoseBlock === 'lose');
+      }
+      setDraft(guarded);
     },
-    [showToast, t],
+    [draft, showToast, t],
   );
 
   const handleBack = () => {

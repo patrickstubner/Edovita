@@ -94,43 +94,42 @@ function BodyDataEditorInner({
   const handleChange = useCallback(
     (patch: Partial<Profile>) => {
       setFormError('');
-      setDraft((prev) => {
-        const merged: Profile = { ...prev, ...patch };
-        if (patch.sexForCalc !== undefined) {
-          setShowSexError(false);
+      if (patch.sexForCalc !== undefined) {
+        setShowSexError(false);
+      }
+      const prev = draft;
+      const merged: Profile = { ...prev, ...patch };
+      if (merged.targetWeightKg !== undefined && merged.heightCm !== undefined) {
+        const clamped = clampTargetWeight(
+          merged.targetWeightKg,
+          merged.heightCm,
+        );
+        if (clamped !== null) {
+          merged.targetWeightKg = clamped;
         }
-        if (merged.targetWeightKg !== undefined && merged.heightCm !== undefined) {
-          const clamped = clampTargetWeight(
-            merged.targetWeightKg,
-            merged.heightCm,
-          );
-          if (clamped !== null) {
-            merged.targetWeightKg = clamped;
-          }
-        }
-        const guarded = enforceLoseGoalGuard(merged);
-        const w = guarded.currentWeightKg;
-        const h = guarded.heightCm;
-        const blocked =
-          w !== undefined &&
-          (w < WEIGHT_MIN_LOSE_KG ||
-            (h !== undefined && isLoseBlocked(w, h)));
-        if (
-          prev.goal === 'lose' &&
-          guarded.goal === 'keep' &&
-          guarded.goalBeforeLoseBlock === 'lose'
-        ) {
-          setWasLoseBlocked(true);
-          showToast(t('goal.lose.blocked_toast'));
-        } else if (!blocked) {
-          setWasLoseBlocked(false);
-        } else {
-          setWasLoseBlocked(guarded.goalBeforeLoseBlock === 'lose');
-        }
-        return guarded;
-      });
+      }
+      const guarded = enforceLoseGoalGuard(merged);
+      const w = guarded.currentWeightKg;
+      const h = guarded.heightCm;
+      const blocked =
+        w !== undefined &&
+        (w < WEIGHT_MIN_LOSE_KG ||
+          (h !== undefined && isLoseBlocked(w, h)));
+      if (
+        prev.goal === 'lose' &&
+        guarded.goal === 'keep' &&
+        guarded.goalBeforeLoseBlock === 'lose'
+      ) {
+        setWasLoseBlocked(true);
+        showToast(t('goal.lose.blocked_toast'));
+      } else if (!blocked) {
+        setWasLoseBlocked(false);
+      } else {
+        setWasLoseBlocked(guarded.goalBeforeLoseBlock === 'lose');
+      }
+      setDraft(guarded);
     },
-    [showToast, t],
+    [draft, showToast, t],
   );
 
   const handleSave = async () => {

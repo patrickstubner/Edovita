@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { TextDir } from '../domain/index.ts';
+import type { RecipeVariant, TextDir } from '../domain/index.ts';
 import { BilingualName } from './BilingualName.tsx';
 import { BilingualText } from './BilingualText.tsx';
 import { Icon } from './Icon.tsx';
@@ -9,6 +9,8 @@ export interface ShopSourceLineItem {
   readonly recipeTitle: string;
   readonly recipeTitleSecondary?: string | null;
   readonly qtyText: string;
+  readonly variantLabel?: string;
+  readonly variantTone?: RecipeVariant;
 }
 
 export interface ShopSourceSheetProps {
@@ -101,7 +103,7 @@ export function ShopSourceSheet({
         </div>
 
         <ul className="edo-shop-src-list" data-testid="shop-src-list">
-          {lines.map((line) => (
+          {lines.map((line, index) => (
             <li key={line.key} className="edo-shop-src-item">
               <div className="edo-shop-src-name">
                 <BilingualName
@@ -111,6 +113,19 @@ export function ShopSourceSheet({
                   secondaryLang={secondaryLocale}
                   secondaryDir={secondaryDir}
                 />
+                {line.variantLabel ? (
+                  <span
+                    className={
+                      line.variantTone === 'anti_inflammatory'
+                        ? 'edo-ai-variant-tag edo-ai-variant-adapted'
+                        : 'edo-ai-variant-tag edo-ai-variant-original'
+                    }
+                    data-testid={`shop-src-variant-${index}`}
+                    data-variant={line.variantTone}
+                  >
+                    {line.variantLabel}
+                  </span>
+                ) : null}
               </div>
               <div className="edo-shop-src-meta">{line.qtyText}</div>
             </li>

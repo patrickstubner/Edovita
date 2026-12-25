@@ -14,6 +14,7 @@ import {
   buildQrMatrix,
   buildSourceSummary,
   capHaveToNeed,
+  clearCartItems,
   clearDone,
   defaultCatalogAmountForGroup,
   effectiveShopState,
@@ -101,6 +102,10 @@ describe('shopping/merge & share (E5, Issue #11)', () => {
     const cleared = clearDone(atHome);
     expect(cleared).toHaveLength(1);
     expect(cleared[0]?.state).toBe('home');
+
+    const bothCart = setState(inCart, 'broccoli__pc', 'cart');
+    const onlyShown = clearCartItems(bothCart, new Set(['broccoli__g']));
+    expect(onlyShown.map((item) => item.id)).toEqual(['broccoli__pc']);
   });
 
   it('applyShopImport unterstützt Ersetzen & Ergänzen und erhält home-Zustand beim Ergänzen', () => {

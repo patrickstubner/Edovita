@@ -233,6 +233,10 @@ export function coerceShoppingItem(raw: unknown): ShoppingItem | null {
       ? rawCustomLabel.trim()
       : undefined;
 
+  const rawVariant = ownField(raw, 'variant');
+  const variant =
+    rawVariant === 'anti_inflammatory' ? ('anti_inflammatory' as const) : undefined;
+
   const item: ShoppingItem = {
     id: rawId,
     food: asFoodId(rawFood),
@@ -267,6 +271,9 @@ export function coerceShoppingItem(raw: unknown): ShoppingItem | null {
   }
   if (customLabel !== undefined) {
     item.customLabel = customLabel;
+  }
+  if (variant !== undefined) {
+    item.variant = variant;
   }
 
   return item;

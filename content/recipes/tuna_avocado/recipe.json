@@ -64,7 +64,7 @@
       "fat": 12.5,
       "satFat": 2.7,
       "carbs": 7.6,
-      "sugars": 4.0,
+      "sugars": 4,
       "fiber": 4.6,
       "protein": 24.9,
       "salt": 1.8
@@ -75,6 +75,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_protein",
+        "food": "tuna_canned"
+      },
+      {
+        "rule": "recommended_fruit_yogurt",
+        "food": "greek_yogurt"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

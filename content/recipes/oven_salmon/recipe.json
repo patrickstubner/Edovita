@@ -89,6 +89,23 @@
     "proxies": [],
     "basis": "CH-NWD 7.1, pro 100 g essbarer Anteil, roh; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "high_gi_starch",
+        "food": "potato"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "potato",
+        "toFood": "sweet_potato",
+        "hint": "swap_low_gi"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-15",

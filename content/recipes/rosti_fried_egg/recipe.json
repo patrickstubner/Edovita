@@ -68,7 +68,7 @@
       "carbs": 33.3,
       "sugars": 3.4,
       "fiber": 4.3,
-      "protein": 26.0,
+      "protein": 26,
       "salt": 2.5
     },
     "isMinimum": true,
@@ -77,6 +77,31 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "image": "rosti_fried_egg",
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "high_gi_starch",
+        "food": "potato"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "potato",
+        "toFood": "sweet_potato",
+        "hint": "swap_low_gi"
+      },
+      {
+        "kind": "method",
+        "hint": "poach_instead_of_frying"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",
@@ -90,6 +115,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "rosti_fried_egg"
+  }
 }

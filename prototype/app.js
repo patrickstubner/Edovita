@@ -727,28 +727,28 @@
 
   // ---------- Rezepte: Bewertung, Merkliste, Vielfalt ----------
   var RECIPES = [
-    { id: 'oven_salmon', cui: 'european', kcal: 480, min: 20, p: 36, meal: 'dinner', has: ['fish'], pop: 9, c: 'c1' },
-    { id: 'quinoa_pan', cui: 'mediterranean', kcal: 520, min: 25, p: 32, meal: 'dinner', has: ['onion'], pop: 7, c: 'c2' },
-    { id: 'thai_curry', cui: 'thai', kcal: 540, min: 25, p: 34, meal: 'dinner', has: ['meat', 'cilantro'], pop: 9, c: 'c3' },
-    { id: 'pho', cui: 'vietnamese', kcal: 430, min: 30, p: 31, meal: 'lunch', has: ['meat', 'onion', 'cilantro'], pop: 8, c: 'c4' },
-    { id: 'summer_rolls', cui: 'vietnamese', kcal: 320, min: 15, p: 18, meal: 'lunch', has: ['fish', 'cilantro'], pop: 7, c: 'c5' },
-    { id: 'birchermuesli', cui: 'swiss', kcal: 350, min: 5, p: 14, meal: 'breakfast', has: ['dairy', 'nuts'], pop: 8, c: 'c6' },
-    { id: 'yogurt_bowl', cui: 'european', kcal: 240, min: 5, p: 12, meal: 'snack', has: ['dairy', 'nuts'], pop: 6, c: 'c1' },
-    { id: 'lentil_curry', cui: 'indian', kcal: 440, min: 30, p: 22, meal: 'dinner', has: ['onion', 'cilantro'], pop: 7, c: 'c2' },
-    { id: 'scrambled_eggs', cui: 'european', kcal: 360, min: 10, p: 24, meal: 'breakfast', has: ['egg', 'gluten'], pop: 6, c: 'c3' },
-    { id: 'chicken_bowl', cui: 'japanese', kcal: 510, min: 25, p: 42, meal: 'lunch', has: ['meat'], pop: 8, c: 'c4' },
-    { id: 'mushroom_polenta', cui: 'italian', kcal: 390, min: 20, p: 14, meal: 'dinner', has: ['mushrooms', 'onion', 'dairy'], pop: 5, c: 'c5' },
-    { id: 'hummus_wrap', cui: 'middle_eastern', kcal: 410, min: 10, p: 15, meal: 'lunch', has: ['gluten'], pop: 6, c: 'c6' },
-    { id: 'miso_salmon', cui: 'japanese', kcal: 460, min: 20, p: 35, meal: 'dinner', has: ['fish'], pop: 7, c: 'c1' },
-    { id: 'shakshuka', cui: 'middle_eastern', kcal: 380, min: 20, p: 21, meal: 'breakfast', has: ['egg', 'onion'], pop: 6, c: 'c2' },
-    { id: 'burrito_bowl', cui: 'mexican', kcal: 530, min: 20, p: 30, meal: 'lunch', has: ['onion', 'cilantro'], pop: 7, c: 'c3' }
+    { id: 'oven_salmon', cui: 'european', kcal: 721, min: 20, p: 36, meal: 'dinner', has: ['fish'], pop: 9, c: 'c1' },
+    { id: 'quinoa_pan', cui: 'mediterranean', kcal: 691, min: 25, p: 32, meal: 'dinner', has: ['onion'], pop: 7, c: 'c2' },
+    { id: 'thai_curry', cui: 'thai', kcal: 800, min: 25, p: 34, meal: 'dinner', has: ['meat', 'cilantro'], pop: 9, c: 'c3' },
+    { id: 'pho', cui: 'vietnamese', kcal: 452, min: 30, p: 31, meal: 'lunch', has: ['meat', 'onion', 'cilantro'], pop: 8, c: 'c4' },
+    { id: 'summer_rolls', cui: 'vietnamese', kcal: 273, min: 15, p: 18, meal: 'lunch', has: ['fish', 'cilantro'], pop: 7, c: 'c5' },
+    { id: 'birchermuesli', cui: 'swiss', kcal: 443, min: 5, p: 14, meal: 'breakfast', has: ['dairy', 'nuts'], pop: 8, c: 'c6' },
+    { id: 'yogurt_bowl', cui: 'european', kcal: 229, min: 5, p: 12, meal: 'snack', has: ['dairy', 'nuts'], pop: 6, c: 'c1' },
+    { id: 'lentil_curry', cui: 'indian', kcal: 582, min: 30, p: 22, meal: 'dinner', has: ['onion', 'cilantro'], pop: 7, c: 'c2' },
+    { id: 'scrambled_eggs', cui: 'european', kcal: 354, min: 10, p: 24, meal: 'breakfast', has: ['egg', 'gluten'], pop: 6, c: 'c3' },
+    { id: 'chicken_bowl', cui: 'japanese', kcal: 535, min: 25, p: 42, meal: 'lunch', has: ['meat'], pop: 8, c: 'c4' },
+    { id: 'mushroom_polenta', cui: 'italian', kcal: 460, min: 20, p: 14, meal: 'dinner', has: ['mushrooms', 'onion', 'dairy'], pop: 5, c: 'c5' },
+    { id: 'hummus_wrap', cui: 'middle_eastern', kcal: 378, min: 10, p: 15, meal: 'lunch', has: ['gluten'], pop: 6, c: 'c6' },
+    { id: 'miso_salmon', cui: 'japanese', kcal: 614, min: 20, p: 35, meal: 'dinner', has: ['fish'], pop: 7, c: 'c1' },
+    { id: 'shakshuka', cui: 'middle_eastern', kcal: 449, min: 20, p: 21, meal: 'breakfast', has: ['egg', 'onion'], pop: 6, c: 'c2' },
+    { id: 'burrito_bowl', cui: 'mexican', kcal: 550, min: 20, p: 30, meal: 'lunch', has: ['onion', 'cilantro'], pop: 7, c: 'c3' }
   ];
   var RMEALS = { all: 1, breakfast: 1, lunch: 1, dinner: 1, snack: 1 }, RPROPS = { fast: 1, protein: 1, saved: 1 };
   function rscore(r) { var s = state.ratings[r.id]; return (s ? s * 2 : 5) + r.pop / 2 + (state.saved[r.id] ? 1 : 0); }
   function rlist() {
     var f = RECIPES.filter(function (r) {
       // Variant E: the Rezepte filters (meal, properties, "Mag ich nicht", "Von <Person>") live in receive-e.js.
-      if (window.EdoFilters && !window.EdoFilters.recipeOk({ id: r.id, meal: r.meal, min: r.min, p: r.p, has: r.has, saved: !!state.saved[r.id] })) return false;
+      if (window.EdoFilters && !window.EdoFilters.recipeOk({ id: r.id, meal: r.meal, min: r.min, p: r.p, kcal: r.kcal, cui: r.cui, has: r.has, saved: !!state.saved[r.id] })) return false;
       return allowed(r.has);
     }).sort(function (a, b) { return rscore(b) - rscore(a); });
     // Vielfalt: nie zweimal hintereinander dieselbe Küche, wenn eine Alternative da ist
@@ -823,7 +823,14 @@
       }
       box.appendChild(card);
     });
-    if (!ok.length) { var e = mk('div', 'card mint stack'); e.appendChild(mk('b', '', T('recipe.none.title'))); e.appendChild(mk('p', '', T('recipe.none.text'))); box.appendChild(e); }
+    if (!ok.length) {
+      // Variant E filters v2: when filters cause the empty list, say so and offer one reset button.
+      var byFilter = !!(window.EdoFilters && window.EdoFilters.anyActive && window.EdoFilters.anyActive());
+      var e = mk('div', 'card mint stack'); e.setAttribute('role', 'status');
+      e.appendChild(mk('b', '', T(byFilter ? 'ef.none.title' : 'recipe.none.title'))); e.appendChild(mk('p', '', T(byFilter ? 'ef.none.text' : 'recipe.none.text')));
+      if (byFilter) { var rb = mk('button', 'btn line', T('ef.none.reset')); rb.type = 'button'; rb.setAttribute('data-e-reset', 'rezepte'); e.appendChild(rb); }
+      box.appendChild(e);
+    }
     var info = $('#recipeInfo'), act = activePrefs(), hidden = RECIPES.length - RECIPES.filter(function (r) { return allowed(r.has); }).length;
     info.textContent = ''; info.classList.toggle('ok', act.length > 0);
     info.appendChild(icon(act.length ? 'check' : 'leaf'));

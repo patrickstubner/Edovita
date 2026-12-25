@@ -1,11 +1,15 @@
 import { getRecipe, listFoods, listRecipes } from '../catalog/index.ts';
 import {
   SHOP_STATES,
+  adaptQuantifiedIngredients,
+  adaptableAntiInflammatoryChanges,
   coercePlanPortions,
   isSafeRecordKey,
   newPlanItemId,
   parseIsoDateLocal,
-  planWindowDates,
+  PLAN_DATE_FUTURE_DAYS,
+  addDaysIso,
+  todayIso,
   recomputeShoppingItem,
   refreshPlanQuantitiesInDomain,
   upsertPlanItem,
@@ -16,6 +20,7 @@ import {
   type PlanSlot,
   type Recipe,
   type RecipeId,
+  type RecipeVariant,
   type ShopState,
   type ShoppingItem,
   type Unit,
@@ -43,13 +48,15 @@ export interface PlanIngredientEntry {
   readonly qty: number;
   readonly unit: Unit;
   readonly recipeId: RecipeId;
+  readonly variant?: RecipeVariant;
 }
 
 /**
  * Skaliert alle Zutaten eines Plan-Eintrags (`amount * portions / recipe.servings`, Prototyp `ingsForPlanEntry`).
+ * Uses anti-inflammatory adapted ingredients when `entry.variant === 'anti_inflammatory'`.
  */
 export function ingsForPlanEntry(
-  entry: Pick<PlanItem, 'recipeId' | 'portions'>,
+  entry: Pick<PlanItem, 'recipeId' | 'portions' | 'variant'>,
   lookupRecipe: (id: string) => Recipe | undefined = getRecipe,
 ): PlanIngredientEntry[] {
   const recipe = lookupRecipe(entry.recipeId);
@@ -57,8 +64,16 @@ export function ingsForPlanEntry(
     return [];
   }
   const factor = entry.portions / recipe.servings;
+  const adaptableChanges = adaptableAntiInflammatoryChanges(recipe);
+  const isAdapted =
+    entry.variant === 'anti_inflammatory' && adaptableChanges !== undefined;
+  const ingredients = adaptQuantifiedIngredients(
+    recipe.ingredients,
+    adaptableChanges,
+    isAdapted ? 'anti_inflammatory' : 'original',
+  );
   const out: PlanIngredientEntry[] = [];
-  for (const ing of recipe.ingredients) {
+  for (const ing of ingredients) {
     const qty = roundTenth(ing.amount * factor);
     if (!Number.isFinite(qty) || qty <= 0) {
       continue;
@@ -68,6 +83,10 @@ export function ingsForPlanEntry(
       qty,
       unit: ing.unit,
       recipeId: entry.recipeId,
+      ...(isAdapted &&
+      (ing.adapted === 'replaced' || ing.adapted === 'reduced')
+        ? { variant: 'anti_inflammatory' as const }
+        : {}),
     });
   }
   return out;
@@ -139,6 +158,10 @@ export function addIngredientBundle(
       target.recipeAmounts = amounts;
     }
 
+    if (entry.variant === 'anti_inflammatory') {
+      target.variant = 'anti_inflammatory';
+    }
+
     const idx = next.indexOf(target);
     next[idx] = recomputeShoppingItem(target);
   }
@@ -192,8 +215,8 @@ export interface FreePlanSlot {
 }
 
 /**
- * Sucht Tag für Tag ab heute im aktuellen Plan-Zeitraum den ersten freien passenden Slot
- * (Prototyp `findNextFreeSlot` v5.7). Gibt `null` zurück, wenn alle passenden Slots belegt sind.
+ * Finds the first free matching slot from today through the future storage bound.
+ * Returns `null` when every matching slot in that window is taken.
  */
 export function findNextFreeSlot(
   plan: MealPlan,
@@ -201,7 +224,11 @@ export function findNextFreeSlot(
   now: Date = new Date(),
 ): FreePlanSlot | null {
   const targets = slotTargetsFor(recipe);
-  const dates = planWindowDates(plan.days, now);
+  const start = todayIso(now);
+  const dates: string[] = [];
+  for (let i = 0; i <= PLAN_DATE_FUTURE_DAYS; i += 1) {
+    dates.push(addDaysIso(start, i));
+  }
 
   for (const date of dates) {
     for (const slot of targets) {
@@ -317,12 +344,13 @@ export interface AddRecipeToListResult {
 
 export interface AddRecipeToListOptions extends RefreshPlanShopOptions {
   readonly portions?: number;
+  readonly variant?: RecipeVariant;
   readonly knownRecipeIds?: ReadonlySet<string>;
 }
 
 /**
  * Reine Umsetzung von «Zur Einkaufsliste hinzufügen» mit automatischer Einplanung (Prototyp `addRecipeToListAndMaybePlan`, E11):
- * - Fall A: Rezept bereits im Plan → fehlende Plan-Zutaten ergänzen (`already`, ohne Rückgängig)
+ * - Fall A: Rezept bereits im Plan (in derselben Variante) → fehlende Plan-Zutaten ergänzen (`already`, ohne Rückgängig)
  * - Fall B: Freier passender Slot im Zeitraum → einplanen + Zutaten als Plan-Anteil (`planned`, mit Rückgängig)
  * - Fall C: Kein passender Slot frei → Zutaten als Extra-Anteil auf die Liste (`noslot`, mit Rückgängig)
  */
@@ -338,9 +366,19 @@ export function addRecipeToListAndMaybePlan(
   const knownRecipeIds =
     options.knownRecipeIds ?? new Set<string>(listRecipes().map((r) => r.id));
   const portions = coercePlanPortions(options.portions ?? recipe.servings);
+  const requestedVariant: RecipeVariant =
+    options.variant === 'anti_inflammatory' ? 'anti_inflammatory' : 'original';
+  const variantField =
+    requestedVariant === 'anti_inflammatory'
+      ? ({ variant: 'anti_inflammatory' as const })
+      : {};
   const snapshot = snapshotShopAndPlan(plan, currentItems);
 
-  const existing = plan.items.filter((it) => it.recipeId === recipe.id);
+  const existing = plan.items.filter(
+    (it) =>
+      it.recipeId === recipe.id &&
+      (it.variant ?? 'original') === requestedVariant,
+  );
   if (existing.length > 0) {
     const ensured = ensurePlanRecipeOnList(currentItems, existing, {
       lookupRecipe: lookup,
@@ -359,7 +397,7 @@ export function addRecipeToListAndMaybePlan(
   const freeSlot = findNextFreeSlot(plan, recipe, now);
   if (!freeSlot) {
     const extraEntries = ingsForPlanEntry(
-      { recipeId: recipe.id, portions },
+      { recipeId: recipe.id, portions, ...variantField },
       lookup,
     );
     const nextItems = addIngredientBundle(
@@ -383,12 +421,13 @@ export function addRecipeToListAndMaybePlan(
     slot: freeSlot.slot,
     recipeId: recipe.id,
     portions,
+    ...variantField,
   };
   const nextPlan = upsertPlanItem(plan, candidate, { knownRecipeIds, now });
   const inserted = nextPlan.items.some((it) => it.id === candidate.id);
   if (!inserted) {
     const extraEntries = ingsForPlanEntry(
-      { recipeId: recipe.id, portions },
+      { recipeId: recipe.id, portions, ...variantField },
       lookup,
     );
     const nextItems = addIngredientBundle(

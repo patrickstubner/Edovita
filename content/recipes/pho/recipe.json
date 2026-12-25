@@ -151,6 +151,32 @@
     ],
     "basis": "CH-NWD 7.1, pro 100 g essbarer Anteil, roh; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "sugar"
+      },
+      {
+        "rule": "red_meat",
+        "food": "beef_sirloin"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "sugar",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "beef_sirloin",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-15",

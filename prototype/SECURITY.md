@@ -1,3 +1,31 @@
+# Security review v5.6-e-filters-kcal (8 December 2026, America/Fortaleza) – Calorie range in recipe filters v2 (prototype, branch `proto/recipe-filters-v2`, not deployed)
+
+**Scope:** calorie checkbox + «von» / «bis» range (slider + number field) replacing the fixed kcal caps. Changed `filter-core.js`, `receive-e.js`, `receive-e.css`, `data/recipe-facets.js`, `tools/build-recipe-facets.py`, `tests/filter-core.test.mjs`, `app.js` (kcal of the 15 prototype recipes aligned with `content/`), locale files (8 new `ef.kcal.*` strings, de and en), `FILTERS-SPEC.md`, `ENTWICKLUNG.md`. **No `src/` changes, no new dependencies, no network.**
+
+| # | Finding | Severity | Status |
+|---|---------|----------|--------|
+| 1 | Typed input in the number fields. | – | OK: committed only on Enter / blur / change; accepted only if it is a string of 1–6 digits (`parseKcalInput`), otherwise the last valid value is restored. Values are clamped to the generated bounds in `setKcalEnd`; non-integers and unknown ends are ignored. Values are written with `.value` / `textContent`, never as HTML. |
+| 2 | Generated bounds `EdoRecipeKcalBounds` on `globalThis`. | – | OK: `kcalBounds()` accepts only finite integers with `0 <= kcalMin < kcalMax <= 20000`, otherwise the fallback 100 / 800. Static generated file, no user input. |
+| 3 | Persistence. | – | OK: calories stay session-only. `sanitize` no longer reads `kcal` at all, and `exclusionsOnly` writes only exclusions, so stored data cannot switch the calorie filter on. |
+| 4 | Select-all on entering a number field uses `setTimeout(…, 0)` and `preventDefault()` on the first `mouseup`. | Low (UX) | OK for security: no data leaves the page. Changed 9 December 2026: select-all now only happens when the field receives focus; a later tap in the focused field does not select again. |
+| 5 | Sinks, CSP, secrets. | – | OK: no `innerHTML`, no inline styles, no `eval`; CSP unchanged. gitleaks on history and working tree: no leaks. |
+
+# Security review v5.6-e-filters (7 December 2026, America/Fortaleza) – Recipe filters v2 (prototype, branch `proto/recipe-filters-v2`, not deployed)
+
+**Base:** `main`. **Scope:** new `filter-core.js`, `data/recipe-facets.js`, `tools/build-recipe-facets.py`, `tests/filter-core.test.mjs`, `FILTERS-SPEC.md`; changed `receive-e.js`, `receive-e.css`, `app.js`, `index.html`, `build-worker.py`, locale files (`ef.*` keys). **No `src/` changes.** **Method:** code review, 14 Node tests (including `sanitize` / `__proto__` and `exclusionsOnly`), headless Chrome at 390×844 (apply, pause, reset, empty state, 0 console errors, all sheet buttons ≥ 44×44 with accessible names), static search for `innerHTML` / `eval` / inline styles / network, gitleaks on the diff.
+
+| # | Finding | Severity | Status |
+|---|---------|----------|--------|
+| 1 | New `localStorage` key `edovita.filters.exclusions.v1` for persisted exclusions. | Low | OK: only allow-listed `tri` values `'out'` and allergen ids are written. On load the payload is length-capped (2 048 bytes), `JSON.parse`d in try/catch, then passed through `sanitize` and `exclusionsOnly`. Unknown keys, `'in'` values, meal, calories, time, paused flags and `__proto__` / `constructor` keys are dropped; a failed parse deletes the key. Demo data only, unencrypted, same as the rest of the prototype store. |
+| 2 | Facet data (`data/recipe-facets.js`) is generated from the app catalog and attached to `globalThis`. | – | OK: recipe ids must match `^[a-z0-9_]{1,40}$` and exist in `content/recipes`. Flag, diet and allergen arrays are allow-listed in the tests. No user input, no HTML. |
+| 3 | Filter labels and chip text go through `textContent` / `T()`. | – | OK: no `innerHTML`, no inline styles, no `eval`, no `document.write`. CSP is unchanged (`script-src 'self'`, `style-src 'self'`, `connect-src 'none'`). New scripts are listed in `index.html` and `build-worker.py`. |
+| 4 | Draft state in the filter sheet. | – | OK: Close, Escape and the backdrop discard the draft (`Core.clone`); only Apply writes it into the live state and then to storage. Reset and chip-X also go through `saveExclusions`. |
+| 5 | Dependencies and network. | – | OK: no new runtime dependencies, no network calls, no new CDN. The locale and facet builders use the Python standard library only. |
+| 6 | Accessibility of the denser sheet. | – | OK: sheet and chip-bar controls are ≥ 44×44; tri-state chips expose the state in `aria-label`; focus trap, Escape and return of focus are unchanged; empty list uses `role="status"`; a visually hidden live region announces the match count. |
+| 7 | Pre-existing: sender name on a shared link is not verified. | Medium (product risk) | Unchanged: the short `sh.rx.unverified` line in the banner remains. Not in the scope of this change. |
+
+**Remainder:** Everything is stored unencrypted in the device’s `localStorage` (demo data only). Signed senders stay an open product decision. Open defaults (lunch/dinner multi-select, exclusions-only persistence, four cuisine regions) are recorded in `FILTERS-SPEC.md`.
+
 # Security review v5.6-e (7 December 2026, America/Fortaleza) – Variant E: receive shares in place (prototype, draft PR #125, not deployed)
 
 **Base:** `main` `f4d4522`. **Scope:** new `receive-e.js`, `receive-e.css`; changed `share-core.js` (`list` kind, received-store, range 2..7 days), `share-ui.js`, `app.js`, `index.html`, `build-worker.py`, locale files. **Method:** code review, 18 Node tests, headless Chrome runs (recipe, plan and list links; pause, take-over, remove), static search for `innerHTML` / `eval` / inline styles.

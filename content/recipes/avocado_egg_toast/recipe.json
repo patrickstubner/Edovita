@@ -65,18 +65,31 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 478,
-      "fat": 24.0,
+      "fat": 24,
       "satFat": 6.3,
-      "carbs": 34.0,
-      "sugars": 3.0,
-      "fiber": 7.0,
+      "carbs": 34,
+      "sugars": 3,
+      "fiber": 7,
       "protein": 27.9,
-      "salt": 3.0
+      "salt": 3
     },
     "isMinimum": false,
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_protein",
+        "food": "eggs"
+      },
+      {
+        "rule": "recommended_whole_grain",
+        "food": "bread"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

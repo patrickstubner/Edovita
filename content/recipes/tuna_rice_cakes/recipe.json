@@ -63,7 +63,7 @@
     "values": {
       "kcal": 246,
       "fat": 2.7,
-      "satFat": 1.0,
+      "satFat": 1,
       "carbs": 23.1,
       "sugars": 3.7,
       "fiber": 1.9,
@@ -77,6 +77,20 @@
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "image": "tuna_rice_cakes",
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_protein",
+        "food": "tuna_canned"
+      },
+      {
+        "rule": "recommended_fruit_yogurt",
+        "food": "greek_yogurt"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",
@@ -89,6 +103,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "tuna_rice_cakes"
+  }
 }

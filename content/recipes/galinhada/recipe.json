@@ -110,7 +110,7 @@
       "fat": 18.4,
       "satFat": 4.4,
       "carbs": 60.3,
-      "sugars": 12.0,
+      "sugars": 12,
       "fiber": 9.3,
       "protein": 43.6,
       "salt": 4.1
@@ -123,6 +123,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "red_bell_pepper"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "chicken_thigh"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

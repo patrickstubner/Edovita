@@ -116,6 +116,40 @@
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "red_meat",
+        "food": "beef_steak"
+      },
+      {
+        "rule": "high_gi_starch",
+        "food": "potato"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "beef_steak",
+        "toFood": "chicken_breast",
+        "hint": "swap_lean_protein"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "potato",
+        "toFood": "sweet_potato",
+        "hint": "swap_low_gi"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",

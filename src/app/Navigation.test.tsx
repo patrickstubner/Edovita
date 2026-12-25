@@ -14,6 +14,7 @@ import {
   isOnboardingPath,
   resolveActiveNavTab,
   resolveNavTabPath,
+  showsSecondLangSwitcher,
 } from './navigation.ts';
 
 afterEach(() => {
@@ -66,7 +67,8 @@ describe('E9 + E10 + E17d Navigation: Whitelist & Tab-Zuordnung (navigation.ts)'
     expect(resolveActiveNavTab('/profil/vorlieben')).toBe('profil');
     expect(resolveActiveNavTab('/profil/rechtliches')).toBe('profil');
     expect(resolveActiveNavTab('/profil/hilfe')).toBe('profil');
-    expect(resolveActiveNavTab('/gewicht')).toBe('profil');
+    expect(resolveActiveNavTab('/gewicht')).toBe('heute');
+    expect(resolveActiveNavTab('/gewicht/erfassen')).toBe('heute');
     expect(resolveActiveNavTab('/onboarding')).toBeNull();
     expect(resolveActiveNavTab('/')).toBeNull();
     expect(resolveActiveNavTab('/status')).toBeNull();
@@ -76,6 +78,26 @@ describe('E9 + E10 + E17d Navigation: Whitelist & Tab-Zuordnung (navigation.ts)'
     expect(isOnboardingPath('/onboarding/step-2')).toBe(true);
     expect(isOnboardingPath('/profil')).toBe(false);
     expect(isOnboardingPath('/')).toBe(false);
+  });
+
+  it('shows the second-language switcher only on recipes, recipe detail, and the shopping list', () => {
+    expect(showsSecondLangSwitcher('/rezepte')).toBe(true);
+    expect(showsSecondLangSwitcher('/rezept')).toBe(true);
+    expect(showsSecondLangSwitcher('/rezept/oven_salmon')).toBe(true);
+    expect(showsSecondLangSwitcher('/einkauf')).toBe(true);
+
+    expect(showsSecondLangSwitcher('/heute')).toBe(false);
+    expect(showsSecondLangSwitcher('/gewicht')).toBe(false);
+    expect(showsSecondLangSwitcher('/plan')).toBe(false);
+    expect(showsSecondLangSwitcher('/profil')).toBe(false);
+    expect(showsSecondLangSwitcher('/profil/sprache')).toBe(false);
+    expect(showsSecondLangSwitcher('/geteilt')).toBe(false);
+    expect(showsSecondLangSwitcher('/onboarding')).toBe(false);
+    expect(showsSecondLangSwitcher('/')).toBe(false);
+    expect(showsSecondLangSwitcher('/rezepte/extra')).toBe(false);
+    expect(showsSecondLangSwitcher('/einkauf/extra')).toBe(false);
+    expect(showsSecondLangSwitcher('/rezept-evil')).toBe(false);
+    expect(showsSecondLangSwitcher('/__proto__')).toBe(false);
   });
 });
 

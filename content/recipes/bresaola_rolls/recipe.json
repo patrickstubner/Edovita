@@ -64,7 +64,7 @@
       "sugars": 0.3,
       "fiber": 0.5,
       "protein": 28.1,
-      "salt": 5.0
+      "salt": 5
     },
     "isMinimum": true,
     "notIncluded": [
@@ -75,6 +75,23 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "processed_meat",
+        "food": "bresaola"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "bresaola",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

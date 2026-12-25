@@ -60,8 +60,8 @@ export function useTodayEnergy(): TodayEnergyState {
         slot: item.slot,
         eaten: item.eaten === true,
         portions,
-        kcal: nutrientsForServings(recipe, portions).kcal,
-        kcalPerServing: nutrientsPerServing(recipe).values.kcal,
+        kcal: nutrientsForServings(recipe, portions, undefined, item.variant).kcal,
+        kcalPerServing: nutrientsPerServing(recipe, undefined, item.variant).values.kcal,
       });
     }
 

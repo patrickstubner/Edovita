@@ -18,9 +18,10 @@ import {
   type IconName,
   type PlanItem,
 } from '../domain/index.ts';
-import { calcTodayRingSummary } from '../health/index.ts';
+import { calcTodayRingSummary, weightJourneySummary } from '../health/index.ts';
 import {
   useI18n,
+  useJournal,
   usePlan,
   useProfile,
   useTodayDate,
@@ -56,6 +57,25 @@ function slotSortOrder(slot: PlanItem['slot']): number {
   return index === -1 ? PLAN_SLOTS.length : index;
 }
 
+function isoToLocalDate(iso: string): Date {
+  const [year, month, day] = iso.split('-').map((part) => Number(part));
+  return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
+}
+
+function formatSignedDelta(
+  deltaKg: number,
+  fmtNumber: (value: number, digits: number) => string,
+): string {
+  const abs = fmtNumber(Math.abs(deltaKg), 1);
+  if (deltaKg > 0.05) {
+    return `+${abs}`;
+  }
+  if (deltaKg < -0.05) {
+    return `–${abs}`;
+  }
+  return `±${fmtNumber(0, 1)}`;
+}
+
 /**
  * Today dashboard (`#/heute`, issue #80 / E17d):
  * Shows the personal daily calorie ring and protein bar against today's meal plan
@@ -69,6 +89,7 @@ export function TodayPage() {
     todayDate,
   );
   const { plan, toggleItemEaten } = usePlan();
+  const { entries } = useJournal();
   const navigate = useNavigate();
 
   const todayItems = useMemo(
@@ -143,6 +164,23 @@ export function TodayPage() {
   }, [fmtNumber, summary, t]);
 
   const hasTargets = !profileLoading && targets.ok && summary !== null;
+
+  const journey = useMemo(
+    () => weightJourneySummary(entries, todayKey),
+    [entries, todayKey],
+  );
+
+  const progressSub = journey
+    ? t('progress.card.sub', {
+        start: fmtNumber(journey.startKg, 1),
+        now: fmtNumber(journey.nowKg, 1),
+        delta: formatSignedDelta(journey.deltaKg, fmtNumber),
+        date: fmtDate(isoToLocalDate(journey.startDate), {
+          day: 'numeric',
+          month: 'short',
+        }),
+      })
+    : t('progress.empty');
 
   return (
     <Screen
@@ -237,6 +275,27 @@ export function TodayPage() {
               />
             ) : null}
 
+            <button
+              type="button"
+              className="edo-card edo-progress-card"
+              aria-label={t('progress.open')}
+              data-testid="today-progress-card"
+              onClick={() =>
+                void navigate('/gewicht', { state: { from: 'heute' } })
+              }
+            >
+              <span className="edo-circ" aria-hidden="true">
+                <Icon name="chart" />
+              </span>
+              <span className="edo-grow">
+                <b>{t('progress.title')}</b>
+                <small className="edo-cap" data-testid="today-progress-sub">
+                  {progressSub}
+                </small>
+              </span>
+              <Icon name="chev" size="sm" />
+            </button>
+
             <CalorieRingCard
               progress={summary.kcalProgress}
               ringNumberText={fmtNumber(summary.ringDisplayKcal, 0)}
@@ -328,7 +387,12 @@ export function TodayPage() {
                 const title =
                   getRecipeTitle(item.recipeId, lang) ??
                   t('detail.missing_recipe_text');
-                const nutrition = nutrientsForServings(recipe, item.portions);
+                const nutrition = nutrientsForServings(
+                  recipe,
+                  item.portions,
+                  undefined,
+                  item.variant,
+                );
                 const photo = getRecipePhoto(item.recipeId, 'thumb');
                 const isEaten = item.eaten === true;
 
@@ -341,7 +405,14 @@ export function TodayPage() {
                     <button
                       type="button"
                       className="edo-today-meal-main"
-                      onClick={() => void navigate(`/rezept/${item.recipeId}`)}
+                      onClick={() =>
+                        void navigate(`/rezept/${item.recipeId}`, {
+                          state:
+                            item.variant === 'anti_inflammatory'
+                              ? { variant: 'anti_inflammatory' }
+                              : undefined,
+                        })
+                      }
                     >
                       <span className="edo-today-meal-thumb" aria-hidden="true">
                         {photo ? (
@@ -362,6 +433,15 @@ export function TodayPage() {
                           {t('heute.meal.portions', { n: item.portions })}
                         </small>
                         <b>{title}</b>
+                        {item.variant === 'anti_inflammatory' ? (
+                          <span
+                            className="edo-ai-variant-tag edo-ai-variant-adapted"
+                            data-testid={`today-variant-${item.id}`}
+                            data-variant="anti_inflammatory"
+                          >
+                            {t('ai.variant.adapted')}
+                          </span>
+                        ) : null}
                         <small>
                           {t('recipe.kcal', {
                             n: fmtNumber(nutrition.kcal, 0),
@@ -421,17 +501,6 @@ export function TodayPage() {
             >
               <Icon name="heart" size="sm" />
               <span>{t('doctor.hint.help_link')}</span>
-            </button>
-            <button
-              type="button"
-              className="edo-link-chip"
-              data-testid="today-weight-log"
-              onClick={() =>
-                void navigate('/gewicht', { state: { from: 'heute' } })
-              }
-            >
-              <Icon name="scale" size="sm" />
-              <span>{t('heute.weight_log')}</span>
             </button>
           </div>
         </section>

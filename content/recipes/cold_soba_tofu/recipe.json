@@ -7,6 +7,7 @@
   "minutes": 20,
   "servings": 2,
   "tags": [
+    "vegetarian",
     "vegan",
     "protein"
   ],
@@ -106,6 +107,19 @@
       "rice_vinegar"
     ],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "cucumber"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "edamame"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

@@ -93,7 +93,7 @@
       "fat": 30.6,
       "satFat": 14.4,
       "carbs": 60.6,
-      "sugars": 10.0,
+      "sugars": 10,
       "fiber": 22.8,
       "protein": 32.1,
       "salt": 2.6
@@ -104,6 +104,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "spinach"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "chickpeas"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

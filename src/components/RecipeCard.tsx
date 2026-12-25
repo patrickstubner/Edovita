@@ -1,9 +1,20 @@
-import type { RecipeId, RecipePhoto } from '../domain/index.ts';
+import type {
+  AntiInflammatoryStatus,
+  RecipeId,
+  RecipePhoto,
+} from '../domain/index.ts';
+import { AntiInflammatoryBadge } from './AntiInflammatoryBadge.tsx';
 import { Icon } from './Icon.tsx';
 import { SaveButton } from './SaveButton.tsx';
 import { Stars } from './Stars.tsx';
 
 export type RecipePaletteTone = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6';
+
+export interface RecipeCardAntiInflammatory {
+  readonly status: AntiInflammatoryStatus;
+  readonly label: string;
+  readonly ariaLabel: string;
+}
 
 export interface RecipeCardProps {
   id: RecipeId;
@@ -17,6 +28,7 @@ export interface RecipeCardProps {
   photo?: RecipePhoto | null;
   openLabel: string;
   topLabel?: string;
+  antiInflammatory?: RecipeCardAntiInflammatory;
   featured?: boolean;
   tone: RecipePaletteTone;
   rating: number | null;
@@ -53,6 +65,7 @@ export function RecipeCard({
   photo,
   openLabel,
   topLabel,
+  antiInflammatory,
   featured = false,
   tone,
   rating,
@@ -138,8 +151,18 @@ export function RecipeCard({
             ) : null}
           </div>
 
-          <div className="edo-row edo-row-between">
-            {topLabel ? <span className="edo-chip">{topLabel}</span> : null}
+          <div className="edo-row edo-row-between edo-ai-card-row">
+            <div className="edo-ai-badges-wrap">
+              {topLabel ? <span className="edo-chip">{topLabel}</span> : null}
+              {antiInflammatory ? (
+                <AntiInflammatoryBadge
+                  status={antiInflammatory.status}
+                  label={antiInflammatory.label}
+                  ariaLabel={antiInflammatory.ariaLabel}
+                  testId={`ai-badge-${id}`}
+                />
+              ) : null}
+            </div>
             <Stars
               rating={rating}
               onRate={(stars) => onRate(id, stars)}
@@ -268,12 +291,22 @@ export function RecipeCard({
           <span>{proteinLabel}</span>
         </div>
 
-        <Stars
-          rating={rating}
-          onRate={(stars) => onRate(id, stars)}
-          groupLabel={ratingGroupLabel}
-          starLabel={starLabel}
-        />
+        <div className="edo-row edo-row-between edo-ai-card-row">
+          {antiInflammatory ? (
+            <AntiInflammatoryBadge
+              status={antiInflammatory.status}
+              label={antiInflammatory.label}
+              ariaLabel={antiInflammatory.ariaLabel}
+              testId={`ai-badge-${id}`}
+            />
+          ) : null}
+          <Stars
+            rating={rating}
+            onRate={(stars) => onRate(id, stars)}
+            groupLabel={ratingGroupLabel}
+            starLabel={starLabel}
+          />
+        </div>
         {shareCaption ? (
           <p
             className={

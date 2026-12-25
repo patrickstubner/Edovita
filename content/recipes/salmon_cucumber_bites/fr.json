@@ -5,5 +5,10 @@
     "Mélanger le fromage frais léger avec un peu de jus de citron et de poivre noir et tartiner les rondelles.",
     "Garnir de lanières de saumon fumé et d'aneth."
   ],
+  "adaptedSteps": [
+    "Cuire le saumon frais au four ou le pocher à cœur, laisser refroidir et l’effeuiller en morceaux.",
+    "Couper le concombre en rondelles de 1 cm.",
+    "Mélanger le fromage frais avec un peu de jus de citron et de poivre, tartiner les rondelles et garnir de saumon cuit et d’aneth."
+  ],
   "notes": {}
 }

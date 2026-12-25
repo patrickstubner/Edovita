@@ -166,19 +166,32 @@ test.describe('E2 + v5.5 Kompakter Umschalter: Tastatur, Live-Wechsel J6, alle S
     // Zustand bleibt erhalten
     await expect(page.locator('html')).toHaveAttribute('data-eff', 'dark');
 
-    // Umschalter bleibt auf allen Screens oben rechts sichtbar (mit Header-Abstand)
+    // App-language switcher stays on every screen. Today reserves room for one flag.
     await page.getByRole('button', { name: /Continue/i }).click();
     await expect(
       page.getByRole('heading', { name: 'Today', exact: true }),
     ).toBeVisible();
     await expect(btn).toBeVisible();
-    const headerPadEnd = await page
+    await expect(page.getByTestId('second-switch-btn')).toHaveCount(0);
+    const todayHeaderPadEnd = await page
       .locator('.edo-screen-header')
       .evaluate((el) => getComputedStyle(el).paddingInlineEnd);
-    expect(headerPadEnd).toBe('152px');
+    expect(todayHeaderPadEnd).toBe('72px');
 
     await page.goto('/#/rezepte');
     await expect(btn).toBeVisible();
+    await expect(page.getByTestId('second-switch-btn')).toBeVisible();
+    const recipesHeaderPad = await page
+      .locator('.edo-screen-header')
+      .evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          paddingInlineEnd: style.paddingInlineEnd,
+          paddingBlockStart: style.paddingBlockStart,
+        };
+      });
+    expect(recipesHeaderPad.paddingInlineEnd).toBe('0px');
+    expect(recipesHeaderPad.paddingBlockStart).toBe('50px');
 
     // Wahl überlebt Neuladen (localStorage + IndexedDB H1)
     await page.reload();

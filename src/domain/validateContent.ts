@@ -195,6 +195,13 @@ export function blankRecipeLocaleParts(raw: unknown): string[] {
       }
     });
   }
+  if (Array.isArray(loc.adaptedSteps)) {
+    loc.adaptedSteps.forEach((step, index) => {
+      if (typeof step === 'string' && step.trim().length === 0) {
+        parts.push(`adaptedStep ${index + 1}`);
+      }
+    });
+  }
   for (const key of blankCatalogStringKeys(loc.notes)) {
     parts.push(`note "${key}"`);
   }
@@ -361,6 +368,41 @@ export function validateContentBundle(
       }
     }
 
+    if (recipe.antiInflammatory) {
+      const recipeFoods = new Set(recipe.ingredients.map((ing) => ing.food));
+      for (const reason of recipe.antiInflammatory.reasons) {
+        if (reason.food) {
+          if (!foodsById.has(reason.food)) {
+            errors.push(
+              `${rid}: antiInflammatory reason food "${reason.food}" is not in catalog`,
+            );
+          } else if (!recipeFoods.has(reason.food)) {
+            errors.push(
+              `${rid}: antiInflammatory reason food "${reason.food}" is not an ingredient of this recipe`,
+            );
+          }
+        }
+      }
+      for (const change of recipe.antiInflammatory.changes ?? []) {
+        if (change.fromFood) {
+          if (!foodsById.has(change.fromFood)) {
+            errors.push(
+              `${rid}: antiInflammatory change fromFood "${change.fromFood}" is not in catalog`,
+            );
+          } else if (!recipeFoods.has(change.fromFood)) {
+            errors.push(
+              `${rid}: antiInflammatory change fromFood "${change.fromFood}" is not an ingredient of this recipe`,
+            );
+          }
+        }
+        if (change.toFood && !foodsById.has(change.toFood)) {
+          errors.push(
+            `${rid}: antiInflammatory change toFood "${change.toFood}" is not in catalog`,
+          );
+        }
+      }
+    }
+
     if (allIngredientsInCatalog) {
       const derivedAllergens = [
         ...new Set<Allergen>(
@@ -495,6 +537,13 @@ export function validateContentBundle(
         if (loc.steps.length !== englishLocale.steps.length) {
           errors.push(
             `${rid}/${lang}: step count ${loc.steps.length} differs from en (${englishLocale.steps.length})`,
+          );
+        }
+        const enAdaptedCount = englishLocale.adaptedSteps?.length ?? 0;
+        const locAdaptedCount = loc.adaptedSteps?.length ?? 0;
+        if (locAdaptedCount !== enAdaptedCount) {
+          errors.push(
+            `${rid}/${lang}: adaptedSteps count ${locAdaptedCount} differs from en (${enAdaptedCount})`,
           );
         }
         if (

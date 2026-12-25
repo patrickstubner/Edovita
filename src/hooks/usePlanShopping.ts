@@ -7,6 +7,7 @@ import {
   type MealPlan,
   type PlanItem,
   type Recipe,
+  type RecipeVariant,
 } from '../domain/index.ts';
 import { MEAL_SHORT_LABEL_KEYS } from '../i18n/index.ts';
 import {
@@ -36,6 +37,7 @@ export interface UsePlanShoppingResult {
   readonly addRecipeToList: (
     recipe: Recipe,
     portions?: number,
+    variant?: RecipeVariant,
   ) => Promise<AddRecipeToListFeedback>;
   readonly undoPlanAndShopping: () => Promise<boolean>;
 }
@@ -116,9 +118,11 @@ export function usePlanShopping(): UsePlanShoppingResult {
     async (
       recipe: Recipe,
       portions?: number,
+      variant?: RecipeVariant,
     ): Promise<AddRecipeToListFeedback> => {
       const result = addRecipeToListAndMaybePlan(plan, items, recipe, {
         portions,
+        variant,
         knownRecipeIds,
       });
       await commitPlanAndShopping(result.plan, result.items);

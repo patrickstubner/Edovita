@@ -15,7 +15,11 @@ import {
   isValidIsoDate,
   isValidPlanItemId,
   newPlanItemId,
+  recipeFitsPlanSlot,
   parsePlanExportBundle,
+  planPickerDates,
+  planVisibleDates,
+  planWeekShareDates,
   planWindowDates,
   removePlanItem,
   setPlanDays,
@@ -33,6 +37,16 @@ const TODAY = todayIso(FIXED_NOW);
 const TOMORROW = addDaysIso(TODAY, 1);
 
 describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)', () => {
+  it('bounds the infinite scroll window to ±400 days', () => {
+    expect(planVisibleDates(-14, 21, FIXED_NOW)[0]).toBe(addDaysIso(TODAY, -14));
+    expect(planVisibleDates(-14, 21, FIXED_NOW).at(-1)).toBe(
+      addDaysIso(TODAY, 21),
+    );
+    expect(planVisibleDates(-500, 500, FIXED_NOW)).toHaveLength(801);
+    expect(planPickerDates(FIXED_NOW)).toHaveLength(14);
+    expect(planWeekShareDates(FIXED_NOW)).toHaveLength(7);
+  });
+
   it('prüft Datums- und ID-Hilfsfunktionen streng', () => {
     expect(TODAY).toBe('2026-11-25');
     expect(TOMORROW).toBe('2026-11-26');
@@ -55,6 +69,27 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
     expect(isValidPlanItemId('p<script>')).toBe(false);
     expect(isValidPlanItemId(newPlanItemId())).toBe(true);
 
+    expect(recipeFitsPlanSlot('breakfast', 'breakfast')).toBe(true);
+    expect(recipeFitsPlanSlot('snack', 'breakfast')).toBe(true);
+    expect(recipeFitsPlanSlot('lunch', 'breakfast')).toBe(false);
+    expect(recipeFitsPlanSlot('dinner', 'breakfast')).toBe(false);
+
+    expect(recipeFitsPlanSlot('lunch', 'lunch')).toBe(true);
+    expect(recipeFitsPlanSlot('dinner', 'lunch')).toBe(true);
+    expect(recipeFitsPlanSlot('snack', 'lunch')).toBe(true);
+    expect(recipeFitsPlanSlot('breakfast', 'lunch')).toBe(false);
+
+    expect(recipeFitsPlanSlot('dinner', 'dinner')).toBe(true);
+    expect(recipeFitsPlanSlot('lunch', 'dinner')).toBe(true);
+    expect(recipeFitsPlanSlot('snack', 'dinner')).toBe(true);
+    expect(recipeFitsPlanSlot('breakfast', 'dinner')).toBe(false);
+
+    expect(recipeFitsPlanSlot('breakfast', 'snack')).toBe(true);
+    expect(recipeFitsPlanSlot('lunch', 'snack')).toBe(true);
+    expect(recipeFitsPlanSlot('dinner', 'snack')).toBe(true);
+    expect(recipeFitsPlanSlot('snack', 'snack')).toBe(true);
+    expect(recipeFitsPlanSlot('dinner', undefined)).toBe(true);
+
     expect(coercePlanDays(1)).toBe(3);
     expect(coercePlanDays(9)).toBe(7);
     expect(coercePlanDays('4')).toBe(4);
@@ -71,6 +106,8 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
     const twoDaysAgo = addDaysIso(TODAY, -2);
     const in14Days = addDaysIso(TODAY, 14);
     const in15Days = addDaysIso(TODAY, 15);
+    const tooFarPast = addDaysIso(TODAY, -401);
+    const tooFarFuture = addDaysIso(TODAY, 401);
 
     const cleaned = coercePlan(
       {
@@ -99,14 +136,28 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
           },
           {
             id: 'pold0001',
-            date: twoDaysAgo, // ausserhalb Fenster
+            date: twoDaysAgo,
             slot: 'lunch',
             recipeId: 'pho',
             portions: 2,
           },
           {
             id: 'pfut0001',
-            date: in15Days, // ausserhalb Fenster
+            date: in15Days,
+            slot: 'lunch',
+            recipeId: 'pho',
+            portions: 2,
+          },
+          {
+            id: 'pfarpast',
+            date: tooFarPast,
+            slot: 'lunch',
+            recipeId: 'pho',
+            portions: 2,
+          },
+          {
+            id: 'pfarfuti',
+            date: tooFarFuture,
             slot: 'lunch',
             recipeId: 'pho',
             portions: 2,
@@ -131,7 +182,7 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
     );
 
     expect(cleaned.days).toBe(7);
-    expect(cleaned.items).toHaveLength(2);
+    expect(cleaned.items).toHaveLength(4);
     expect(cleaned.items[0]).toEqual({
       id: 'pvalid01',
       date: yesterday,
@@ -140,13 +191,18 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
       portions: 2,
     });
     expect(cleaned.items[1]?.date).toBe(in14Days);
+    expect(cleaned.items.map((item) => item.date)).toEqual([
+      yesterday,
+      in14Days,
+      twoDaysAgo,
+      in15Days,
+    ]);
     expect(cleaned.items[1]?.portions).toBe(8);
     expect(isValidPlanItemId(cleaned.items[1]?.id)).toBe(true);
     expect(cleaned.items[1]?.id).not.toContain('<');
 
-    // Mehr als 80 Einträge werden bei 80 gekappt
-    const many = Array.from({ length: 85 }, (_, i) => ({
-      id: `pitem${String(i).padStart(3, '0')}`,
+    const many = Array.from({ length: PLAN_ITEMS_MAX + 5 }, (_, i) => ({
+      id: `pitem${String(i).padStart(4, '0')}`,
       date: TODAY,
       slot: 'snack',
       recipeId: 'birchermuesli',
@@ -384,9 +440,8 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
       ),
     ).toEqual({ ok: false, error: 'schema' });
 
-    // 81 Planeinträge -> plan-count
-    const items81 = Array.from({ length: 81 }, (_, i) => ({
-      id: `pitem${String(i).padStart(3, '0')}`,
+    const itemsOverCap = Array.from({ length: PLAN_ITEMS_MAX + 1 }, (_, i) => ({
+      id: `pitem${String(i).padStart(4, '0')}`,
       date: TODAY,
       slot: 'snack',
       recipeId: 'birchermuesli',
@@ -397,7 +452,7 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
         JSON.stringify({
           v: 1,
           kind: PLAN_EXPORT_KIND,
-          plan: { days: 5, items: items81 },
+          plan: { days: 5, items: itemsOverCap },
         }),
         parseOpts,
       ),
@@ -460,7 +515,7 @@ describe('Paket E10: Essensplan-Domäne, Tagessummen & JSON-Transfer (Issue #35)
             items: [
               {
                 id: 'pitem001',
-                date: addDaysIso(TODAY, 30),
+                date: addDaysIso(TODAY, 401),
                 slot: 'lunch',
                 recipeId: 'pho',
                 portions: 2,

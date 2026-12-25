@@ -3,6 +3,10 @@ export { useI18n, type UseI18nResult } from './useI18n.ts';
 export { useJournal } from './useJournal.ts';
 export { usePlan } from './usePlan.ts';
 export {
+  usePlanInfiniteList,
+  type PlanInfiniteListState,
+} from './usePlanInfiniteList.ts';
+export {
   usePlanShopping,
   type AddRecipeToListFeedback,
   type UsePlanShoppingResult,
@@ -14,8 +18,19 @@ export { useRecipe, type UseRecipeResult } from './useRecipe.ts';
 export {
   useRecipes,
   type RankedRecipeItem,
-  type RecipesFilterState,
+  type RecipesQuery,
 } from './useRecipes.ts';
+export {
+  resetRecipeFilterSession,
+  useRecipeFilterProfileSync,
+  useRecipeFilters,
+} from './useRecipeFilters.ts';
+export {
+  getRecipeListScrollTop,
+  resetRecipeListScroll,
+  saveRecipeListScroll,
+  useRecipeListScroll,
+} from './useRecipeListScroll.ts';
 export {
   useSecondLang,
   type SecondLangContextValue,

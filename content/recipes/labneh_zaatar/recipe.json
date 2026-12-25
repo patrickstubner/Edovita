@@ -72,7 +72,7 @@
       "kcal": 238,
       "fat": 6.6,
       "satFat": 2.3,
-      "carbs": 26.0,
+      "carbs": 26,
       "sugars": 9.3,
       "fiber": 3.4,
       "protein": 19.2,
@@ -82,6 +82,19 @@
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "cherry_tomatoes"
+      },
+      {
+        "rule": "recommended_whole_grain",
+        "food": "pita"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

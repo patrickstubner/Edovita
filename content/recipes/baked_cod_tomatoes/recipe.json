@@ -96,7 +96,7 @@
       "fat": 11.4,
       "satFat": 1.6,
       "carbs": 33.6,
-      "sugars": 7.0,
+      "sugars": 7,
       "fiber": 9.8,
       "protein": 41.9,
       "salt": 2.9
@@ -107,6 +107,20 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "image": "baked_cod_tomatoes",
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "cherry_tomatoes"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "cod"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",
@@ -120,6 +134,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "baked_cod_tomatoes"
+  }
 }

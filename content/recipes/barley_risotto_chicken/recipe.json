@@ -98,7 +98,7 @@
       "sugars": 8.2,
       "fiber": 14.3,
       "protein": 48.7,
-      "salt": 5.0
+      "salt": 5
     },
     "isMinimum": true,
     "notIncluded": [
@@ -108,6 +108,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "carrot"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "chicken_breast"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

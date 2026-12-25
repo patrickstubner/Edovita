@@ -84,18 +84,31 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 387,
-      "fat": 14.0,
+      "fat": 14,
       "satFat": 2.7,
       "carbs": 31.4,
       "sugars": 17.1,
       "fiber": 7.5,
       "protein": 30.3,
-      "salt": 3.0
+      "salt": 3
     },
     "isMinimum": false,
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "red_bell_pepper"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "shrimp"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

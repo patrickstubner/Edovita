@@ -1,7 +1,9 @@
+import type { AdaptedIngredient } from './antiInflammatory.ts';
 import { recomputeShoppingItem } from './planShop.ts';
 import type {
   Recipe,
   RecipeId,
+  RecipeVariant,
   ScaledIngredient,
   ShoppingItem,
 } from './types.ts';
@@ -10,18 +12,28 @@ function roundAmount(value: number): number {
   return Math.round((value + Number.EPSILON) * 10) / 10;
 }
 
+function isRowAdapted(ing: ScaledIngredient | AdaptedIngredient): boolean {
+  return (
+    'adapted' in ing &&
+    (ing.adapted === 'replaced' || ing.adapted === 'reduced')
+  );
+}
+
 /**
  * Fügt skalierte Zutaten eines Rezepts unveränderlich in eine Einkaufsliste ein.
  * Gleiche Zutat + gleiche Einheit werden summiert; bestehender Zustand (`open`/`cart`/`home`)
  * bleibt erhalten. Trennt ab E11 Plan-Anteil (`dest = 'plan'`) und Extra-Anteil (`dest = 'extra'`).
+ * Tags only replaced or reduced rows with `variant: 'anti_inflammatory'` (L4).
  */
 export function mergeRecipeIntoShoppingList(
   currentItems: readonly ShoppingItem[],
   recipe: Pick<Recipe, 'id'>,
-  scaledIngredients: readonly ScaledIngredient[],
+  scaledIngredients: readonly (ScaledIngredient | AdaptedIngredient)[],
   nowIso: string = new Date().toISOString(),
   dest: 'extra' | 'plan' = 'extra',
+  variant?: RecipeVariant,
 ): ShoppingItem[] {
+  const isAdapted = variant === 'anti_inflammatory';
   const next = currentItems.map((item) => ({
     ...item,
     fromRecipes: [...item.fromRecipes],
@@ -31,6 +43,7 @@ export function mergeRecipeIntoShoppingList(
   }));
 
   for (const ing of scaledIngredients) {
+    const rowAdapted = isAdapted && isRowAdapted(ing);
     const addAmt = roundAmount(ing.scaledAmount);
     const existing = next.find(
       (item) => item.food === ing.food && item.unit === ing.unit,
@@ -65,6 +78,10 @@ export function mergeRecipeIntoShoppingList(
         existing.recipesExtra = re;
       }
 
+      if (rowAdapted) {
+        existing.variant = 'anti_inflammatory';
+      }
+
       if (!existing.fromRecipes.includes(recipe.id)) {
         existing.fromRecipes.push(recipe.id);
       }
@@ -96,6 +113,7 @@ export function mergeRecipeIntoShoppingList(
           recipesPlan: dest === 'plan' ? [recipe.id] : [],
           recipesExtra: dest === 'extra' ? [recipe.id] : [],
           recipeAmounts,
+          ...(rowAdapted ? { variant: 'anti_inflammatory' as const } : {}),
           addedAt: nowIso,
         }),
       );

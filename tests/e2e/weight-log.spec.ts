@@ -82,7 +82,7 @@ test.describe('E17f Journey J16: weight log and trend chart (issue #82)', () => 
     await completeOnboarding(page);
     await expect(page.getByTestId('doctor-hint-pregnancy')).toBeVisible();
 
-    await page.getByTestId('today-weight-log').click();
+    await page.getByTestId('today-progress-card').click();
     await expect(page.getByTestId('weight-page')).toBeVisible();
     await expect(page.getByTestId('weight-current-goal')).toContainText(
       'Abnehmen',

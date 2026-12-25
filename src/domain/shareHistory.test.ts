@@ -439,4 +439,47 @@ describe('share history', () => {
     expect(stripped.entry?.from).toBe('a b c');
     expect(JSON.stringify(stripped).includes('<img')).toBe(false);
   });
+
+  it('stores a cleaned sender name, kind, and recipe ids on a lines write', () => {
+    const store = rxRecord(
+      emptyShareHistory(),
+      'sabcdefghij',
+      1,
+      [{ food: 'rice', unit: 'g', amount: 10 }],
+      {
+        from: 'Ada <b>',
+        kind: 'recipe',
+        recipes: ['lentil_curry', '../x', 'lentil_curry', 'constructor'],
+      },
+    );
+    expect(store.rx[0]).toEqual({
+      sid: 'sabcdefghij',
+      rev: 1,
+      lines: [{ food: 'rice', unit: 'g', amount: 10 }],
+      from: 'Ada b',
+      kind: 'recipe',
+      recipes: ['lentil_curry'],
+    });
+    const kept = rxRecord(store, 'sabcdefghij', 2, [
+      { food: 'rice', unit: 'g', amount: 20 },
+    ]);
+    expect(kept.rx[0]?.from).toBe('Ada b');
+    expect(kept.rx[0]?.kind).toBe('recipe');
+    expect(kept.rx[0]?.recipes).toEqual(['lentil_curry']);
+    const cleared = rxRecord(
+      store,
+      'sabcdefghij',
+      3,
+      [{ food: 'rice', unit: 'g', amount: 5 }],
+      { from: `${'javascript'}:alert(1)`, kind: 'nope', recipes: ['not an id'] },
+    );
+    expect(cleared.rx[0]?.from).toBeUndefined();
+    expect(cleared.rx[0]?.kind).toBeUndefined();
+    expect(cleared.rx[0]?.recipes).toBeUndefined();
+    expect(rxRecord(store, 'sabcdefghij', 4).rx[0]).toEqual({
+      sid: 'sabcdefghij',
+      rev: 4,
+    });
+    expect(sanitizeStore(store).rx[0]?.from).toBe('Ada b');
+  });
 });

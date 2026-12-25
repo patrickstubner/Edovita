@@ -87,7 +87,7 @@ export function resolveActiveNavTab(pathname: string): NavTabId | null {
     return 'profil';
   }
   if (pathname === '/gewicht' || pathname.startsWith('/gewicht/')) {
-    return 'profil';
+    return 'heute';
   }
   return null;
 }
@@ -98,4 +98,16 @@ export function resolveActiveNavTab(pathname: string): NavTabId | null {
  */
 export function isOnboardingPath(pathname: string): boolean {
   return pathname === '/onboarding' || pathname.startsWith('/onboarding/');
+}
+
+/**
+ * Second-language switcher whitelist (issue #135).
+ * Catalog food names appear on Recipes, recipe detail, and the shopping list.
+ * Unknown paths stay hidden (no open matching from user input).
+ */
+export function showsSecondLangSwitcher(pathname: string): boolean {
+  if (pathname === '/rezepte' || pathname === '/einkauf') {
+    return true;
+  }
+  return pathname === '/rezept' || pathname.startsWith('/rezept/');
 }

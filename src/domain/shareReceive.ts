@@ -85,6 +85,19 @@ export interface ReceivedShareConfirm {
    * reduce, or remove them. Keys outside the previous or next lines are ignored.
    */
   readonly holdHome?: readonly { readonly food: string; readonly unit: string }[];
+  /** Sender name from the link. Omitted leaves a previously stored name in place. */
+  readonly from?: string;
+  readonly kind?: 'recipe' | 'day' | 'week';
+  /** Recipe ids in this confirm. Omitted leaves a previously stored list in place. */
+  readonly recipes?: readonly string[];
+  /** View-only day/week meals. Omitted leaves a previously stored list in place. */
+  readonly meals?: readonly {
+    readonly date: string;
+    readonly slot: string;
+    readonly recipeId: string;
+    readonly portions: number;
+    readonly variant?: string;
+  }[];
 }
 
 export interface ReceivedShareConfirmResult {
@@ -250,6 +263,7 @@ interface SignedLine {
   readonly food: string;
   readonly unit: string;
   readonly delta: number;
+  readonly variant?: 'anti_inflammatory';
 }
 
 function toLineMap(lines: readonly ShareReceiveLine[]): Map<string, ShareReceiveLine> {
@@ -271,7 +285,12 @@ function diffLines(
     const before = prev.get(key)?.amount ?? 0;
     const delta = roundTenth(line.amount - before);
     if (delta !== 0) {
-      deltas.push({ food: line.food, unit: line.unit, delta });
+      deltas.push({
+        food: line.food,
+        unit: line.unit,
+        delta,
+        ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
+      });
     }
   }
   for (const [key, line] of prev) {
@@ -311,6 +330,7 @@ function applyDelta(list: ShoppingItem[], delta: SignedLine, nowIso: string): vo
       qtyHave: 0,
       recipesPlan: [],
       recipesExtra: [],
+      ...(delta.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
       addedAt: nowIso,
     });
     return;
@@ -336,6 +356,9 @@ function applyDelta(list: ShoppingItem[], delta: SignedLine, nowIso: string): vo
   }
   if (nextAmount > 0) {
     existing.amount = nextAmount;
+  }
+  if (delta.delta > 0 && delta.variant === 'anti_inflammatory') {
+    existing.variant = 'anti_inflammatory';
   }
   if (typeof existing.qtyHave === 'number' && existing.amount !== undefined && existing.qtyHave > existing.amount) {
     existing.qtyHave = existing.amount;
@@ -461,7 +484,12 @@ function legacyMissingDeltas(
     if (present.has(`${line.food}\0${line.unit}`)) {
       continue;
     }
-    deltas.push({ food: line.food, unit: line.unit, delta: line.amount });
+    deltas.push({
+      food: line.food,
+      unit: line.unit,
+      delta: line.amount,
+      ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
+    });
   }
   return deltas;
 }
@@ -521,6 +549,7 @@ export function applyReceivedShare(
       food: line.food,
       unit: line.unit,
       delta: line.amount,
+      ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
     }));
     recorded = sumLines(previous, nextLines);
     revToStore = Math.max(knownRev, input.rev);
@@ -538,7 +567,25 @@ export function applyReceivedShare(
   }
 
   const nextItems = applyDeltas(items, deltas, nowIso);
-  const nextStore = rxRecord(safe, input.sid, revToStore, recorded);
+  const hasMeta =
+    input.from !== undefined ||
+    input.kind !== undefined ||
+    input.recipes !== undefined ||
+    input.meals !== undefined;
+  const nextStore = rxRecord(
+    safe,
+    input.sid,
+    revToStore,
+    recorded,
+    hasMeta
+      ? {
+          from: input.from,
+          kind: input.kind,
+          recipes: input.recipes,
+          meals: input.meals,
+        }
+      : undefined,
+  );
   return {
     action: 'wrote',
     items: nextItems,

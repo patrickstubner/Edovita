@@ -53,7 +53,7 @@
       "kcal": 328,
       "fat": 4.4,
       "satFat": 2.2,
-      "carbs": 46.0,
+      "carbs": 46,
       "sugars": 31.9,
       "fiber": 4.9,
       "protein": 23.4,
@@ -63,6 +63,19 @@
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_whole_grain",
+        "food": "oats"
+      },
+      {
+        "rule": "recommended_fruit_yogurt",
+        "food": "greek_yogurt"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

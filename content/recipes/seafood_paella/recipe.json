@@ -129,7 +129,7 @@
       "sugars": 10.1,
       "fiber": 5.3,
       "protein": 50.6,
-      "salt": 5.0
+      "salt": 5
     },
     "isMinimum": true,
     "notIncluded": [
@@ -139,6 +139,23 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "risotto_rice"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "risotto_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

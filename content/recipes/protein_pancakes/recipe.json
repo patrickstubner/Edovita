@@ -70,7 +70,7 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 336,
-      "fat": 10.0,
+      "fat": 10,
       "satFat": 1.9,
       "carbs": 36.1,
       "sugars": 16.2,
@@ -82,6 +82,22 @@
     "notIncluded": [],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "maple_syrup"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "maple_syrup",
+        "hint": "omit_sugar"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

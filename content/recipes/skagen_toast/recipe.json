@@ -102,6 +102,23 @@
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "saturated_fat",
+        "food": "butter"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "butter",
+        "toFood": "olive_oil",
+        "hint": "swap_healthy_fat"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",

@@ -91,9 +91,9 @@
     "values": {
       "kcal": 636,
       "fat": 13.5,
-      "satFat": 6.0,
+      "satFat": 6,
       "carbs": 86.3,
-      "sugars": 25.0,
+      "sugars": 25,
       "fiber": 8.2,
       "protein": 38.4,
       "salt": 3.8
@@ -104,6 +104,43 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "not_suitable",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "pasta"
+      },
+      {
+        "rule": "high_gi_starch",
+        "food": "potato"
+      },
+      {
+        "rule": "processed_meat",
+        "food": "ham_cooked"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "pasta",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "potato",
+        "toFood": "sweet_potato",
+        "hint": "swap_low_gi"
+      },
+      {
+        "kind": "replace",
+        "fromFood": "ham_cooked",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

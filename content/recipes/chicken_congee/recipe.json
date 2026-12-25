@@ -81,8 +81,8 @@
       "carbs": 29.4,
       "sugars": 0.8,
       "fiber": 0.6,
-      "protein": 38.0,
-      "salt": 6.0
+      "protein": 38,
+      "salt": 6
     },
     "isMinimum": true,
     "notIncluded": [
@@ -91,6 +91,23 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "jasmine_rice"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "jasmine_rice",
+        "toFood": "brown_rice",
+        "hint": "swap_whole_grain"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

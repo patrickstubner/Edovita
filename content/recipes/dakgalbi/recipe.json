@@ -98,7 +98,7 @@
   "nutritionPerServing": {
     "values": {
       "kcal": 454,
-      "fat": 17.0,
+      "fat": 17,
       "satFat": 4.1,
       "carbs": 32.1,
       "sugars": 13.9,
@@ -113,6 +113,41 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "ultra_processed",
+        "food": "gochujang"
+      },
+      {
+        "rule": "added_sugar",
+        "food": "maple_syrup"
+      },
+      {
+        "rule": "fried_cooking"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "gochujang",
+        "toFood": "chili_flakes",
+        "toUnit": "tsp",
+        "amountFactor": 0.5,
+        "hint": "swap_less_processed"
+      },
+      {
+        "kind": "omit",
+        "fromFood": "maple_syrup",
+        "hint": "omit_sugar"
+      },
+      {
+        "kind": "method",
+        "hint": "oven_instead_of_frying"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

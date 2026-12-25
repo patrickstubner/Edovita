@@ -3,7 +3,9 @@ import {
   addDaysIso,
   buildWeightChart,
   daysBefore,
+  measurementDateKind,
   remainingToTarget,
+  weightJourneySummary,
   weightRangeDelta,
 } from './weightChart.ts';
 
@@ -64,8 +66,56 @@ describe('E17f weight chart geometry', () => {
       today: TODAY,
       heightCm: 170,
     });
-    expect(three?.points.map((point) => point.date)).toEqual([TODAY]);
+    expect(three?.points.map((point) => point.date)).toEqual([old, TODAY]);
+    expect(three?.startDate).toBe(old);
+    expect(three?.currentDate).toBe(TODAY);
     expect(all?.points.map((point) => point.date)).toEqual([old, TODAY]);
+  });
+
+  it('counts the change from the journey start, not from the selected 3 month window', () => {
+    const start = addDaysIso(TODAY, -120);
+    const midWindow = addDaysIso(TODAY, -100);
+    const recent = addDaysIso(TODAY, -10);
+    const entries = [
+      { date: start!, kg: 90 },
+      { date: midWindow!, kg: 86 },
+      { date: recent!, kg: 82 },
+      { date: TODAY, kg: 80 },
+    ];
+    const three = buildWeightChart({
+      entries,
+      range: '3m',
+      today: TODAY,
+      heightCm: 170,
+    });
+    expect(three?.points.map((point) => point.date)).toEqual([
+      start,
+      recent,
+      TODAY,
+    ]);
+    expect(weightRangeDelta(entries, '3m', TODAY)?.deltaKg).toBe(-2);
+    expect(weightJourneySummary(entries, TODAY)).toEqual({
+      startDate: start,
+      startKg: 90,
+      nowDate: TODAY,
+      nowKg: 80,
+      deltaKg: -10,
+    });
+    expect(weightJourneySummary([], TODAY)).toBeNull();
+    expect(
+      weightJourneySummary([{ date: 'not-a-date', kg: 80 }], TODAY),
+    ).toBeNull();
+  });
+
+  it('labels today only for the real current day and never calls an older latest item today', () => {
+    const yesterday = addDaysIso(TODAY, -1);
+    expect(measurementDateKind(TODAY, TODAY, TODAY)).toBe('today');
+    expect(measurementDateKind(yesterday!, TODAY, yesterday!)).toBe('latest');
+    expect(measurementDateKind(yesterday!, TODAY, TODAY)).toBe('dated');
+    expect(measurementDateKind('2026-13-01', TODAY, TODAY)).toBeNull();
+    expect(measurementDateKind(TODAY, 'bad', TODAY)).toBeNull();
+    const tomorrow = addDaysIso(TODAY, 1);
+    expect(measurementDateKind(tomorrow!, TODAY, TODAY)).toBeNull();
   });
 
   it('uses goal-dependent remaining kilograms and never a downward remainder for gain', () => {

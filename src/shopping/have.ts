@@ -1,13 +1,17 @@
 import { getRecipe } from '../catalog/index.ts';
 import {
+  adaptQuantifiedIngredients,
+  adaptableAntiInflammatoryChanges,
+  canAdaptForAntiInflammatory,
   coerceQtyHave,
   computeEffectiveNeed,
-  planWindowDates,
+  isPlanShoppingDate,
   type FoodGroup,
   type MealPlan,
   type PlanSlot,
   type Recipe,
   type RecipeId,
+  type RecipeVariant,
   type ShopState,
   type ShoppingItem,
   type Unit,
@@ -277,6 +281,7 @@ export interface ShopSourceEntry {
   readonly amount: number | null;
   readonly unit: Unit | null;
   readonly when?: string;
+  readonly variant?: RecipeVariant;
 }
 
 export interface ShopSourceSummary {
@@ -307,9 +312,8 @@ export function buildSourceSummary(
   const lookup = options.lookupRecipe ?? getRecipe;
 
   if (options.plan) {
-    const dates = new Set(planWindowDates(options.plan.days, options.now));
     for (const pitem of options.plan.items) {
-      if (!dates.has(pitem.date)) {
+      if (!isPlanShoppingDate(pitem.date, options.now)) {
         continue;
       }
       const recipe = lookup(pitem.recipeId);
@@ -317,21 +321,37 @@ export function buildSourceSummary(
         continue;
       }
       const factor = pitem.portions / recipe.servings;
-      for (const ing of recipe.ingredients) {
+      const adaptableChanges = adaptableAntiInflammatoryChanges(recipe);
+      const isAdapted =
+        pitem.variant === 'anti_inflammatory' && adaptableChanges !== undefined;
+      const ingredients = adaptQuantifiedIngredients(
+        recipe.ingredients,
+        adaptableChanges,
+        isAdapted ? 'anti_inflammatory' : 'original',
+      );
+      let matched = false;
+      let total = 0;
+      for (const ing of ingredients) {
         if (ing.food !== item.food || ing.unit !== unit) {
           continue;
         }
-        const amount = roundTenth(ing.amount * factor);
-        lines.push({
-          recipeId: pitem.recipeId,
-          amount: Number.isFinite(amount) && amount > 0 ? amount : null,
-          unit,
-          when: options.formatWhen
-            ? options.formatWhen(pitem.date, pitem.slot)
-            : undefined,
-        });
-        seenInPlan.add(pitem.recipeId);
+        matched = true;
+        total += ing.amount * factor;
       }
+      if (!matched) {
+        continue;
+      }
+      const amount = roundTenth(total);
+      lines.push({
+        recipeId: pitem.recipeId,
+        amount: Number.isFinite(amount) && amount > 0 ? amount : null,
+        unit,
+        when: options.formatWhen
+          ? options.formatWhen(pitem.date, pitem.slot)
+          : undefined,
+        ...(isAdapted ? { variant: 'anti_inflammatory' as const } : {}),
+      });
+      seenInPlan.add(pitem.recipeId);
     }
   }
 
@@ -350,6 +370,10 @@ export function buildSourceSummary(
     if (seenInPlan.has(recipeId)) {
       continue;
     }
+    const recipe = lookup(recipeId);
+    const extraAdapted =
+      item.variant === 'anti_inflammatory' &&
+      canAdaptForAntiInflammatory(recipe);
     const rawAmt =
       item.recipeAmounts && Object.hasOwn(item.recipeAmounts, recipeId)
         ? item.recipeAmounts[recipeId]
@@ -358,16 +382,25 @@ export function buildSourceSummary(
       typeof rawAmt === 'number' && Number.isFinite(rawAmt) && rawAmt > 0
         ? rawAmt
         : null;
-    if (amount === null) {
-      const recipe = lookup(recipeId);
-      const ing = recipe?.ingredients.find(
+    if (amount === null && recipe) {
+      const ingredients = adaptQuantifiedIngredients(
+        recipe.ingredients,
+        adaptableAntiInflammatoryChanges(recipe),
+        extraAdapted ? 'anti_inflammatory' : undefined,
+      );
+      const ing = ingredients.find(
         (entry) => entry.food === item.food && entry.unit === unit,
       );
       if (ing && Number.isFinite(ing.amount) && ing.amount > 0) {
         amount = roundTenth(ing.amount);
       }
     }
-    lines.push({ recipeId, amount, unit });
+    lines.push({
+      recipeId,
+      amount,
+      unit,
+      ...(extraAdapted ? { variant: 'anti_inflammatory' as const } : {}),
+    });
   }
 
   if (lines.length === 0) {

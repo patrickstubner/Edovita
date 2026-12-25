@@ -81,6 +81,22 @@
     "proxies": [],
     "basis": "CH-NWD 7.1, pro 100 g essbarer Anteil, roh; Garverluste nicht berücksichtigt"
   },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "added_sugar",
+        "food": "honey"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "omit",
+        "fromFood": "honey",
+        "hint": "omit_sugar"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-15",

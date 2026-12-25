@@ -109,7 +109,7 @@
       "carbs": 64.3,
       "sugars": 12.5,
       "fiber": 12.6,
-      "protein": 24.0,
+      "protein": 24,
       "salt": 5.2
     },
     "isMinimum": true,
@@ -120,6 +120,23 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "refined_grain",
+        "food": "pasta"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "pasta",
+        "toFood": "soba_noodles",
+        "hint": "swap_whole_grain"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

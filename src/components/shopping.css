@@ -140,6 +140,17 @@
   overflow: hidden;
 }
 
+.edo-shop-nm-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
+.edo-shop-nm-col > .edo-shop-nm {
+  inline-size: 100%;
+}
+
 .edo-shoprow-nm {
   font-size: 17px;
   font-weight: 700;

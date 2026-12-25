@@ -91,6 +91,24 @@
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
   },
+  "image": "veggie_egg_muffins",
+  "antiInflammatory": {
+    "status": "fits_with_changes",
+    "reasons": [
+      {
+        "rule": "processed_meat",
+        "food": "ham_cooked"
+      }
+    ],
+    "changes": [
+      {
+        "kind": "replace",
+        "fromFood": "ham_cooked",
+        "toFood": "chicken_breast",
+        "hint": "swap_processed_meat"
+      }
+    ]
+  },
   "review": {
     "status": "zu_pruefen",
     "checkedAt": "2026-11-25",
@@ -103,6 +121,5 @@
       "Probekochen durch einen Menschen",
       "Nährwerte gegenlesen"
     ]
-  },
-  "image": "veggie_egg_muffins"
+  }
 }

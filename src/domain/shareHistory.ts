@@ -8,9 +8,17 @@
  * `< > & "`, ASCII controls, bidi controls, and zero-width characters are removed.
  */
 
+import { isRecipeVariant } from './antiInflammatory.ts';
 import { cleanShareName } from './parseShareImport.ts';
-import { FOOD_ID_RE, hasForbiddenOwnKey, isSafeRecordKey } from './schemas.ts';
-import { UNITS, type ShareKind } from './types.ts';
+import {
+  PLAN_PORTIONS_MAX,
+  PLAN_PORTIONS_MIN,
+  isPlanSlot,
+  isValidIsoDate,
+  planDateBounds,
+} from './plan.ts';
+import { FOOD_ID_RE, RECIPE_ID_RE, hasForbiddenOwnKey, isSafeRecordKey } from './schemas.ts';
+import { UNITS, type Meal, type RecipeVariant, type ShareKind } from './types.ts';
 
 export const SHARE_HISTORY_MAX_LABELS = 8;
 export const SHARE_HISTORY_MAX_ENTRIES = 60;
@@ -18,7 +26,8 @@ export const SHARE_HISTORY_MAX_RX = 100;
 
 const SHARE_REV_MAX = 9999;
 const SHARE_AT_MAX = 4_102_444_800_000;
-const SHARE_JSON_MAX_CHARS = 65_536;
+const SHARE_JSON_MAX_CHARS = 524_288;
+export const SHARE_RECEIVE_MEALS_MAX = 28;
 const SHARE_LABEL_SCAN = 64;
 const SID_BODY_LENGTH = 10;
 const SID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -34,6 +43,7 @@ export interface ShareReceiveLine {
   readonly food: string;
   readonly unit: string;
   readonly amount: number;
+  readonly variant?: RecipeVariant;
 }
 
 export type ShareEntryStatus = 'same' | 'changed';
@@ -49,11 +59,33 @@ export interface ShareHistoryEntry {
   readonly from: string;
 }
 
+export interface ShareReceiveMeal {
+  readonly date: string;
+  readonly slot: Meal;
+  readonly recipeId: string;
+  readonly portions: number;
+  readonly variant?: RecipeVariant;
+}
+
 export interface ShareReceiveEntry {
   readonly sid: string;
   readonly rev: number;
   /** Amounts this sid last contributed. Absent on logs written before E15g. */
   readonly lines?: readonly ShareReceiveLine[];
+  /**
+   * Sender display name from the confirmed link. Optional, device-only,
+   * and never treated as verified. Absent on logs written before recipe filters.
+   */
+  readonly from?: string;
+  /** Share kind of that confirm. Absent on older logs. */
+  readonly kind?: ShareKind;
+  /** Catalog recipe ids in that confirm, allow-listed. Absent on older logs. */
+  readonly recipes?: readonly string[];
+  /**
+   * View-only day/week meals from the confirmed link. Device-only.
+   * Absent on recipe shares and on logs written before the infinite plan.
+   */
+  readonly meals?: readonly ShareReceiveMeal[];
 }
 
 export interface ShareHistoryStore {
@@ -163,6 +195,7 @@ export function normalizeReceiveLines(raw: unknown): ShareReceiveLine[] {
     const food = own(item, 'food');
     const unit = own(item, 'unit');
     const amount = own(item, 'amount');
+    const rawVariant = own(item, 'variant');
     if (typeof food !== 'string' || !FOOD_ID_RE.test(food) || !isSafeRecordKey(food)) {
       continue;
     }
@@ -186,7 +219,14 @@ export function normalizeReceiveLines(raw: unknown): ShareReceiveLine[] {
     if (summed <= 0 || summed > RECEIVE_AMOUNT_MAX) {
       continue;
     }
-    map.set(key, { food, unit, amount: summed });
+    const adapted =
+      prev?.variant === 'anti_inflammatory' || rawVariant === 'anti_inflammatory';
+    map.set(key, {
+      food,
+      unit,
+      amount: summed,
+      ...(adapted ? { variant: 'anti_inflammatory' as const } : {}),
+    });
   }
   return [...map.values()];
 }
@@ -199,15 +239,163 @@ function cloneLines(lines: readonly ShareReceiveLine[] | undefined): ShareReceiv
     food: line.food,
     unit: line.unit,
     amount: line.amount,
+    ...(line.variant === 'anti_inflammatory' ? { variant: 'anti_inflammatory' as const } : {}),
   }));
+}
+
+function cloneMeals(
+  meals: readonly ShareReceiveMeal[] | undefined,
+): ShareReceiveMeal[] | undefined {
+  if (!meals || meals.length === 0) {
+    return undefined;
+  }
+  return meals.map((meal) => ({
+    date: meal.date,
+    slot: meal.slot,
+    recipeId: meal.recipeId,
+    portions: meal.portions,
+    ...(meal.variant === 'anti_inflammatory'
+      ? { variant: 'anti_inflammatory' as const }
+      : {}),
+  }));
+}
+
+export function normalizeReceiveMeals(
+  raw: unknown,
+  now: Date = new Date(),
+): ShareReceiveMeal[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const { minDate, maxDate } = planDateBounds(now);
+  const out: ShareReceiveMeal[] = [];
+  for (const item of raw.slice(0, SHARE_RECEIVE_MEALS_MAX)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue;
+    }
+    const record = item as Record<string, unknown>;
+    const date = record.date;
+    const slot = record.slot;
+    const recipeId = record.recipeId;
+    const portions = record.portions;
+    if (
+      !isValidIsoDate(date) ||
+      date < minDate ||
+      date > maxDate ||
+      !isPlanSlot(slot) ||
+      typeof recipeId !== 'string' ||
+      recipeId.length > 40 ||
+      !RECIPE_ID_RE.test(recipeId) ||
+      !isSafeRecordKey(recipeId) ||
+      typeof portions !== 'number' ||
+      !Number.isInteger(portions) ||
+      portions < PLAN_PORTIONS_MIN ||
+      portions > PLAN_PORTIONS_MAX
+    ) {
+      continue;
+    }
+    const meal: ShareReceiveMeal = {
+      date,
+      slot,
+      recipeId,
+      portions,
+      ...(isRecipeVariant(record.variant) && record.variant === 'anti_inflammatory'
+        ? { variant: 'anti_inflammatory' as const }
+        : {}),
+    };
+    out.push(meal);
+  }
+  return out;
+}
+
+function receiveMeta(entry: ShareReceiveEntry | undefined): {
+  from?: string;
+  kind?: ShareKind;
+  recipes?: string[];
+  meals?: ShareReceiveMeal[];
+} {
+  if (!entry) {
+    return {};
+  }
+  const extra: {
+    from?: string;
+    kind?: ShareKind;
+    recipes?: string[];
+    meals?: ShareReceiveMeal[];
+  } = {};
+  if (entry.from) {
+    extra.from = entry.from;
+  }
+  if (entry.kind) {
+    extra.kind = entry.kind;
+  }
+  if (entry.recipes && entry.recipes.length > 0) {
+    extra.recipes = entry.recipes.slice();
+  }
+  const meals = cloneMeals(entry.meals);
+  if (meals) {
+    extra.meals = meals;
+  }
+  return extra;
 }
 
 function cloneRx(entry: ShareReceiveEntry): ShareReceiveEntry {
   const lines = cloneLines(entry.lines);
-  if (!lines) {
-    return { sid: entry.sid, rev: entry.rev };
+  const base: ShareReceiveEntry = lines
+    ? { sid: entry.sid, rev: entry.rev, lines }
+    : { sid: entry.sid, rev: entry.rev };
+  return { ...base, ...receiveMeta(entry) };
+}
+
+function normalizeRecipeIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [];
   }
-  return { sid: entry.sid, rev: entry.rev, lines };
+  const out: string[] = [];
+  for (const item of raw.slice(0, 40)) {
+    if (typeof item !== 'string' || item.length > 40) {
+      continue;
+    }
+    if (!RECIPE_ID_RE.test(item) || !isSafeRecordKey(item) || out.includes(item)) {
+      continue;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+function readReceiveMeta(
+  raw: Record<string, unknown>,
+  now: Date = new Date(),
+): {
+  from?: string;
+  kind?: ShareKind;
+  recipes?: string[];
+  meals?: ShareReceiveMeal[];
+} {
+  const extra: {
+    from?: string;
+    kind?: ShareKind;
+    recipes?: string[];
+    meals?: ShareReceiveMeal[];
+  } = {};
+  const from = cleanStoredName(own(raw, 'from'));
+  if (from && !/javascript\s*:/i.test(from)) {
+    extra.from = from;
+  }
+  const kind = own(raw, 'kind');
+  if (isShareKind(kind)) {
+    extra.kind = kind;
+  }
+  const recipes = normalizeRecipeIds(own(raw, 'recipes'));
+  if (recipes.length > 0) {
+    extra.recipes = recipes;
+  }
+  const meals = normalizeReceiveMeals(own(raw, 'meals'), now);
+  if (meals.length > 0 && (extra.kind === 'day' || extra.kind === 'week')) {
+    extra.meals = meals;
+  }
+  return extra;
 }
 
 export function isShareSid(value: unknown): value is string {
@@ -271,15 +459,16 @@ function readRxEntry(raw: unknown): ShareReceiveEntry | null {
   if (!isRev(rev)) {
     return null;
   }
+  const meta = readReceiveMeta(raw);
   const linesRaw = own(raw, 'lines');
   if (linesRaw === undefined) {
-    return { sid, rev };
+    return { sid, rev, ...meta };
   }
   const lines = normalizeReceiveLines(linesRaw);
   if (lines.length === 0) {
-    return { sid, rev };
+    return { sid, rev, ...meta };
   }
-  return { sid, rev, lines };
+  return { sid, rev, lines, ...meta };
 }
 
 function decodeRaw(raw: unknown): unknown {
@@ -522,25 +711,36 @@ export function rxKnown(store: unknown, sid: unknown): number {
 
 /**
  * Replace-by-sid receive log. Written by the receive UI on confirm, not on view.
- * `lines` omitted keeps the previous call shape (`{ sid, rev }` only).
- * An array replaces the stored contribution for this sid.
+ * `lines` omitted keeps the previous call shape (`{ sid, rev }` only) and drops
+ * any stored sender meta. An array replaces the stored contribution for this sid.
+ * `meta` omitted on a lines write keeps the previous sender name, kind, recipe ids, and meals.
+ * A meta object replaces those fields (unknown values are dropped).
  */
 export function rxRecord(
   store: unknown,
   sid: unknown,
   rev: unknown,
   lines?: unknown,
+  meta?: unknown,
 ): ShareHistoryStore {
   const base = sanitizeStore(store);
   if (!isShareSid(sid) || !isRev(rev)) {
     return cloneStore(base);
   }
   const normalized = lines === undefined ? undefined : normalizeReceiveLines(lines);
+  const previous = base.rx.find((item) => item.sid === sid);
   const entry: ShareReceiveEntry =
     normalized && normalized.length > 0
       ? { sid, rev, lines: normalized }
       : { sid, rev };
-  const rx = [entry, ...base.rx.filter((item) => item.sid !== sid).map(cloneRx)].slice(
+  const extra =
+    lines === undefined
+      ? {}
+      : meta === undefined
+        ? receiveMeta(previous)
+        : readReceiveMeta(isRecord(meta) ? meta : {});
+  const stored: ShareReceiveEntry = { ...entry, ...extra };
+  const rx = [stored, ...base.rx.filter((item) => item.sid !== sid).map(cloneRx)].slice(
     0,
     SHARE_HISTORY_MAX_RX,
   );

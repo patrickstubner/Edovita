@@ -99,7 +99,7 @@
       "satFat": 2.5,
       "carbs": 39.4,
       "sugars": 5.9,
-      "fiber": 9.0,
+      "fiber": 9,
       "protein": 34.8,
       "salt": 2.3
     },
@@ -110,6 +110,19 @@
     ],
     "proxies": [],
     "basis": "CH-NWD 7.1 / USDA SR Legacy 2018-04, pro 100 g essbarer Anteil, roh bzw. trocken; Garverluste nicht berücksichtigt"
+  },
+  "antiInflammatory": {
+    "status": "fits",
+    "reasons": [
+      {
+        "rule": "recommended_veg_base",
+        "food": "red_cabbage"
+      },
+      {
+        "rule": "recommended_protein",
+        "food": "shrimp"
+      }
+    ]
   },
   "review": {
     "status": "zu_pruefen",

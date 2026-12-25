@@ -34,6 +34,7 @@ import {
   type ShareHistoryStore,
 } from './shareHistory.ts';
 import type {
+  RecipeVariant,
   ShareDayContentSpec,
   ShareDayItem,
   ShareKind,
@@ -49,6 +50,7 @@ export interface SharePlanRow {
   readonly slot: PlanSlot;
   readonly recipeId: string;
   readonly portions: number;
+  readonly variant?: RecipeVariant;
 }
 
 export type ShareDraft =
@@ -165,18 +167,32 @@ function takeOnePerSlot(rows: readonly SharePlanRow[]): {
   return { kept, omittedSnacks };
 }
 
+function optionalAdaptedVariant(
+  variant: RecipeVariant | undefined,
+): { readonly variant: 'anti_inflammatory' } | Record<string, never> {
+  return variant === 'anti_inflammatory'
+    ? { variant: 'anti_inflammatory' }
+    : {};
+}
+
 function dayItem(row: SharePlanRow): ShareDayItem {
   return {
     s: row.slot,
     r: row.recipeId,
     p: clampSharePortions(row.portions),
+    ...optionalAdaptedVariant(row.variant),
   };
 }
 
-export function buildRecipeShare(recipeId: string, portions: number): ShareBuilt {
+export function buildRecipeShare(
+  recipeId: string,
+  portions: number,
+  variant?: RecipeVariant,
+): ShareBuilt {
   const spec: ShareRecipeContentSpec = {
     r: recipeId,
     p: clampSharePortions(portions),
+    ...optionalAdaptedVariant(variant),
   };
   return {
     omittedSnacks: 0,
@@ -235,6 +251,7 @@ export function buildWeekShare(
     s: row.slot,
     r: row.recipeId,
     p: clampSharePortions(row.portions),
+    ...optionalAdaptedVariant(row.variant),
   }));
   const spec: ShareWeekContentSpec = {
     start,
@@ -267,6 +284,7 @@ export function payloadForShare(
       kind: 'recipe',
       r: draft.spec.r,
       p: draft.spec.p,
+      ...optionalAdaptedVariant(draft.spec.variant),
     };
   }
   if (draft.kind === 'day') {
@@ -274,7 +292,12 @@ export function payloadForShare(
       ...envelope,
       kind: 'day',
       date: draft.spec.date,
-      items: draft.spec.items.map((item) => ({ s: item.s, r: item.r, p: item.p })),
+      items: draft.spec.items.map((item) => ({
+        s: item.s,
+        r: item.r,
+        p: item.p,
+        ...optionalAdaptedVariant(item.variant),
+      })),
     };
   }
   return {
@@ -287,6 +310,7 @@ export function payloadForShare(
       s: item.s,
       r: item.r,
       p: item.p,
+      ...optionalAdaptedVariant(item.variant),
     })),
   };
 }

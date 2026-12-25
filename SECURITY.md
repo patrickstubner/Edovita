@@ -21,18 +21,177 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
-## Security review: receive shares in place (issue #128)
+## Security review: recipe filter follow-ups (issue #142)
 
-Reviewed against base `main` `35923e2f3a19bc1b4c3116a1ab8d39f7dfa5e46c`. No new dependencies. No new network calls. CSP unchanged. `#/geteilt` stores a validated share token on the device and does not write the meal plan or the shopping list. Sender names stay unverified.
+Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables.
 
 | # | Check | Finding | Severity | Action |
 |---|---|---|---|---|
-| 1 | Input validation and injection | Incoming `#/geteilt` payloads still go through `parseShareImport` (allow-listed keys, size caps, reserved keys, name rules). The on-device row stores only the base64url token, share id, and timestamp. Every load re-parses the token and drops mismatches, forbidden keys, bad clocks, and over-cap rows (30). An unknown catalog recipe is not stored. Names and errors are React text. Rejection codes are fixed strings and do not echo the payload. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the hostile-token and cap tests. |
-| 2 | Secrets and personal data | The received store is device-only IndexedDB. It is omitted from `exportAll`, plan transfer, shopping share, QR, and `localStorage`. `wipeAll` clears it. The start-screen notice shows the sender name as text together with `sh.rx.unverified`. The landing marker stores the share id and screen, not a verified flag and not the name. No secrets, personal data, or local paths were added. | no finding | Do not treat the display name as checked. |
-| 3 | Access control | Opening a link does not write the meal plan or the shopping list. An older revision does not replace the stored token. Onboarding does not drop the stored share. Health data stays on the device. | no finding | Keep the plan and shopping assertions. |
-| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate`: 0 vulnerabilities. One remaining **low** finding is pre-existing and was not introduced here: `minimatch` GHSA-3924-r96c-gp9w (`>=11.0.6 <=11.0.9`, patched `>=11.0.10`) via `typescript-eslint`. `pnpm peers check`: 0 issues. | low (known, not introduced) | Do not override `minimatch` in this change. Revisit it if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
-| 5 | Error messages | Invalid links use the existing `sh.rx.err` code. Storage failures use the existing generic write code. Toasts are fixed sentences. None of them echo the payload, a stack, or a raw name beyond the already-validated display name on the start screen. | no finding | None. |
-| 6 | Attack surface | No new endpoint, redirect target, or cache rule. The service worker still ignores `#import=` fragments. Dexie gains schema v7 (`receivedShares` only). A tampered row loads as an empty or partial document and does not throw. `list` and `dates` are not accepted until `parseShareImport` returns them. | no finding | None. |
+| 1 | Input validation and injection | Plan and shopping sender filters still match allow-listed recipe ids and `(food, unit)` lines from the device receive log. Sender names stay React text. Filter sheet section ids are fixed group keys, not translated or user text. No `innerHTML`. | no finding | Keep sender matching on stored receive-log ids and lines. |
+| 2 | Secrets and personal data | No new `localStorage` keys or IndexedDB fields. Pause, sender choice, and plan/shopping visibility stay in the session. Health data stays off share, QR, and plan transfer. | no finding | None. |
+| 3 | Access control | Allergen exclusions stay active unless the separate pause control is used. Receive still writes only after confirm. | no finding | Keep allergen pause off the chip label. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |
+| 5 | Error messages | No new error path echoes user input. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or service-worker cache rule. Onboarding and body-data draft updates no longer run toast or sibling `setState` calls inside a state updater. | no finding | Keep side effects in event handlers. |
+
+---
+
+## Security review: Progress card on Today (issue #136)
+
+Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, tables, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Progress reads journal rows already coerced by `coerceWeightLog`. Chart labels, the Today card, and date captions are React text nodes. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the existing journal coercers and the SVG text-node chart. |
+| 2 | Secrets and personal data | Start, now, and change stay on the device in the existing `weightLog` and `profile` tables. They are still omitted from plan transfer, share, QR, and the service worker cache. | no finding | Keep ADR-004 exclusion tests. |
+| 3 | Access control | No new permission. Camera stays disabled by the existing Permissions-Policy. | no finding | None. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. | no finding | None. |
+| 5 | Error messages | Weight-log errors stay the existing generic form messages. | no finding | None. |
+| 6 | Attack surface | `#/gewicht` stays the same route. Tab classification now maps it to Today. No new endpoint or cache rule. | no finding | None. |
+
+---
+
+## Security review: second-language switcher visibility (issue #135)
+
+Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `showsSecondLangSwitcher` matches only the exact Recipes and shopping-list paths and the `/rezept/` prefix. Unknown paths hide the control. Switcher labels and catalog names stay React text. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the whitelist unit tests, including `/rezept-evil` and `/__proto__`. |
+| 2 | Secrets and personal data | No new `localStorage` keys, IndexedDB tables, or exported fields. The second-language setting stays on the existing device store and on `#/profil/sprache`. | no finding | None. |
+| 3 | Access control | Hiding the header switcher does not change who can read catalog names. Profile → Language still writes the same allow-listed second-language setting. | no finding | None. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. `.npmrc` (`ignore-scripts=true`) and `pnpm-workspace.yaml` (`minimumReleaseAge: 5760`) are unchanged. | no finding | None. |
+| 5 | Error messages | No new error paths. Storage failures still show the generic G1 banner. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, or service-worker cache rule. No machine-translation API. CSS uses logical properties only (`padding-inline-end`, `padding-block-start`). | no finding | None. |
+
+---
+
+## Security review: infinite dated plan list (issue #133)
+
+Reviewed against base `main` `c3591a938a1ed7d97647f110053b0f63a04fd204`. No new packages, routes, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `coercePlan` still allow-lists ids, slots, known recipe ids, and portions 1–8. Dates outside today−400 … today+400 are dropped on load. The item cap is 4 000. Transfer import still rejects out-of-window dates and over-cap lists with fixed error codes. Confirmed day/week meals stored on the receive log pass `normalizeReceiveMeals` (ISO date in the same window, slot whitelist, recipe-id pattern, integer portions 1–8, max 28 meals). Shared sender names stay cleaned by `cleanShareName` and are rendered as React text. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the date-window, cap, and meal-sanitize tests. |
+| 2 | Secrets and personal data | Plan entries and shared meals stay on the device. Share history remains omitted from backup, plan transfer, shopping share, and QR. Sender names stay unverified. No secrets, first names, or local paths. | no finding | Keep share history out of export and transfer. |
+| 3 | Access control | Shared days stay view-only. Confirming a share still writes the shopping list and receive log only after the existing confirm step. Take-over is not part of this change. | no finding | Keep take-over behind an explicit later action. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. | no finding | None. |
+| 5 | Error messages | Rejected plan import still returns fixed codes (`plan-date`, `plan-count`) without echoing input. | no finding | None. |
+| 6 | Attack surface | No new endpoint or service-worker cache rule. `PLAN_EXPORT_MAX_BYTES` is 800 000 so a bounded 4 000-item plan can still transfer. Share-history JSON decode cap is 524 288 characters so stored meals cannot wipe the log by exceeding the old 65 536 limit. | low | Keep both caps; do not raise them without a matching item or meal bound. |
+
+---
+
+## Security review: plan slot picker meal types (issue #140)
+
+Reviewed against base `main` `0adde96df84fb0efb537dcaeaa8062daf8afc27e`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `recipeFitsPlanSlot` compares allow-listed `Meal` / `PlanSlot` values only. The picker still renders catalog titles as React text. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the mapping unit tests. |
+| 2 | Secrets and personal data | No new `localStorage` keys, IndexedDB tables, export fields, or share payload fields. | no finding | None. |
+| 3 | Access control | The change only widens which catalog recipes appear in the lunch and dinner pickers. Plan writes still go through the existing confirm path. | no finding | None. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. `.npmrc` (`ignore-scripts=true`) and `pnpm-workspace.yaml` (`minimumReleaseAge: 5760`) are unchanged. | no finding | None. |
+| 5 | Error messages | No new error paths. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, or service-worker cache rule. | no finding | None. |
+
+---
+
+## Security review: anti-inflammatory follow-ups (issue #146)
+
+Reviewed against base `main` `6bee295c1f4c6aea78f04cdf8e038c412249a6ea`. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | `parsePlanExportBundle` now rejects `variant: null` with fixed error code `'schema'` on both `plan.items` and `shopItems`, matching `parseShareImport` (N3). `encodeShareImport` and `shareCompose` omit `"variant"` for original meals and emit `"variant": "anti_inflammatory"` only for adapted meals, restoring pre-variant wire lengths and QR error-correction headroom on original-only weeks while `parseShareImport` still accepts omitted `variant`, `"original"`, and `"anti_inflammatory"` (L2). `ShareReceivePage` and `aggregateSharedMealQuantities` gate adapted labels and row tags on `canAdaptForAntiInflammatory` / non-empty `antiInflammatoryChanges`, so a crafted share link cannot display adapted labels or tag shopping rows on `fits` or `not_suitable` recipes (L3). Optional `adaptedSteps` on recipe locale files are validated by strict jitless `recipeLocaleTextSchema` (`safeContentStringSchema`, rejecting HTML/control characters and blank entries) with 7-language parity checks in `validateContentBundle` and rendered strictly as React text nodes. The new `ai.hint.swap_yogurt_off_heat` key across 7 locales contains plain text only. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the `variant: null` rejection tests, crafted-share L3 tests, and 7-language `adaptedSteps` content checks. |
+| 2 | Secrets and personal data | No new `localStorage` keys, IndexedDB tables, or exported fields. Share links carry even less data for original meals because `"variant": "original"` is no longer emitted on the wire. Allergen safety is strengthened across all 200 recipes: a catalog-wide test guarantees no adapted variant introduces any allergen (`allergens` or `allergensToCheck`) absent from the original recipe (M1). No secrets, personal names, or local paths in docs. | no finding | Keep the M1 allergen-regression test in CI. |
+| 3 | Access control | Viewing or canceling a received share still writes nothing. Adapted nutrition calculations (`src/nutrition/sum.ts`) run purely in memory from bundled catalog food data (ADR-005). | no finding | None. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged beyond merged `main`. `.npmrc` (`ignore-scripts=true`) and `pnpm-workspace.yaml` (`minimumReleaseAge: 5760`) are unchanged. | no finding | None. |
+| 5 | Error messages | Rejected `variant: null` in both share import and plan export returns fixed error code `'schema'` without echoing input. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, or service-worker cache rule. CSS changes are logical properties only (`padding-inline`, `min-inline-size`, wrapping/hyphenation). | no finding | None. |
+
+---
+
+## Security review: recipe list scroll restoration
+
+Reviewed against base `main` `9e5c5edf799dc39a14768687e4e00522cfd60212`. No new packages, no new storage keys, no new user inputs, no new routes, and no network calls. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | No new external or user text input. Scroll offset is read directly from `.edo-screen-body.scrollTop`, normalized to a finite non-negative number (`normalizeScrollTop`), and written back only to `element.scrollTop`. No DOM HTML sinks. | no finding | None. |
+| 2 | Secrets and personal data | Scroll offset and sender filter state stay in module-level memory only (`src/hooks/useRecipeListScroll.ts`, `src/hooks/useRecipeFilters.ts`). No new `localStorage`, IndexedDB, export, share, or QR fields. Cleared on reload and test session resets. | no finding | Keep scroll position memory-only. |
+| 3 | Access control | Device-only UI state; no change to routes, health-data boundaries, or confirmation flows. | no finding | None. |
+| 4 | Dependencies | `package.json`, `pnpm-lock.yaml`, `.npmrc`, `pnpm-workspace.yaml`, and workflows are unchanged. | no finding | None. |
+| 5 | Error messages | No new error paths or logs. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, storage key, or service-worker cache rule. `Screen` remains a pure presentation component (ADR-001). | no finding | None. |
+
+---
+
+## Security review: anti-inflammatory diet feature
+
+Reviewed against base `main` `3d8676bb0812493ad2583ec03e7c028aaa045e14`. No new packages. No new route, storage key, or network call. CSP unchanged. Dexie stays schema v6 with 8 tables. `prototype/` is unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Every recipe's `antiInflammatory` block is validated by strict jitless Zod schemas (`antiInflammatoryInfoSchema`, `antiInflammatoryChangeSchema`, `antiInflammatoryReasonSchema`) with `z.strictObject` and allow-listed enums (`status`, `rule`, `kind`, `hint`), requiring concrete `changes` on both `fits_with_changes` and `not_suitable` and rejecting `changes` on `fits`. Food references use `foodIdSchema` (lowercase identifier regex + reserved prototype-key rejection) and are checked against `foods.json` and the recipe's own ingredients in `validateContentBundle`. Recipe preparation variants are allow-listed to `'original' | 'anti_inflammatory'` (`recipeVariantSchema`, `isRecipeVariant`) across `PlanItem`, `ShoppingItem`, `planItemSchema`, `shoppingItemSchema`, `parsePlanExportBundle`, `parseShareImport`, `aggregateSharedMealQuantities`, and `normalizeReceiveLines`; `adaptableAntiInflammatoryChanges` ensures informational hints on `not_suitable` recipes are never applied to shopping lists or shared-meal quantities even if an incoming link sets `variant: 'anti_inflammatory'`. Unknown or tampered `variant` values in share links or plan-transfer bundles are rejected with fixed error code `'schema'`, while legacy links and bundles without `variant` default safely to `'original'`. Filter state still rebuilds through `sanitizeFilterState`, accepting only allow-listed `FILTER_PROPS` including `anti_inflammatory`. All 52 new UI strings across 7 locales contain no `<`, `>`, `&`, `"`, or control characters and are rendered exclusively as React text nodes. No `innerHTML` and no `dangerouslySetInnerHTML`. | no finding | Keep the negative schema, share-parser, plan-export, content validation, and cross-catalog food-consistency tests. |
+| 2 | Secrets and personal data | Classifications, reasons, and substitutions are static catalog data bundled with recipes. The `anti_inflammatory` filter stays session-only (`prop` is excluded from `edovita.filters.exclusions.v1` and `localStorage`). Planned and shared meals store/transmit only the allow-listed recipe preparation `variant` (`'original'` or `'anti_inflammatory'`), never user health profile data, diagnoses, body metrics, or medical flags (ADR-004). For the current 200-recipe catalog (real recipe IDs are at most 29 characters), a 28-meal week payload using the 28 longest catalog IDs, explicit `variant: 'anti_inflammatory'`, and a 40-character sender name measures 2,579 B JSON / 3,439 B base64url (within `SHARE_MAX_JSON_LENGTH` 3,000 and `SHARE_MAX_BASE64_LENGTH` 4,000). Synthetic 28-meal payloads with maximal 40-character IDs reach about 3,067 B JSON / 4,090 B base64url and exceed those caps, so `encodeShareImport` and `parseShareImport` reject them with `'size'`. No secrets, first names, or local paths were added. | no finding | Keep the `anti_inflammatory` filter session-only and never attach health profile data to share links, QR, or plan-transfer bundles. |
+| 3 | Access control | Device-only catalog guidance plus explicit user-chosen recipe variant when adding to the plan or sharing. Receiving a share still writes nothing on view or cancel and requires explicit confirm before updating the shopping list and receive log in one Dexie transaction. General-guidance disclaimer ("does not replace a doctor or nutritionist") is reachable behind info icons on Recipes, inside the filter sheet, and on Recipe detail. | no finding | Keep the medical/nutritionist disclaimer visible behind the info icons. |
+| 4 | Dependencies | `package.json` and `pnpm-lock.yaml` are unchanged. No CDN. Workflows unchanged. `.npmrc` (`ignore-scripts=true`) and `pnpm-workspace.yaml` (`minimumReleaseAge: 5760`) are unchanged. | no finding | None. |
+| 5 | Error messages | No raw user input or stack trace is echoed. Content validation reports only recipe and food IDs. Rejected share variants return fixed code `'schema'`. Missing food labels use the existing localized placeholder. | no finding | None. |
+| 6 | Attack surface | No new endpoint, route, redirect, or service-worker cache rule. The portaled info dialog reuses `FilterDialog` (Tab trap, `#root` `inert`, Escape, focus return). Inside `RecipeFilterSheet`, the info disclosure opens inline to avoid nested modals. | no finding | None. |
+
+## Security review: filter count badge clip
+
+Reviewed against base `main` `37168d86b3b39766562f9c40721862c59cbc91e1`. CSS and one Playwright check only. No new packages, routes, storage keys, or network calls. CSP unchanged. Dexie stays schema v6.
+
+The screen body still clips overflow. Screens with the filter bar reserve 4px inside that scrollport so the existing count badge is not cut off, and shorten the header margin by the same 4px. The badge still uses the existing primary and on-primary colors. No user text is written into the DOM by this change. No new endpoint, redirect, or cache rule.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | No new input path. The badge text is still the active-filter count rendered as React text. | no finding | None. |
+| 2 | Secrets and personal data | No names, health values, or storage. | no finding | None. |
+| 3 | Access control | Unchanged. Health data stays on the device. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |
+| 5 | Error messages | No new error path. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. The service worker is unchanged. | no finding | None. |
+
+## Security review: recipe filters (issue #129)
+
+Reviewed against base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages. No new route. No network calls. CSP unchanged. Dexie stays schema v6.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Filter state from storage is JSON-parsed inside try/catch, capped at 2 048 characters, then rebuilt with `sanitizeFilterState` and `exclusionsOnly`. Unknown keys, includes, calories, prototype-pollution keys, and non-allow-listed values are dropped. A broken or oversized payload deletes the key. Chip labels and sender names are React text inside `<bdi>`, not HTML. Sender names on the receive log go through `cleanShareName` and are dropped when they contain a `javascript:` scheme. Recipe ids on that log must match the recipe id pattern and `isSafeRecordKey`, with a cap of 40. Calorie text is accepted only as 1–6 digits and is then clamped. | no finding | Keep the hostile storage test and the sender-name test. |
+| 2 | Secrets and personal data | Exclusions are ingredient and allergen ids only. They are not health data and are not part of plan transfer, shopping share, or QR. `wipeAll` already removes every `edovita.*` localStorage key, including this one. A sender display name may now be stored on the existing device-only receive log. It is not exported, not put in a link by this change, and not presented as verified. The sheet repeats the existing unverified-name sentence. No secrets, first names, or local paths were added. | no finding | Do not copy the sender name into share links, QR, or the plan-transfer file. |
+| 3 | Access control | Health data stays on the device. The filter does not read or write the profile except to seed dislike tags when no exclusion payload is stored. Confirm still writes the shopping list and the receive log only after the existing confirm path. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. No CDN. Workflows unchanged. `pnpm audit --audit-level=moderate` reports no moderate or higher finding. One remaining low finding is pre-existing and not pinned: `minimatch` GHSA-3924-r96c-gp9w (`>=11.0.6 <=11.0.9`, patched `>=11.0.10`) via `typescript-eslint`. `pnpm peers check`: 0 issues. | low (known, not pinned) | Revisit `minimatch` if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
+| 5 | Error messages | A bad stored filter payload is discarded. Nothing from the payload is logged or shown. Storage failures stay on the existing generic codes. | no finding | None. |
+| 6 | Attack surface | No new endpoint, redirect, or cache rule. The service worker is unchanged and still does not cache user data. The filter sheet is portaled, traps Tab, marks `#root` inert, and returns focus. The new localStorage key holds only allow-listed exclusion ids. | no finding | None. |
+
+## Security review: recipe filter fixes (issue #129)
+
+Reviewed against the same base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages, routes, network calls, or schema changes. CSP unchanged.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | Calorie text is still accepted only as 1–6 digits inside `parseKcalInput`, then clamped to 100–800 on blur or Enter. While the field is focused, the raw text stays in component state and is not written to storage or the DOM via `innerHTML`. Apply commits a field only when its text differs from the last committed number. Profile dislike tags are allow-listed before they change filter state. Clear cart takes ids of rows already in memory and drops only those cart rows; it does not parse a free-form query. New button and toast strings are locale text rendered as React children. | no finding | Keep the typing test that `350` stays `350` until blur or Enter. |
+| 2 | Secrets and personal data | A removed dislike is remembered only in the page session, not in a new storage key. The existing exclusion key is still the only persisted filter, and it still holds ingredient and allergen ids only. Hidden cart rows that survive a filtered clear stay in the device shopping list. No names, health values, or paths were added to docs. | no finding | None. |
+| 3 | Access control | Profile edits still flow into the session filter. Removing a chip does not write the profile and does not block a later profile save. Clear cart cannot remove a row the active sender filter is hiding. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. React Testing Library was already present. `pnpm audit --audit-level=moderate` reports no moderate or higher finding. One remaining low finding is pre-existing and not pinned: `minimatch` GHSA-3924-r96c-gp9w via `typescript-eslint`. | low (known, not pinned) | Revisit `minimatch` if a later `typescript-eslint` bump does not pull 11.0.10 or newer. |
+| 5 | Error messages | No new error path. A calorie value that is not an integer is restored to the last committed number on blur or Enter, with nothing logged. | no finding | None. |
+| 6 | Attack surface | Storage writes for exclusions happen in the click handlers, not inside a state updater. The session object is module memory and is gone on reload. No new endpoint, redirect, or cache rule. | no finding | None. |
+
+## Security review: profile exclusion reload (issue #129)
+
+Reviewed against the same base `main` `23de065749b1707fcf188321b7de0dbbd6ca8288`. No new packages, routes, network calls, or schema changes.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | The stored record is still JSON under `edovita.filters.exclusions.v1`, capped at 2 048 characters. `dismissed` accepts only the four profile dislike ids. Manual `tri` and `allergen` values still go through the allow-list. A forbidden key, a broken payload, or an over-long payload drops the key. Calories are not serialized. Profile tags are not written into the DOM as HTML. | no finding | Keep the reload tests for a removed dislike and for a manual allergen plus a changed profile. |
+| 2 | Secrets and personal data | The new field is a list of ingredient ids the user turned off. It is not health data, not a name, and not part of plan transfer, share, or QR. `wipeAll` still clears `edovita.*`. | no finding | None. |
+| 3 | Access control | Profile edits still only change this device's filter record. Removing a chip does not write the profile. The profile watch runs in the shell so a change is seen while Recipes is closed; it does not read any other store. | no finding | None. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. The known low `minimatch` GHSA-3924-r96c-gp9w via `typescript-eslint` is unchanged and not pinned. | low (known, not pinned) | None for this change. |
+| 5 | Error messages | A bad payload is discarded. Nothing from it is shown or logged. | no finding | None. |
+| 6 | Attack surface | The profile sync writes storage from an effect, not during render. No new endpoint, redirect, or cache rule. | no finding | None. |
 
 ## Security review: unblock CI (cross-spawn pin and gitleaks ignore)
 
