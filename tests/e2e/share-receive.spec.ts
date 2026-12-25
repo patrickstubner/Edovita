@@ -77,7 +77,10 @@ test.describe('receive a share in place', () => {
     await recv.goto(weekUrl);
     const pending = recv.getByTestId('receive-pending');
     await expect(pending).toBeVisible();
-    await expect(pending).toContainText('Kitchen');
+    await expect(pending).toContainText('Kitchen hat etwas mit dir geteilt.');
+    const pendingBox = await pending.boundingBox();
+    expect(pendingBox).not.toBeNull();
+    expect(pendingBox!.y).toBeLessThan(844);
     await expect(recv.getByTestId('receive-pending-unverified')).toContainText('nicht geprüft');
     await expect(recv).toHaveURL(/#\/$/);
     expect(recv.url()).not.toContain('import=');
@@ -133,6 +136,132 @@ test.describe('receive a share in place', () => {
     expect(csp).toEqual([]);
     expect(recvErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
+    await recipient.close();
+  });
+
+  test('opens an onboarded recipe or week share on the matching screen with a view-only card', async ({
+    page,
+    browser,
+  }) => {
+    const errors = watchConsole(page);
+    await page.goto('/#/rezept/oven_salmon');
+    await page.getByTestId('share-recipe-detail').click();
+    await page.getByTestId('share-label').fill('Kitchen');
+    await page.getByTestId('share-from').fill('Kitchen');
+    await page.getByTestId('share-submit').click();
+    await expect(page.getByTestId('share-done')).toBeVisible();
+    const recipeUrl =
+      (await page.getByTestId('share-sheet').getAttribute('data-share-url')) ?? '';
+    await page.getByTestId('share-done').click();
+
+    const today = localTodayIso();
+    await page.goto('/#/plan');
+    await page.getByTestId(`plan-add-${today}-dinner`).click();
+    await page.getByTestId('plan-pick-oven_salmon').click();
+    await page.getByTestId('plan-sheet-confirm').click();
+    await page.getByTestId('share-week').click();
+    await page.getByTestId('share-label').fill('Kitchen');
+    await page.getByTestId('share-from').fill('Kitchen');
+    await page.getByTestId('share-submit').click();
+    await expect(page.getByTestId('share-done')).toBeVisible();
+    const weekUrl =
+      (await page.getByTestId('share-sheet').getAttribute('data-share-url')) ?? '';
+
+    const recipient = await browser.newContext();
+    const recv = await recipient.newPage();
+    const recvErrors = watchConsole(recv);
+    await recv.goto('/');
+    await recv.getByTestId('home-onboarding-btn').click();
+    await recv.getByTestId('goal-option-lose').click();
+    await recv.getByTestId('onboarding-next-btn').click();
+    await recv.getByTestId('profile-name-input').fill('Sam');
+    await recv.getByTestId('height-input').fill('175');
+    await recv.getByTestId('height-input').press('Enter');
+    await recv.getByTestId('dob-day').fill('15');
+    await recv.getByTestId('dob-month').selectOption('5');
+    await recv.getByTestId('dob-year').fill('1990');
+    await recv.getByTestId('weight-input').fill('80');
+    await recv.getByTestId('weight-input').press('Enter');
+    await recv.getByTestId('sex-option-m').click();
+    await recv.getByTestId('onboarding-next-btn').click();
+    await recv.getByTestId('onboarding-next-btn').click();
+    await recv.getByTestId('onboarding-finish-btn').click();
+    await expect(recv.getByTestId('today-page')).toBeVisible();
+
+    await recv.goto(recipeUrl);
+    await expect(recv).toHaveURL(/#\/rezepte$/);
+    const recipeCard = recv.getByTestId('received-share-card');
+    await expect(recipeCard).toBeVisible();
+    await expect(recipeCard).toContainText('Von Kitchen geteilt');
+    await expect(recipeCard).toContainText('nicht geprüft');
+    await expect(recv.getByRole('dialog')).toHaveCount(0);
+
+    await recv.goto(weekUrl);
+    await expect(recv).toHaveURL(/#\/plan$/);
+    const planCard = recv.getByTestId('received-share-card');
+    await expect(planCard).toBeVisible();
+    await expect(planCard).toContainText('Von Kitchen geteilt');
+    await expect(planCard).not.toContainText('Von Kitchen · Nur Ansicht');
+    await expect(recv.getByTestId(`plan-shared-${today}`)).toContainText(
+      'Von Kitchen · Nur Ansicht',
+    );
+    await expect(recv.getByTestId(`plan-add-${today}-dinner`)).toBeVisible();
+    expect(errors).toEqual([]);
+    expect(recvErrors).toEqual([]);
+    await recipient.close();
+  });
+
+  test('toasts an older revision and keeps the newer stored share', async ({
+    page,
+    browser,
+  }) => {
+    await page.goto('/#/rezept/oven_salmon');
+    await page.getByTestId('share-recipe-detail').click();
+    await page.getByTestId('share-label').fill('Kitchen');
+    await page.getByTestId('share-from').fill('Kitchen');
+    await page.getByTestId('share-submit').click();
+    await expect(page.getByTestId('share-done')).toBeVisible();
+    const firstUrl =
+      (await page.getByTestId('share-sheet').getAttribute('data-share-url')) ?? '';
+    expect(readSharePayload(firstUrl).rev).toBe(1);
+    await page.getByTestId('share-done').click();
+
+    await page.getByTestId('share-recipe-detail').click();
+    await page.getByTestId('share-portions-inc').click();
+    await expect(page.getByTestId('share-submit')).toHaveText('Aktualisierung teilen');
+    await page.getByTestId('share-submit').click();
+    await expect(page.getByTestId('share-done')).toBeVisible();
+    const updateUrl =
+      (await page.getByTestId('share-sheet').getAttribute('data-share-url')) ?? '';
+    expect(readSharePayload(updateUrl).rev).toBe(2);
+
+    const recipient = await browser.newContext();
+    const recv = await recipient.newPage();
+    await recv.goto('/');
+    await recv.getByTestId('home-onboarding-btn').click();
+    await recv.getByTestId('goal-option-lose').click();
+    await recv.getByTestId('onboarding-next-btn').click();
+    await recv.getByTestId('profile-name-input').fill('Sam');
+    await recv.getByTestId('height-input').fill('175');
+    await recv.getByTestId('height-input').press('Enter');
+    await recv.getByTestId('dob-day').fill('15');
+    await recv.getByTestId('dob-month').selectOption('5');
+    await recv.getByTestId('dob-year').fill('1990');
+    await recv.getByTestId('weight-input').fill('80');
+    await recv.getByTestId('weight-input').press('Enter');
+    await recv.getByTestId('sex-option-m').click();
+    await recv.getByTestId('onboarding-next-btn').click();
+    await recv.getByTestId('onboarding-next-btn').click();
+    await recv.getByTestId('onboarding-finish-btn').click();
+    await expect(recv.getByTestId('today-page')).toBeVisible();
+
+    await recv.goto(updateUrl);
+    await expect(recv.getByTestId('received-share-card')).toBeVisible();
+    await recv.goto(firstUrl);
+    await expect(recv.getByTestId('toast')).toContainText('neuere Fassung');
+    await expect(recv.getByTestId('received-share-card')).toContainText(
+      'Von Kitchen geteilt',
+    );
     await recipient.close();
   });
 

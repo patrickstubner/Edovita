@@ -36,6 +36,12 @@ function recipePayload(rev = 1, from?: string, id = 'oven_salmon'): SharePayload
   };
 }
 
+function localTodayIso(): string {
+  const now = new Date();
+  const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 function dayPayload(): SharePayload {
   return {
     v: 1,
@@ -43,7 +49,7 @@ function dayPayload(): SharePayload {
     sid: 'sdayrecv01',
     rev: 1,
     from: 'Kitchen',
-    date: '2026-12-01',
+    date: localTodayIso(),
     items: [{ s: 'dinner', r: 'oven_salmon', p: 2 }],
   };
 }
@@ -91,6 +97,9 @@ describe('receive a share in place', () => {
     expect(app).toHaveAttribute('data-received-sid', SID);
     expect(app).toHaveAttribute('data-received-sender-only', 'true');
     expect(app?.getAttribute('data-received-from')).toBeNull();
+    expect(await screen.findByTestId('received-share-card')).toHaveTextContent(
+      'Von Kitchen geteilt',
+    );
     expect(screen.queryByText(/geprüft und bestätigt|verified sender/i)).toBeNull();
     const stored = await storage.receivedShares.get();
     expect(stored.entries).toHaveLength(1);
@@ -111,6 +120,15 @@ describe('receive a share in place', () => {
       expect(window.location.hash).toBe('#/plan');
     });
     expect(document.getElementById('app')).toHaveAttribute('data-received-screen', 'plan');
+    expect(await screen.findByTestId('received-share-card')).toHaveTextContent(
+      'Von Kitchen geteilt',
+    );
+    expect(screen.getByTestId('received-share-card')).not.toHaveTextContent(
+      'From Kitchen',
+    );
+    expect(await screen.findByTestId(`plan-shared-${localTodayIso()}`)).toHaveTextContent(
+      'Von Kitchen · Nur Ansicht',
+    );
     expect(await storage.plan.get()).toEqual(planBefore);
     expect(await storage.shopping.list()).toEqual([]);
   });
@@ -119,7 +137,10 @@ describe('receive a share in place', () => {
     const storage = createMemoryStorage();
     await openShare(fragmentOf(recipePayload(1, 'Kitchen')), storage);
 
-    expect(await screen.findByTestId('receive-pending')).toHaveTextContent('Von Kitchen');
+    expect(await screen.findByTestId('receive-pending')).toHaveTextContent(
+      'Kitchen hat etwas mit dir geteilt.',
+    );
+    expect(screen.getByTestId('receive-pending')).not.toHaveTextContent('Von Kitchen hat');
     expect(screen.getByTestId('receive-pending-unverified')).toHaveTextContent('nicht geprüft');
     await waitFor(() => {
       expect(window.location.hash).toBe('#/');
@@ -182,6 +203,35 @@ describe('receive a share in place', () => {
     }
     expect(doc.entries).toHaveLength(RECEIVED_MAX);
     expect(doc.entries.some((entry) => entry.sid === SID)).toBe(false);
+  });
+
+  it('uses the anonymous notice when the link has no sender name', async () => {
+    const storage = createMemoryStorage();
+    await openShare(fragmentOf(recipePayload()), storage);
+    expect(await screen.findByTestId('receive-pending')).toHaveTextContent(
+      'Jemand hat etwas mit dir geteilt.',
+    );
+    expect(screen.getByTestId('receive-pending')).not.toHaveTextContent('Von ');
+  });
+
+  it('clears the share intent after leaving the landing screen', async () => {
+    const storage = createMemoryStorage();
+    await storage.profile.set(COMPLETE_PROFILE);
+    await openShare(fragmentOf(recipePayload(1, 'Kitchen')), storage);
+    await waitFor(() => {
+      expect(window.location.hash).toBe('#/rezepte');
+    });
+    expect(document.getElementById('app')).toHaveAttribute(
+      'data-received-sid',
+      SID,
+    );
+    window.location.hash = '#/plan';
+    await waitFor(() => {
+      expect(document.getElementById('app')).not.toHaveAttribute(
+        'data-received-sid',
+      );
+    });
+    expect(await screen.findByTestId('plan-make-shop-btn')).toBeVisible();
   });
 
   it('rejects an invalid or unknown link and writes nothing', async () => {

@@ -101,10 +101,7 @@ export interface PlanRepository {
   clear(): Promise<void>;
 }
 
-/**
- * Device-only share history (E15c). Not part of plan transfer or full backup export.
- * `rxRecord` is for the receive UI to call on confirm.
- */
+/** Device-only received shares. Omitted from backup export and plan transfer. */
 export interface ReceivedShareRepository {
   /** Sanitized document. Tampered or unreadable data becomes an empty document. */
   get(): Promise<ReceivedDocument>;
@@ -121,6 +118,10 @@ export interface ReceivedShareRepository {
   clear(): Promise<void>;
 }
 
+/**
+ * Device-only share history (E15c). Not part of plan transfer or full backup export.
+ * `rxRecord` is for the receive UI to call on confirm.
+ */
 export interface ShareHistoryRepository {
   /** Sanitized store. Tampered or unreadable data becomes an empty store. */
   get(): Promise<ShareHistoryStore>;

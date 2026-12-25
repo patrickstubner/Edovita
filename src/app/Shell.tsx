@@ -160,6 +160,23 @@ export function Shell() {
     }
   }, [location.pathname]);
 
+  const receivedIntent = receivedCtx?.intent ?? null;
+  const clearReceivedIntent = receivedCtx?.clearIntent;
+  useEffect(() => {
+    if (!receivedIntent || !clearReceivedIntent) {
+      return;
+    }
+    const path = location.pathname;
+    if (
+      path === '/geteilt' ||
+      path === '/' ||
+      path === `/${receivedIntent.screen}`
+    ) {
+      return;
+    }
+    clearReceivedIntent();
+  }, [clearReceivedIntent, location.pathname, receivedIntent]);
+
   const hideTabBar = isOnboardingPath(location.pathname);
   const showSecondLang = showsSecondLangSwitcher(location.pathname);
   const activeNavTab = resolveActiveNavTab(location.pathname);

@@ -10,6 +10,7 @@ import {
   FilterChipBar,
   Icon,
   PlanSheet,
+  ReceivedShareCard,
   Screen,
   SenderFilterSheet,
   ShareSheet,
@@ -28,7 +29,9 @@ import {
   parseIsoDateLocal,
   planPickerDates,
   recipeFitsPlanSlot,
+  mergeSharedPlanDays,
   sharedPlanDaysFromHistory,
+  sharedPlanDaysFromReceived,
   asRecipeId,
   emptyFilterState,
   senderGroups,
@@ -45,6 +48,7 @@ import {
   usePlan,
   usePlanInfiniteList,
   usePlanShopping,
+  useReceivedShares,
   useShareHistory,
   useTodayDate,
   useTodayEnergy,
@@ -105,6 +109,10 @@ export function PlanPage() {
   );
 
   const { store: shareStore } = useShareHistory();
+  const { doc: receivedDoc } = useReceivedShares();
+  const receivedPlans = receivedDoc.entries.filter(
+    (entry) => entry.value.kind === 'day' || entry.value.kind === 'week',
+  );
   const [senderName, setSenderName] = useState<string | null>(null);
   const [senderPaused, setSenderPaused] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -232,7 +240,7 @@ export function PlanPage() {
       portions: 2,
       variant: 'original',
     });
-  }, []);
+  }, [setSheet]);
 
   const handleOpenSwap = useCallback((item: PlanItem) => {
     setSheet({
@@ -245,7 +253,7 @@ export function PlanPage() {
       variant:
         item.variant === 'anti_inflammatory' ? 'anti_inflammatory' : 'original',
     });
-  }, []);
+  }, [setSheet]);
 
   const handlePickRecipe = useCallback((recipeId: RecipeId) => {
     const rec = getRecipe(recipeId);
@@ -262,7 +270,7 @@ export function PlanPage() {
         variant: adaptable ? prev.variant : 'original',
       };
     });
-  }, []);
+  }, [setSheet]);
 
   const handleConfirmSheet = useCallback(() => {
     if (!sheet || !sheet.recipeId) {
@@ -283,7 +291,7 @@ export function PlanPage() {
     void syncUpsertPlanItem(nextItem).then(() => {
       showToast(t('recipe.addplan.toast'));
     });
-  }, [sheet, showToast, syncUpsertPlanItem, t]);
+  }, [setSheet, sheet, showToast, syncUpsertPlanItem, t]);
 
   const planGroups = useMemo(() => senderGroups(shareStore), [shareStore]);
   const planSenders = useMemo(
@@ -302,16 +310,18 @@ export function PlanPage() {
   const visiblePlanCount = plan.items.filter(itemVisible).length;
   const filterHidPlan =
     senderRecipes !== null && plan.items.length > 0 && visiblePlanCount === 0;
-  const sharedDays = useMemo(
-    () =>
-      sharedPlanDaysFromHistory(
-        shareStore,
+  const sharedDays = useMemo(() => {
+    const sender = senderName !== null && !senderPaused ? senderName : null;
+    return mergeSharedPlanDays(
+      sharedPlanDaysFromHistory(shareStore, knownRecipeIds, undefined, sender),
+      sharedPlanDaysFromReceived(
+        receivedDoc.entries,
         knownRecipeIds,
         undefined,
-        senderName !== null && !senderPaused ? senderName : null,
+        sender,
       ),
-    [knownRecipeIds, senderName, senderPaused, shareStore],
-  );
+    );
+  }, [knownRecipeIds, receivedDoc.entries, senderName, senderPaused, shareStore]);
   const sharedByDate = useMemo(() => {
     const map = new Map<string, (typeof sharedDays)[number]>();
     for (const day of sharedDays) {
@@ -377,6 +387,15 @@ export function PlanPage() {
       }
     >
       <div className="edo-stack">
+        {receivedPlans.map((entry) => (
+          <ReceivedShareCard
+            key={entry.sid}
+            sid={entry.sid}
+            from={entry.value.from ?? ''}
+            lines={[]}
+            t={t}
+          />
+        ))}
         <FilterChipBar
           chips={planChips}
           openLabel={filterOpenLabel(t, planChips.filter((chip) => !chip.paused).length)}

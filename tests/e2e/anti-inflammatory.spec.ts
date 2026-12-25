@@ -246,18 +246,14 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     await expect(page.getByTestId('shop-row-jasmine_rice__g')).toHaveCount(0);
     await expect(page.getByTestId('shop-row-sugar__g')).toHaveCount(0);
 
-    // Open the shared URL as recipient -> adapted label & adapted ingredients
+    // Open the shared URL as recipient. The share is stored. The shopping list is not rewritten.
     const adaptedFragment = shareUrl.slice(shareUrl.indexOf(marker));
     await page.goto(`/${adaptedFragment}`);
-    const rxBadge = page.getByTestId('receive-meal-variant').first();
-    await expect(rxBadge).toBeVisible();
-    await expect(rxBadge).toHaveAttribute('data-variant', 'anti_inflammatory');
-    await expect(rxBadge).toContainText('Entzündungshemmend (angepasst)');
-    await expect(page.locator('[data-food="brown_rice"]')).toHaveCount(1);
-    await expect(page.locator('[data-food="jasmine_rice"]')).toHaveCount(0);
-    await expect(page.locator('[data-food="sugar"]')).toHaveCount(0);
+    await expect(page.getByTestId('receive-pending')).toBeVisible();
+    await page.goto('/#/einkauf');
+    await expect(page.getByTestId('shop-row-brown_rice__g')).toBeVisible();
 
-    // Open a legacy share without variant -> treated as original
+    // Open a legacy share without variant. It is stored and does not change the list.
     const legacyPayload = JSON.stringify({
       v: 1,
       kind: 'recipe',
@@ -268,13 +264,9 @@ test.describe('Anti-inflammatory diet feature (badges, filter, detail switch, di
     });
     const legacyFragment = `${marker}${Buffer.from(legacyPayload, 'utf8').toString('base64url')}`;
     await page.goto(`/${legacyFragment}`);
-    const legacyBadge = page.getByTestId('receive-meal-variant').first();
-    await expect(legacyBadge).toBeVisible();
-    await expect(legacyBadge).toHaveAttribute('data-variant', 'original');
-    await expect(legacyBadge).toContainText('Original');
-    await expect(page.locator('[data-food="jasmine_rice"]')).toHaveCount(1);
-    await expect(page.locator('[data-food="sugar"]')).toHaveCount(1);
-    await expect(page.locator('[data-food="brown_rice"]')).toHaveCount(0);
+    await expect(page.getByTestId('receive-pending')).toBeVisible();
+    await page.goto('/#/einkauf');
+    await expect(page.getByTestId('shop-row-jasmine_rice__g')).toHaveCount(0);
 
     expect(consoleErrors).toEqual([]);
   });

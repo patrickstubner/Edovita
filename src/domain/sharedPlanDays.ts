@@ -8,6 +8,8 @@ import {
   isValidIsoDate,
   planDateBounds,
 } from './plan.ts';
+import { resolveShareImport } from './parseShareImport.ts';
+import type { ReceivedEntry } from './receivedShare.ts';
 import {
   sanitizeStore,
   type ShareHistoryStore,
@@ -96,4 +98,115 @@ export function sharedPlanDaysFromHistory(
         meals,
       })),
     }));
+}
+
+function groupSharedMeals(
+  rows: readonly { from: string; meal: SharedPlanMeal }[],
+): SharedPlanDay[] {
+  const byDate = new Map<string, Map<string, SharedPlanMeal[]>>();
+  for (const row of rows) {
+    let senders = byDate.get(row.meal.date);
+    if (!senders) {
+      senders = new Map();
+      byDate.set(row.meal.date, senders);
+    }
+    const list = senders.get(row.from) ?? [];
+    list.push(row.meal);
+    senders.set(row.from, list);
+  }
+  return [...byDate.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([date, senders]) => ({
+      date,
+      senders: [...senders.entries()].map(([from, meals]) => ({
+        from,
+        meals,
+      })),
+    }));
+}
+
+/**
+ * View-only day and week meals from shares stored on this device.
+ * Recipe shares are not plan rows. A sid already shown from the receive log
+ * is skipped by `mergeSharedPlanDays`.
+ */
+export function sharedPlanDaysFromReceived(
+  entries: readonly ReceivedEntry[],
+  knownRecipeIds: ReadonlySet<string>,
+  now: Date = new Date(),
+  senderFilter: string | null = null,
+): SharedPlanDay[] {
+  const { minDate, maxDate } = planDateBounds(now);
+  const rows: { from: string; meal: SharedPlanMeal }[] = [];
+  for (const entry of entries) {
+    if (entry.value.kind !== 'day' && entry.value.kind !== 'week') {
+      continue;
+    }
+    const from = entry.value.from ?? '';
+    if (senderFilter !== null && from !== senderFilter) {
+      continue;
+    }
+    const resolved = resolveShareImport(entry.value, (recipeId) =>
+      knownRecipeIds.has(recipeId),
+    );
+    for (const meal of resolved.meals) {
+      if (
+        meal.date === null ||
+        !isValidIsoDate(meal.date) ||
+        meal.date < minDate ||
+        meal.date > maxDate ||
+        !isPlanSlot(meal.s)
+      ) {
+        continue;
+      }
+      rows.push({
+        from,
+        meal: {
+          date: meal.date,
+          slot: meal.s,
+          recipeId: meal.r,
+          portions: meal.p,
+          sid: entry.sid,
+          ...(meal.variant === 'anti_inflammatory'
+            ? { variant: 'anti_inflammatory' as const }
+            : {}),
+        },
+      });
+    }
+  }
+  return groupSharedMeals(rows);
+}
+
+/** Receive-log days first. A received sid already in that log is not added again. */
+export function mergeSharedPlanDays(
+  fromHistory: readonly SharedPlanDay[],
+  fromReceived: readonly SharedPlanDay[],
+): SharedPlanDay[] {
+  const seen = new Set<string>();
+  for (const day of fromHistory) {
+    for (const block of day.senders) {
+      for (const meal of block.meals) {
+        seen.add(meal.sid);
+      }
+    }
+  }
+  const extra = fromReceived
+    .map((day) => ({
+      date: day.date,
+      senders: day.senders
+        .map((block) => ({
+          from: block.from,
+          meals: block.meals.filter((meal) => !seen.has(meal.sid)),
+        }))
+        .filter((block) => block.meals.length > 0),
+    }))
+    .filter((day) => day.senders.length > 0);
+  const byDate = new Map<string, SharedPlanSenderBlock[]>();
+  for (const day of [...fromHistory, ...extra]) {
+    const current = byDate.get(day.date) ?? [];
+    byDate.set(day.date, [...current, ...day.senders]);
+  }
+  return [...byDate.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([date, senders]) => ({ date, senders }));
 }

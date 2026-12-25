@@ -37,6 +37,8 @@ export interface ReceivedShareContextValue {
   readonly accept: (token: string, now: number) => Promise<ReceivedAcceptResult>;
   readonly openPending: () => Promise<ReceivedEntry | null>;
   readonly showNotice: (status: ReceivedUpsertStatus) => void;
+  /** Drops the one-shot landing intent after the destination screen has used it. */
+  readonly clearIntent: () => void;
 }
 
 export const ReceivedShareContext = createContext<ReceivedShareContextValue | null>(null);
@@ -126,6 +128,10 @@ export function ReceivedShareProvider({
     setError(null);
   }, []);
 
+  const clearIntent = useCallback(() => {
+    setIntent(null);
+  }, []);
+
   const showNotice = useCallback((status: ReceivedUpsertStatus) => {
     const key = status === 'older' ? 'recv.older' : status === 'updated' ? 'recv.updated' : null;
     setNoticeKey(key);
@@ -185,8 +191,20 @@ export function ReceivedShareProvider({
       accept,
       openPending,
       showNotice,
+      clearIntent,
     }),
-    [accept, clearError, doc, error, intent, loading, noticeKey, openPending, showNotice],
+    [
+      accept,
+      clearError,
+      clearIntent,
+      doc,
+      error,
+      intent,
+      loading,
+      noticeKey,
+      openPending,
+      showNotice,
+    ],
   );
 
   return (

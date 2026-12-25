@@ -36,11 +36,7 @@ export function HomePage() {
   const pending = doc.landingSid
     ? doc.entries.find((entry) => entry.sid === doc.landingSid)
     : undefined;
-  const pendingFrom = pending
-    ? pending.value.from
-      ? t('sh.rx.from', { name: pending.value.from })
-      : t('recv.from.unknown')
-    : '';
+  const pendingName = pending?.value.from?.trim() ?? '';
 
   if (!loading && profile.onboardingComplete) {
     if (receivedLoading || pending || (isHoldingHomeRedirect() && intent)) {
@@ -94,6 +90,24 @@ export function HomePage() {
       actionsLabel={t('start.actions_label')}
     >
       <div className="edo-stack">
+        {pending ? (
+          <section
+            className="edo-card edo-card-mint edo-stack-sm"
+            aria-labelledby="receive-pending-title"
+            data-testid="receive-pending"
+          >
+            <h2 id="receive-pending-title">
+              {pendingName
+                ? t('recv.pending.title', { name: pendingName })
+                : t('recv.pending.anon')}
+            </h2>
+            <p>{t('recv.pending.text')}</p>
+            <p className="edo-cap" data-testid="receive-pending-unverified">
+              {t('sh.rx.unverified')}
+            </p>
+          </section>
+        ) : null}
+
         <div className="edo-logo-wrap">
           <img
             src={logoSrc}
@@ -153,20 +167,6 @@ export function HomePage() {
             </li>
           </ul>
         </section>
-
-        {pending ? (
-          <section
-            className="edo-card edo-card-mint edo-stack-sm"
-            aria-labelledby="receive-pending-title"
-            data-testid="receive-pending"
-          >
-            <h2 id="receive-pending-title">{t('recv.pending.title', { from: pendingFrom })}</h2>
-            <p>{t('recv.pending.text')}</p>
-            <p className="edo-cap" data-testid="receive-pending-unverified">
-              {t('sh.rx.unverified')}
-            </p>
-          </section>
-        ) : null}
 
         <section
           className="edo-card edo-stack-sm"

@@ -363,7 +363,9 @@ export {
   type SharePlanRow,
 } from './shareCompose.ts';
 export {
+  mergeSharedPlanDays,
   sharedPlanDaysFromHistory,
+  sharedPlanDaysFromReceived,
   type SharedPlanDay,
   type SharedPlanMeal,
   type SharedPlanSenderBlock,
