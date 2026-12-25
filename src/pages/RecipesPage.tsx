@@ -14,12 +14,13 @@ import {
   RecipeFilterSheet,
   ReceivedShareCard,
   Screen,
+  SharedLinkBanner,
   ShareSheet,
   Toast,
   type RecipePaletteTone,
 } from '../components/index.ts';
 import {
-  senderGroups,
+  senderGroupsWithReceived,
   senderNamesFor,
   type RecipeFilterState,
   type RecipeId,
@@ -34,6 +35,7 @@ import {
   useReceivedShares,
   useRecipeListScroll,
   useRecipes,
+  useShareLanding,
   useShareHistory,
   useTodayEnergy,
 } from '../hooks/index.ts';
@@ -43,6 +45,7 @@ import {
   displayFilterChips,
   filterOpenLabel,
   getCuisineLabelKey,
+  senderChipLabel,
 } from '../i18n/index.ts';
 
 interface RecipesToastState {
@@ -94,6 +97,13 @@ export function RecipesPage() {
   const filters = useRecipeFilters(profile.excludedPreferences, profileLoading);
   const { senderName, senderPaused, setSenderFilter, toggleSenderPaused } =
     filters;
+  const applyLandingSender = useCallback(
+    (name: string) => {
+      setSenderFilter(name, false);
+    },
+    [setSenderFilter],
+  );
+  const landing = useShareLanding('rezepte', senderName, applyLandingSender);
   const [aiInfoOpen, setAiInfoOpen] = useState(false);
   const [toast, setToast] = useState<RecipesToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -111,12 +121,12 @@ export function RecipesPage() {
   const { bodyRef, handleBodyScroll, saveNow } = useRecipeListScroll(filterKey);
 
   const senderList = useMemo(() => {
-    const groups = senderGroups(shareStore);
+    const groups = senderGroupsWithReceived(shareStore, receivedDoc.entries);
     return {
       groups,
       names: senderNamesFor(groups, 'recipes'),
     };
-  }, [shareStore]);
+  }, [receivedDoc.entries, shareStore]);
   const senderRecipes = useMemo(() => {
     if (senderName === null || senderPaused) {
       return null;
@@ -301,22 +311,6 @@ export function RecipesPage() {
       actionsLabel={t('rezepte.actions_label')}
     >
       <div className="edo-stack">
-        {receivedRecipes.map((entry) => {
-          const value = entry.value;
-          if (value.kind !== 'recipe') {
-            return null;
-          }
-          const title = getRecipeTitle(value.r, lang) ?? value.r;
-          return (
-            <ReceivedShareCard
-              key={entry.sid}
-              sid={entry.sid}
-              from={value.from ?? ''}
-              lines={[`${title} · ${t('sh.plan.portions', { n: value.p })}`]}
-              t={t}
-            />
-          );
-        })}
         <FilterChipBar
           chips={chips}
           openLabel={filterOpenLabel(t, activeFilters)}
@@ -333,11 +327,44 @@ export function RecipesPage() {
           onRemove={(key) => {
             if (key === 'from') {
               setSenderFilter(null, false);
+              landing.dismiss();
               return;
             }
             filters.remove(key);
           }}
         />
+        {landing.visible ? (
+          <SharedLinkBanner
+            screen="rezepte"
+            paused={senderPaused}
+            senderLabel={senderChipLabel(t, landing.from)}
+            t={t}
+          />
+        ) : null}
+        {receivedRecipes.map((entry) => {
+          const value = entry.value;
+          if (value.kind !== 'recipe') {
+            return null;
+          }
+          if (
+            senderName !== null &&
+            !senderPaused &&
+            (value.from ?? '') !== senderName
+          ) {
+            return null;
+          }
+          const title = getRecipeTitle(value.r, lang) ?? value.r;
+          return (
+            <ReceivedShareCard
+              key={entry.sid}
+              sid={entry.sid}
+              from={value.from ?? ''}
+              lines={[`${title} · ${t('sh.plan.portions', { n: value.p })}`]}
+              t={t}
+              hideUnverified={landing.visible}
+            />
+          );
+        })}
 
         <div className="edo-stack" data-testid="recipe-list">
           {items.length > 0 ? (
@@ -427,6 +454,7 @@ export function RecipesPage() {
                 className="edo-btn edo-btn-secondary"
                 onClick={() => {
                   filters.reset();
+                  landing.dismiss();
                 }}
               >
                 {t('ef.none.reset')}
@@ -457,6 +485,9 @@ export function RecipesPage() {
         onApply={(next, name, paused) => {
           filters.apply(next);
           setSenderFilter(name, paused);
+          if (name === null) {
+            landing.dismiss();
+          }
         }}
         onClose={() => filters.setOpen(false)}
       />

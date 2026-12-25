@@ -1,5 +1,9 @@
 # ARCHITECTURE.md – Edovita
 
+## Shared-link banner (issue #130)
+
+Against base `main` `b56243010d04fe6cb6517b6c0e4ef88988912b93`. After `#/geteilt` opens Recipes, Plan, or the shopping list, `useShareLanding` applies the sender chip from `SenderFilterIntent`. `SharedLinkBanner` shows the active or paused landing copy, a QR or pause icon, and the existing `sh.rx.unverified` line. Removing the chip hides the banner. `ReceivedShareCard` stays view-only and omits the unverified line while the banner is on screen. Sender groups include stored received shares so the chip exists before confirm. List payloads are accepted for receive-in-place only; the shopping list is not written. No new packages.
+
 ## In-place receive (issue #128)
 
 Against base `main` `ebc4d61f04fe38d30485eb5b32dbc6bd19046e4b`. Opening `#/geteilt#import=` validates the payload with `parseShareImport`, stores the token in device-only Dexie `receivedShares` (schema v7, cap 30, re-validated on every load), and strips the payload with `history.replaceState`. A newer revision replaces that share id. An equal revision leaves the token in place. An older revision is ignored and toasted. Recipe links open `#/rezepte`. Day and week links open `#/plan`. If onboarding is not finished, the share survives and the start screen shows the pending notice above the logo. Recipes and Plan show a view-only card (`Von {name} geteilt`, with an anonymous fallback). On Plan, day and week meals use the existing `plan.shared.from` rows from issue `#133`. The card does not repeat those rows. Nothing is written into the meal plan or the shopping list. The landing intent is cleared after the user leaves the destination screen. The store is omitted from `exportAll`, plan transfer, shopping share, QR, and `localStorage`. `wipeAll` clears 9 tables. No new packages.

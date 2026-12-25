@@ -14,6 +14,7 @@ export {
 export { useProfile, type UseProfileResult } from './useProfile.ts';
 export { useRatings } from './useRatings.ts';
 export { useReceivedShares } from './useReceivedShares.ts';
+export { useShareLanding } from './useShareLanding.ts';
 export { useRecipe, type UseRecipeResult } from './useRecipe.ts';
 export {
   useRecipes,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { getRecipe } from '../catalog/index.ts';
+import { getFood, getRecipe } from '../catalog/index.ts';
 import { Icon, Screen } from '../components/index.ts';
 import {
   SHARE_IMPORT_ROUTE,
@@ -25,6 +25,10 @@ export function resetPendingShareHash(): void {
 
 function isKnownRecipe(id: string): boolean {
   return getRecipe(id) !== undefined;
+}
+
+function isKnownFood(id: string): boolean {
+  return getFood(id) !== undefined;
 }
 
 /**
@@ -75,7 +79,7 @@ export function ShareReceivePage() {
       queueMicrotask(() => setRejected(parsed.error));
       return;
     }
-    if (!receivedPayloadUsable(parsed.value, isKnownRecipe)) {
+    if (!receivedPayloadUsable(parsed.value, isKnownRecipe, isKnownFood)) {
       pendingShareHash = null;
       queueMicrotask(() => setRejected('id'));
       return;

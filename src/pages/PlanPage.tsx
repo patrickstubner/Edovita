@@ -12,6 +12,7 @@ import {
   PlanSheet,
   ReceivedShareCard,
   Screen,
+  SharedLinkBanner,
   SenderFilterSheet,
   ShareSheet,
   Toast,
@@ -34,7 +35,7 @@ import {
   sharedPlanDaysFromReceived,
   asRecipeId,
   emptyFilterState,
-  senderGroups,
+  senderGroupsWithReceived,
   senderNamesFor,
   type PlanItem,
   type PlanSlot,
@@ -50,6 +51,7 @@ import {
   usePlanShopping,
   useReceivedShares,
   useShareHistory,
+  useShareLanding,
   useTodayDate,
   useTodayEnergy,
 } from '../hooks/index.ts';
@@ -58,6 +60,7 @@ import {
   MEAL_SHORT_LABEL_KEYS,
   displayFilterChips,
   filterOpenLabel,
+  senderChipLabel,
 } from '../i18n/index.ts';
 import { dayPlanNutrition, nutrientsForServings } from '../nutrition/index.ts';
 import { PlanAdaptSection } from './PlanAdaptSection.tsx';
@@ -115,6 +118,11 @@ export function PlanPage() {
   );
   const [senderName, setSenderName] = useState<string | null>(null);
   const [senderPaused, setSenderPaused] = useState(false);
+  const applyLandingSender = useCallback((name: string) => {
+    setSenderName(name);
+    setSenderPaused(false);
+  }, [setSenderName, setSenderPaused]);
+  const landing = useShareLanding('plan', senderName, applyLandingSender);
   const [filterOpen, setFilterOpen] = useState(false);
   const [sheet, setSheet] = useState<PlanSheetState | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(() =>
@@ -293,7 +301,10 @@ export function PlanPage() {
     });
   }, [setSheet, sheet, showToast, syncUpsertPlanItem, t]);
 
-  const planGroups = useMemo(() => senderGroups(shareStore), [shareStore]);
+  const planGroups = useMemo(
+    () => senderGroupsWithReceived(shareStore, receivedDoc.entries),
+    [receivedDoc.entries, shareStore],
+  );
   const planSenders = useMemo(
     () => senderNamesFor(planGroups, 'plan'),
     [planGroups],
@@ -387,15 +398,6 @@ export function PlanPage() {
       }
     >
       <div className="edo-stack">
-        {receivedPlans.map((entry) => (
-          <ReceivedShareCard
-            key={entry.sid}
-            sid={entry.sid}
-            from={entry.value.from ?? ''}
-            lines={[]}
-            t={t}
-          />
-        ))}
         <FilterChipBar
           chips={planChips}
           openLabel={filterOpenLabel(t, planChips.filter((chip) => !chip.paused).length)}
@@ -406,11 +408,41 @@ export function PlanPage() {
           onRemove={() => {
             setSenderName(null);
             setSenderPaused(false);
+            landing.dismiss();
           }}
         />
+        {landing.visible ? (
+          <SharedLinkBanner
+            screen="plan"
+            paused={senderPaused}
+            senderLabel={senderChipLabel(t, landing.from)}
+            t={t}
+          />
+        ) : null}
+        {receivedPlans.map((entry) => {
+          if (
+            senderName !== null &&
+            !senderPaused &&
+            (entry.value.from ?? '') !== senderName
+          ) {
+            return null;
+          }
+          return (
+            <ReceivedShareCard
+              key={entry.sid}
+              sid={entry.sid}
+              from={entry.value.from ?? ''}
+              lines={[]}
+              t={t}
+              hideUnverified={landing.visible}
+            />
+          );
+        })}
         {senderName !== null && !senderPaused ? (
           <p className="edo-cap" role="status" data-testid="plan-filter-note">
-            {t('e.filter.plan.note', { name: senderName })}
+            {t('e.filter.plan.note', {
+              name: senderName || t('e.from.unknown'),
+            })}
           </p>
         ) : null}
         {filterHidPlan && senderName ? (
@@ -419,7 +451,11 @@ export function PlanPage() {
             role="status"
             data-testid="plan-filter-empty"
           >
-            <h2>{t('e.filter.plan.empty', { name: senderName })}</h2>
+            <h2>
+              {t('e.filter.plan.empty', {
+                name: senderName || t('e.from.unknown'),
+              })}
+            </h2>
           </section>
         ) : null}
         <PlanAdaptSection />
@@ -752,6 +788,9 @@ export function PlanPage() {
         onSelect={(name) => {
           setSenderName(name);
           setSenderPaused(false);
+          if (name === null) {
+            landing.dismiss();
+          }
         }}
         onClose={() => setFilterOpen(false)}
       />

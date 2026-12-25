@@ -1,4 +1,4 @@
-import type { FilterTranslate } from '../i18n/index.ts';
+import { senderChipLabel, type FilterTranslate } from '../i18n/index.ts';
 import { FilterDialog } from './FilterDialog.tsx';
 
 export interface SenderFilterSheetProps {
@@ -58,7 +58,7 @@ export function SenderFilterSheet({
                 data-testid={`${testId}-sender`}
                 onClick={() => onSelect(on ? null : name)}
               >
-                <bdi>{t('e.from', { name })}</bdi>
+                <bdi>{senderChipLabel(t, name)}</bdi>
               </button>
             );
           })}

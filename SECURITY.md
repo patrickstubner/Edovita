@@ -21,6 +21,19 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review: shared-link banner (issue #130)
+
+Reviewed against base `main` `b56243010d04fe6cb6517b6c0e4ef88988912b93`. No new dependencies. No new network calls. CSP unchanged. The banner and sender chip render names as React text. The unverified-name line stays on the banner. List payloads are allow-listed (`i`, `a`, `u`) and do not write the shopping list.
+
+| # | Check | Finding | Severity | Action |
+|---|---|---|---|---|
+| 1 | Input validation and injection | List shares validate food id format against `FOOD_ID_RE`. Acceptance requires at least one known catalog ingredient. Units stay `g`/`ml`/`pc`, amounts are capped, and a list has at most 40 lines. Full shopping-list take-over follows in `#132`. Names stay React text. No `innerHTML`. | no finding | Keep list validation on the share codec. |
+| 2 | Secrets and personal data | The banner shows the unverified-name hint. Received shares stay device-only. | no finding | Do not treat the display name as checked. |
+| 3 | Access control | Opening a list link does not write shopping rows. | no finding | Keep confirm-before-write for lists. |
+| 4 | Dependencies | `package.json` and the lockfile are unchanged. | no finding | None. |
+| 5 | Error messages | Invalid list links still use fixed `sh.rx.err` codes. | no finding | None. |
+| 6 | Attack surface | No new endpoint or cache rule. Dexie stays schema v7. | no finding | None. |
+
 ## Security review: receive shares in place (issue #128)
 
 Reviewed against base `main` `ebc4d61f04fe38d30485eb5b32dbc6bd19046e4b`. No new dependencies. No new network calls. CSP unchanged. `#/geteilt` stores a validated share token on the device and does not write the meal plan or the shopping list. Sender names stay unverified React text on the start notice and on the view-only cards.

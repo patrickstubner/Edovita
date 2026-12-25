@@ -717,6 +717,47 @@ describe('shareTargetKey and shareContentHash', () => {
   });
 });
 
+describe('list share codec', () => {
+  const list = {
+    v: 1 as const,
+    kind: 'list' as const,
+    sid: SID,
+    rev: 1,
+    from: 'Kitchen',
+    items: [{ i: 'potato', a: 500, u: 'g' as const }],
+  };
+
+  it('round-trips a catalog list and rejects bad lines', () => {
+    const encoded = encodeShareImport(list);
+    expect(encoded.ok).toBe(true);
+    if (!encoded.ok) {
+      return;
+    }
+    const parsed = parseShareImport(encoded.value.fragment);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.kind).toBe('list');
+    }
+    expect(resolveShareImport(list, () => true).meals).toEqual([]);
+    assertCode(fragmentOf({ ...list, items: [] }), 'count');
+    assertCode(
+      fragmentOf({ ...list, items: [{ i: 'potato', a: 500, u: 'tbsp' }] }),
+      'schema',
+    );
+    assertCode(
+      fragmentOf({
+        ...list,
+        items: [
+          { i: 'potato', a: 500, u: 'g' },
+          { i: 'potato', a: 200, u: 'g' },
+        ],
+      }),
+      'schema',
+    );
+    assertCode(fragmentOf({ ...list, items: [{ i: 'Potato', a: 1, u: 'g' }] }), 'id');
+  });
+});
+
 describe('payload type guard', () => {
   it('narrows a parsed payload', () => {
     const parsed = parseShareImport(fragmentOf(recipe()));

@@ -106,7 +106,10 @@ export {
   type ShareEncoded,
   type ShareImportError,
   type ShareKind,
+  type ShareListItem,
+  type ShareListPayload,
   type SharePayload,
+  type ShareReceiveKind,
   type ShareRecipeContentSpec,
   type ShareRecipePayload,
   type ShareResolveResult,
@@ -336,6 +339,7 @@ export {
 
 export {
   senderGroups,
+  senderGroupsWithReceived,
   senderNamesFor,
   type SenderGroup,
 } from './receiveSenders.ts';

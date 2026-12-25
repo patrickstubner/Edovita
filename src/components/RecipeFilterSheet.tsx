@@ -30,6 +30,7 @@ import {
   FILTER_PROP_KEYS,
   FILTER_REGION_KEYS,
   FILTER_TRI_STATE_KEYS,
+  senderChipLabel,
   type FilterTranslate,
 } from '../i18n/index.ts';
 import { FilterDialog } from './FilterDialog.tsx';
@@ -325,7 +326,7 @@ function OpenRecipeFilterSheet({
           return (
             <ToggleChip
               key={name}
-              label={t('e.from', { name })}
+              label={senderChipLabel(t, name)}
               pressed={on}
               paused={false}
               pausedWord={t('ef.paused')}

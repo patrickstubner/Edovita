@@ -162,12 +162,17 @@ export function displayFilterChips(
   if (sender) {
     list.push({
       key: 'from',
-      label: t('e.from', { name: sender.name }),
+      label: senderChipLabel(t, sender.name),
       mode: 'in',
       paused: sender.paused,
     });
   }
   return list;
+}
+
+/** Chip and banner label for a sender. An empty name uses the anonymous fallback. */
+export function senderChipLabel(t: FilterTranslate, name: string): string {
+  return name ? t('e.from', { name }) : t('e.from.unknown');
 }
 
 export function filterOpenLabel(t: FilterTranslate, active: number): string {

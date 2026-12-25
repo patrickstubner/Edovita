@@ -91,9 +91,13 @@ export function screenForReceivedKind(kind: string): ReceivedScreen | null {
 export function receivedPayloadUsable(
   payload: SharePayload,
   isKnownRecipe: (recipeId: string) => boolean,
+  isKnownFood: (foodId: string) => boolean = () => false,
 ): boolean {
   if (payload.kind === 'recipe') {
     return isKnownRecipe(payload.r);
+  }
+  if (payload.kind === 'list') {
+    return payload.items.some((item) => isKnownFood(item.i));
   }
   return resolveShareImport(payload, isKnownRecipe).meals.length > 0;
 }

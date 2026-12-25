@@ -89,6 +89,10 @@ export {
   ReceivedShareCard,
   type ReceivedShareCardProps,
 } from './ReceivedShareCard.tsx';
+export {
+  SharedLinkBanner,
+  type SharedLinkBannerProps,
+} from './SharedLinkBanner.tsx';
 export { RecipeHeader, type RecipeHeaderProps } from './RecipeHeader.tsx';
 export {
   SafetyBanner,
