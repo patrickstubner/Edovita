@@ -785,5 +785,19 @@
   "progress.latest_measurement": "Latest measurement",
   "progress.date.today": "Today",
   "progress.chart.start": "Start {kg}",
-  "progress.chart.now": "Now {kg}"
+  "progress.chart.now": "Now {kg}",
+  "plan.day.filled": "Filled",
+  "plan.take": "Take over",
+  "plan.take.aria": "Take over {name}, {slot}",
+  "plan.take.yours": "Yours: {name}",
+  "plan.take.taken": "Taken over",
+  "plan.take.done": "{name} · {when} · {slot}",
+  "plan.conflict.title": "Slot already filled",
+  "plan.conflict.own": "{when}, {slot}: your plan already has {name}.",
+  "plan.conflict.new": "The new recipe is {name}.",
+  "plan.conflict.new.from": "{from} suggests {name}.",
+  "plan.conflict.ask": "Overwrite the existing entry or keep it?",
+  "plan.conflict.overwrite": "Overwrite",
+  "plan.conflict.keep": "Keep existing",
+  "plan.conflict.kept": "Kept the existing meal."
 }

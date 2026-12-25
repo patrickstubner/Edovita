@@ -17,6 +17,7 @@ export interface PlanPickOption {
 export interface PlanDayOption {
   readonly iso: string;
   readonly label: string;
+  readonly filledLabel?: string;
 }
 
 export interface PlanSlotOption {
@@ -254,7 +255,12 @@ export function PlanSheet({
                         data-testid={`plan-day-opt-${day.iso}`}
                         onClick={() => onSelectDate?.(day.iso)}
                       >
-                        {day.label}
+                        <span>{day.label}</span>
+                        {day.filledLabel ? (
+                          <small className="edo-plan-day-filled">
+                            {day.filledLabel}
+                          </small>
+                        ) : null}
                       </button>
                     );
                   })}

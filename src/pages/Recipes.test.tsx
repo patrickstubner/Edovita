@@ -27,6 +27,7 @@ import {
   asRecipeId,
   isSafeHttpsUrl,
   sanitizeExternalHttpsUrl,
+  todayIso,
   type LanguagesRegistry,
 } from '../domain/index.ts';
 import {
@@ -668,5 +669,53 @@ describe('Paket E4: Rezeptliste, Rezept-Detailseite & F3b (Issue #10)', () => {
     expect(hero).toHaveAttribute('role', 'img');
     expect(hero).toHaveAttribute('aria-label', 'Rezeptbild');
     expect(hero.className).toContain('edo-rimg-ph');
+  });
+
+  it('opens the shared PlanSheet from a recipe card, marks filled days, and toasts recipe, day, and meal', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    await storage.plan.set({
+      days: 5,
+      items: [
+        {
+          id: 'pfilleddin',
+          date: today,
+          slot: 'dinner',
+          recipeId: asRecipeId('pho'),
+          portions: 2,
+        },
+      ],
+    });
+    await storage.ratings.setSaved('oven_salmon', true);
+    window.location.hash = '#/rezepte';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    expect(
+      await screen.findByRole('heading', { name: 'Rezepte für dich' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('recipe-filters-open'));
+    fireEvent.click(screen.getByTestId('filter-prop-saved'));
+    fireEvent.click(screen.getByTestId('recipe-filter-apply'));
+    expect(screen.getByTestId('recipe-card-oven_salmon')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('recipe-card-add-plan-oven_salmon'));
+    expect(screen.getByTestId('plan-sheet')).toBeInTheDocument();
+    expect(screen.getByTestId(`plan-day-opt-${today}`)).toHaveTextContent(
+      'Belegt',
+    );
+    fireEvent.click(screen.getByTestId('plan-sheet-confirm'));
+    expect(screen.getByTestId('slot-conflict-dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('slot-conflict-keep'));
+    await waitFor(async () => {
+      expect((await storage.plan.get()).items[0]?.recipeId).toBe('pho');
+    });
+
+    fireEvent.click(screen.getByTestId('recipe-card-add-plan-oven_salmon'));
+    fireEvent.click(screen.getByTestId('plan-sheet-confirm'));
+    fireEvent.click(screen.getByTestId('slot-conflict-overwrite'));
+    expect(await screen.findByTestId('toast')).toHaveTextContent('Ofenlachs');
+    expect(screen.getByTestId('toast')).toHaveTextContent('Abendessen');
+    await waitFor(async () => {
+      expect((await storage.plan.get()).items[0]?.recipeId).toBe('oven_salmon');
+    });
   });
 });

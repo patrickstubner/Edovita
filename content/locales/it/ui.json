@@ -785,5 +785,19 @@
   "progress.latest_measurement": "Ultima misurazione",
   "progress.date.today": "Oggi",
   "progress.chart.start": "Inizio {kg}",
-  "progress.chart.now": "Ora {kg}"
+  "progress.chart.now": "Ora {kg}",
+  "plan.day.filled": "Occupato",
+  "plan.take": "Riprendi",
+  "plan.take.aria": "Riprendi {name}, {slot}",
+  "plan.take.yours": "Il tuo: {name}",
+  "plan.take.taken": "Ripreso",
+  "plan.take.done": "{name} · {when} · {slot}",
+  "plan.conflict.title": "Posto già occupato",
+  "plan.conflict.own": "{when}, {slot}: nel tuo piano c’è già {name}.",
+  "plan.conflict.new": "Il nuovo piatto è {name}.",
+  "plan.conflict.new.from": "{from} propone {name}.",
+  "plan.conflict.ask": "Sovrascrivere la voce esistente o tenerla?",
+  "plan.conflict.overwrite": "Sovrascrivi",
+  "plan.conflict.keep": "Tieni l’esistente",
+  "plan.conflict.kept": "Piatto esistente tenuto."
 }

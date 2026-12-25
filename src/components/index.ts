@@ -125,6 +125,10 @@ export {
   type ShopSourceLineItem,
   type ShopSourceSheetProps,
 } from './ShopSourceSheet.tsx';
+export {
+  SlotConflictDialog,
+  type SlotConflictDialogProps,
+} from './SlotConflictDialog.tsx';
 export { Stars, type StarsProps } from './Stars.tsx';
 export { StepList, type StepListProps } from './StepList.tsx';
 export { StepperCard, type StepperCardProps } from './StepperCard.tsx';

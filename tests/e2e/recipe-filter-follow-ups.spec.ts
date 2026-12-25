@@ -130,8 +130,12 @@ test.describe('Recipe filter follow-ups (#142)', () => {
     await recv.getByTestId(`plan-add-${today}-dinner`).click();
     await recv.getByTestId('plan-pick-oven_salmon').click();
     await recv.getByTestId('plan-sheet-confirm').click();
-    await expect(recv.getByText('Linsensalat mit Feta, Rüebli und Petersilie')).toBeVisible();
-    await expect(recv.getByText('Ofenlachs mit Broccoli und Kartoffeln')).toBeVisible();
+    await expect(
+      recv.getByTestId(`plan-day-${today}`),
+    ).toContainText('Linsensalat mit Feta, Rüebli und Petersilie');
+    await expect(
+      recv.getByTestId(`plan-day-${today}`),
+    ).toContainText('Ofenlachs mit Broccoli und Kartoffeln');
 
     await recv.goto(weekUrl);
     await expect(recv.getByTestId('receive-pending')).toBeVisible();

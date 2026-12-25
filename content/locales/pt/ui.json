@@ -785,5 +785,19 @@
   "progress.latest_measurement": "Última medição",
   "progress.date.today": "Hoje",
   "progress.chart.start": "Início {kg}",
-  "progress.chart.now": "Agora {kg}"
+  "progress.chart.now": "Agora {kg}",
+  "plan.day.filled": "Ocupado",
+  "plan.take": "Assumir",
+  "plan.take.aria": "Assumir {name}, {slot}",
+  "plan.take.yours": "O seu: {name}",
+  "plan.take.taken": "Assumido",
+  "plan.take.done": "{name} · {when} · {slot}",
+  "plan.conflict.title": "Espaço já ocupado",
+  "plan.conflict.own": "{when}, {slot}: o seu plano já tem {name}.",
+  "plan.conflict.new": "O prato novo é {name}.",
+  "plan.conflict.new.from": "{from} sugere {name}.",
+  "plan.conflict.ask": "Substituir o registro existente ou mantê-lo?",
+  "plan.conflict.overwrite": "Substituir",
+  "plan.conflict.keep": "Manter o existente",
+  "plan.conflict.kept": "Prato existente mantido."
 }

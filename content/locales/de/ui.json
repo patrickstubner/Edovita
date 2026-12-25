@@ -785,5 +785,19 @@
   "progress.latest_measurement": "Letzte Messung",
   "progress.date.today": "Heute",
   "progress.chart.start": "Start {kg}",
-  "progress.chart.now": "Jetzt {kg}"
+  "progress.chart.now": "Jetzt {kg}",
+  "plan.day.filled": "Belegt",
+  "plan.take": "Übernehmen",
+  "plan.take.aria": "{name}, {slot} übernehmen",
+  "plan.take.yours": "Deins: {name}",
+  "plan.take.taken": "Übernommen",
+  "plan.take.done": "{name} · {when} · {slot}",
+  "plan.conflict.title": "Platz bereits belegt",
+  "plan.conflict.own": "{when}, {slot}: In deinem Plan steht schon {name}.",
+  "plan.conflict.new": "Neu ist {name}.",
+  "plan.conflict.new.from": "{from} schlägt {name} vor.",
+  "plan.conflict.ask": "Bestehenden Eintrag überschreiben oder behalten?",
+  "plan.conflict.overwrite": "Überschreiben",
+  "plan.conflict.keep": "Bestehendes behalten",
+  "plan.conflict.kept": "Bestehendes Gericht behalten."
 }

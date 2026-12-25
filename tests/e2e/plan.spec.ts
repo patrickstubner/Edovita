@@ -71,7 +71,8 @@ test.describe('Paket E10 (J10): Essensplan, Datenschutz-Export/Import, Dunkelmod
       'aria-current',
       'page',
     );
-    await expect(page.getByTestId('toast')).toContainText('Zum Plan hinzugefügt');
+    await expect(page.getByTestId('toast')).toContainText('Ofenlachs');
+    await expect(page.getByTestId('toast')).toContainText('Abendessen');
     await expect(page.getByTestId('plan-make-shop-btn')).toBeVisible();
 
     const tomorrowCard = page.getByTestId(`plan-day-${tomorrow}`);

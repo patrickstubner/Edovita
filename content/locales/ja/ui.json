@@ -785,5 +785,19 @@
   "progress.latest_measurement": "最新の測定",
   "progress.date.today": "今日",
   "progress.chart.start": "開始 {kg}",
-  "progress.chart.now": "現在 {kg}"
+  "progress.chart.now": "現在 {kg}",
+  "plan.day.filled": "予定あり",
+  "plan.take": "取り込む",
+  "plan.take.aria": "{name}（{slot}）を取り込む",
+  "plan.take.yours": "自分の予定: {name}",
+  "plan.take.taken": "取り込み済み",
+  "plan.take.done": "{name} · {when} · {slot}",
+  "plan.conflict.title": "枠はすでに埋まっています",
+  "plan.conflict.own": "{when}の{slot}には、すでに{name}があります。",
+  "plan.conflict.new": "新しい料理は{name}です。",
+  "plan.conflict.new.from": "{from}は{name}を提案しています。",
+  "plan.conflict.ask": "既存の予定を上書きしますか、残しますか？",
+  "plan.conflict.overwrite": "上書きする",
+  "plan.conflict.keep": "既存を残す",
+  "plan.conflict.kept": "既存の料理を残しました。"
 }

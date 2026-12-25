@@ -38,6 +38,7 @@ export interface RecipeCardProps {
   saveLabel: string;
   unsaveLabel: string;
   addToListLabel?: string;
+  addToPlanLabel?: string;
   shareLabel?: string;
   shareCaption?: string;
   shareCaptionChanged?: boolean;
@@ -45,6 +46,7 @@ export interface RecipeCardProps {
   onRate: (id: RecipeId, stars: number | null) => void;
   onToggleSave: (id: RecipeId) => void;
   onAddToList?: (id: RecipeId) => void;
+  onAddToPlan?: (id: RecipeId) => void;
   onShare?: (id: RecipeId) => void;
 }
 
@@ -75,6 +77,7 @@ export function RecipeCard({
   saveLabel,
   unsaveLabel,
   addToListLabel,
+  addToPlanLabel,
   shareLabel,
   shareCaption,
   shareCaptionChanged = false,
@@ -82,6 +85,7 @@ export function RecipeCard({
   onRate,
   onToggleSave,
   onAddToList,
+  onAddToPlan,
   onShare,
 }: RecipeCardProps) {
   const hasPhoto = photo !== null && photo !== undefined;
@@ -193,6 +197,17 @@ export function RecipeCard({
             >
               <Icon name="cart" size="sm" />
               <span>{addToListLabel}</span>
+            </button>
+          ) : null}
+          {addToPlanLabel && onAddToPlan ? (
+            <button
+              type="button"
+              className="edo-btn edo-btn-secondary edo-recipe-plan-btn"
+              data-testid={`recipe-card-add-plan-${id}`}
+              onClick={() => onAddToPlan(id)}
+            >
+              <Icon name="cal" size="sm" />
+              <span>{addToPlanLabel}</span>
             </button>
           ) : null}
           {shareCaption ? (
@@ -307,6 +322,17 @@ export function RecipeCard({
             starLabel={starLabel}
           />
         </div>
+        {addToPlanLabel && onAddToPlan ? (
+          <button
+            type="button"
+            className="edo-btn edo-btn-secondary edo-recipe-plan-btn"
+            data-testid={`recipe-card-add-plan-${id}`}
+            onClick={() => onAddToPlan(id)}
+          >
+            <Icon name="cal" size="sm" />
+            <span>{addToPlanLabel}</span>
+          </button>
+        ) : null}
         {shareCaption ? (
           <p
             className={

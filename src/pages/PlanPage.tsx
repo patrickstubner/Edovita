@@ -15,6 +15,7 @@ import {
   SharedLinkBanner,
   SenderFilterSheet,
   ShareSheet,
+  SlotConflictDialog,
   Toast,
   type PlanDayOption,
   type PlanPickOption,
@@ -31,6 +32,10 @@ import {
   planPickerDates,
   recipeFitsPlanSlot,
   mergeSharedPlanDays,
+  exclusivePlanSlotItem,
+  planSlotConflictItem,
+  planSlotIsFilled,
+  sharedMealAlreadyTaken,
   sharedPlanDaysFromHistory,
   sharedPlanDaysFromReceived,
   asRecipeId,
@@ -107,9 +112,13 @@ export function PlanPage() {
   const infinite = usePlanInfiniteList(today);
   const navigate = useNavigate();
   const location = useLocation();
-  const initialPlanAdded = Boolean(
-    (location.state as { planAdded?: boolean } | null)?.planAdded,
-  );
+  const locationState = location.state as {
+    planAdded?: boolean;
+    planToast?: string;
+  } | null;
+  const initialPlanAdded = Boolean(locationState?.planAdded);
+  const initialPlanToast =
+    typeof locationState?.planToast === 'string' ? locationState.planToast : null;
 
   const { store: shareStore } = useShareHistory();
   const { doc: receivedDoc } = useReceivedShares();
@@ -126,8 +135,16 @@ export function PlanPage() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [sheet, setSheet] = useState<PlanSheetState | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(() =>
-    initialPlanAdded ? t('recipe.addplan.toast') : null,
+    initialPlanToast ?? (initialPlanAdded ? t('recipe.addplan.toast') : null),
   );
+  const [pendingWrite, setPendingWrite] = useState<{
+    readonly item: PlanItem;
+    readonly ownName: string;
+    readonly newName: string;
+    readonly when: string;
+    readonly slotLabel: string;
+    readonly from?: string;
+  } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -212,8 +229,11 @@ export function PlanPage() {
       planPickerDates(undefined, sheet?.date).map((iso) => ({
         iso,
         label: dayLabel(iso),
+        ...(sheet?.slot && planSlotIsFilled(plan, iso, sheet.slot)
+          ? { filledLabel: t('plan.day.filled') }
+          : {}),
       })),
-    [dayLabel, sheet?.date],
+    [dayLabel, plan, sheet, t],
   );
 
   const slotOptions = useMemo<readonly PlanSlotOption[]>(
@@ -295,11 +315,125 @@ export function PlanPage() {
       portions: coercePlanPortions(sheet.portions),
       ...(useAdapted ? { variant: 'anti_inflammatory' as const } : {}),
     };
-    setSheet(null);
-    void syncUpsertPlanItem(nextItem).then(() => {
-      showToast(t('recipe.addplan.toast'));
+    const name = recipeTitle(sheet.recipeId);
+    const whenShort = fmtDate(parseIsoDateLocal(nextItem.date), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
     });
-  }, [setSheet, sheet, showToast, syncUpsertPlanItem, t]);
+    const slotLabel = t(MEAL_LABEL_KEYS[nextItem.slot]);
+    const conflict = planSlotConflictItem(
+      plan,
+      nextItem.date,
+      nextItem.slot,
+      nextItem.recipeId,
+      sheet.itemId,
+    );
+    setSheet(null);
+    if (conflict) {
+      setPendingWrite({
+        item: nextItem,
+        ownName: recipeTitle(conflict.recipeId),
+        newName: name,
+        when: dayHeading(nextItem.date),
+        slotLabel,
+      });
+      return;
+    }
+    void syncUpsertPlanItem(nextItem).then(() => {
+      showToast(t('plan.take.done', { name, when: whenShort, slot: slotLabel }));
+    });
+  }, [
+    dayHeading,
+    fmtDate,
+    plan,
+    recipeTitle,
+    setSheet,
+    sheet,
+    showToast,
+    syncUpsertPlanItem,
+    t,
+  ]);
+
+  const writePendingItem = useCallback(() => {
+    if (!pendingWrite) return;
+    const { item, newName, slotLabel } = pendingWrite;
+    const whenShort = fmtDate(parseIsoDateLocal(item.date), {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+    setPendingWrite(null);
+    void syncUpsertPlanItem(item).then(() => {
+      showToast(
+        t('plan.take.done', { name: newName, when: whenShort, slot: slotLabel }),
+      );
+    });
+  }, [fmtDate, pendingWrite, showToast, syncUpsertPlanItem, t]);
+
+  const keepPendingItem = useCallback(() => {
+    if (!pendingWrite) return;
+    setPendingWrite(null);
+    showToast(t('plan.conflict.kept'));
+  }, [pendingWrite, showToast, t]);
+
+  const handleTakeSharedMeal = useCallback(
+    (
+      date: string,
+      slot: PlanSlot,
+      recipeId: RecipeId,
+      portions: number,
+      variant: PlanItem['variant'],
+      from: string,
+    ) => {
+      if (!knownRecipeIds.has(recipeId)) {
+        return;
+      }
+      const id = recipeId;
+      const item: PlanItem = {
+        id: newPlanItemId(),
+        date,
+        slot,
+        recipeId: id,
+        portions: coercePlanPortions(portions),
+        ...(variant === 'anti_inflammatory'
+          ? { variant: 'anti_inflammatory' as const }
+          : {}),
+      };
+      const name = recipeTitle(id);
+      const slotLabel = t(MEAL_LABEL_KEYS[slot]);
+      const conflict = planSlotConflictItem(plan, date, slot, recipeId);
+      if (conflict) {
+        setPendingWrite({
+          item,
+          ownName: recipeTitle(conflict.recipeId),
+          newName: name,
+          when: dayHeading(date),
+          slotLabel,
+          ...(from ? { from } : {}),
+        });
+        return;
+      }
+      const whenShort = fmtDate(parseIsoDateLocal(date), {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      });
+      void syncUpsertPlanItem(item).then(() => {
+        showToast(t('plan.take.done', { name, when: whenShort, slot: slotLabel }));
+      });
+    },
+    [
+      dayHeading,
+      fmtDate,
+      knownRecipeIds,
+      plan,
+      recipeTitle,
+      showToast,
+      syncUpsertPlanItem,
+      t,
+    ],
+  );
 
   const planGroups = useMemo(
     () => senderGroupsWithReceived(shareStore, receivedDoc.entries),
@@ -460,7 +594,10 @@ export function PlanPage() {
         ) : null}
         <PlanAdaptSection />
 
-        <div className="edo-stack" data-testid="plan-list">
+        <div
+          className={infinite.showJump ? 'edo-stack edo-plan-list-jump' : 'edo-stack'}
+          data-testid="plan-list"
+        >
           {share.canShareWeek || share.weekCaption() ? (
             <div className="edo-card edo-stack-sm" data-testid="share-week-card">
               {share.canShareWeek ? (
@@ -707,18 +844,73 @@ export function PlanPage() {
                         ? t('plan.shared.from', { name: block.from })
                         : t('plan.shared.unknown')}
                     </p>
-                    {block.meals.map((meal, index) => (
-                      <p
-                        key={`${meal.sid}-${meal.slot}-${meal.recipeId}-${index}`}
-                        className="edo-cap"
-                      >
-                        {t(MEAL_LABEL_KEYS[meal.slot])}
-                        {' · '}
-                        {recipeTitle(asRecipeId(meal.recipeId))}
-                        {' · '}
-                        {meal.portions}
-                      </p>
-                    ))}
+                    {block.meals.map((meal, index) => {
+                      const mealTitle = recipeTitle(asRecipeId(meal.recipeId));
+                      const taken = sharedMealAlreadyTaken(
+                        plan,
+                        iso,
+                        meal.slot,
+                        meal.recipeId,
+                      );
+                      const own = exclusivePlanSlotItem(plan, iso, meal.slot);
+                      const yours =
+                        own && own.recipeId !== meal.recipeId
+                          ? recipeTitle(own.recipeId)
+                          : null;
+                      return (
+                        <div
+                          key={`${meal.sid}-${meal.slot}-${meal.recipeId}-${index}`}
+                          className="edo-plan-shared-meal"
+                          data-testid={`plan-shared-meal-${iso}-${meal.slot}-${meal.recipeId}`}
+                        >
+                          <p className="edo-cap">
+                            {t(MEAL_LABEL_KEYS[meal.slot])}
+                            {' · '}
+                            {mealTitle}
+                            {' · '}
+                            {meal.portions}
+                          </p>
+                          {yours ? (
+                            <p
+                              className="edo-plan-yours"
+                              data-testid={`plan-yours-${iso}-${meal.slot}`}
+                            >
+                              {t('plan.take.yours', { name: yours })}
+                            </p>
+                          ) : null}
+                          {taken ? (
+                            <p
+                              className="edo-plan-taken"
+                              data-testid={`plan-taken-${iso}-${meal.slot}-${meal.recipeId}`}
+                            >
+                              {t('plan.take.taken')}
+                            </p>
+                          ) : (
+                            <button
+                              type="button"
+                              className="edo-btn edo-plan-take-btn"
+                              data-testid={`plan-take-${iso}-${meal.slot}-${meal.recipeId}`}
+                              aria-label={t('plan.take.aria', {
+                                name: mealTitle,
+                                slot: t(MEAL_LABEL_KEYS[meal.slot]),
+                              })}
+                              onClick={() =>
+                                handleTakeSharedMeal(
+                                  iso,
+                                  meal.slot,
+                                  asRecipeId(meal.recipeId),
+                                  meal.portions,
+                                  meal.variant,
+                                  block.from,
+                                )
+                              }
+                            >
+                              {t('plan.take')}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 ))}
               </section>
@@ -776,6 +968,34 @@ export function PlanPage() {
         }
         onConfirm={handleConfirmSheet}
         onClose={() => setSheet(null)}
+      />
+
+      <SlotConflictDialog
+        open={pendingWrite !== null}
+        title={t('plan.conflict.title')}
+        lines={
+          pendingWrite
+            ? [
+                t('plan.conflict.own', {
+                  when: pendingWrite.when,
+                  slot: pendingWrite.slotLabel,
+                  name: pendingWrite.ownName,
+                }),
+                pendingWrite.from
+                  ? t('plan.conflict.new.from', {
+                      from: pendingWrite.from,
+                      name: pendingWrite.newName,
+                    })
+                  : t('plan.conflict.new', { name: pendingWrite.newName }),
+                t('plan.conflict.ask'),
+              ]
+            : []
+        }
+        overwriteLabel={t('plan.conflict.overwrite')}
+        keepLabel={t('plan.conflict.keep')}
+        closeLabel={t('dialog.close')}
+        onOverwrite={writePendingItem}
+        onKeep={keepPendingItem}
       />
 
       <SenderFilterSheet

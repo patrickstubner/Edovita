@@ -10,8 +10,10 @@ import {
 import { App } from '../app/App.tsx';
 import {
   PLAN_EXPORT_KIND,
+  SHARE_IMPORT_ROUTE,
   addDaysIso,
   asRecipeId,
+  encodeShareImport,
   todayIso,
 } from '../domain/index.ts';
 import { createMemoryStorage } from '../storage/index.ts';
@@ -166,9 +168,8 @@ describe('Paket E10: Essensplan-Screen, PlanSheet & Datenschutz-Export/Import (I
     expect(
       await screen.findByRole('heading', { name: 'Plan' }),
     ).toBeInTheDocument();
-    expect(await screen.findByTestId('toast')).toHaveTextContent(
-      'Zum Plan hinzugefügt',
-    );
+    expect(await screen.findByTestId('toast')).toHaveTextContent('Ofenlachs');
+    expect(screen.getByTestId('toast')).toHaveTextContent('Abendessen');
 
     const saved = (await storage.plan.get()).items[0]!;
     expect(saved.date).toBe(tomorrow);
@@ -434,5 +435,98 @@ describe('Paket E10: Essensplan-Screen, PlanSheet & Datenschutz-Export/Import (I
     expect(screen.queryByTestId('plan-pick-oven_salmon')).toBeNull();
     expect(screen.queryByTestId('plan-pick-hummus_wrap')).toBeNull();
     expect(within(breakfastList).getAllByRole('button')).toHaveLength(80);
+  });
+
+  it('takes over shared meals one by one, asks on a filled slot, and keeps remaining shared rows', async () => {
+    const storage = createMemoryStorage();
+    const today = todayIso();
+    await storage.plan.set({
+      days: 5,
+      items: [
+        {
+          id: 'pownlunch1',
+          date: today,
+          slot: 'lunch',
+          recipeId: asRecipeId('hummus_wrap'),
+          portions: 2,
+        },
+      ],
+    });
+    const encoded = encodeShareImport({
+      v: 1,
+      kind: 'day',
+      sid: 'sdaytake01',
+      rev: 1,
+      from: 'Kitchen',
+      date: today,
+      items: [
+        { s: 'lunch', r: 'pho', p: 2 },
+        { s: 'dinner', r: 'oven_salmon', p: 2 },
+      ],
+    });
+    expect(encoded.ok).toBe(true);
+    if (!encoded.ok) return;
+    await storage.receivedShares.accept(
+      encoded.value.fragment.slice(SHARE_IMPORT_ROUTE.length),
+      Date.now(),
+    );
+
+    window.location.hash = '#/plan';
+    render(<App navigatorLanguages={['de-CH']} storage={storage} />);
+    expect(
+      await screen.findByRole('heading', { name: 'Plan' }),
+    ).toBeInTheDocument();
+
+    expect(screen.getByTestId(`plan-shared-${today}`)).toHaveTextContent(
+      'Von Kitchen · Nur Ansicht',
+    );
+    expect(screen.queryByRole('button', { name: /ganzen Plan|alles übernehmen/i })).toBeNull();
+    expect(
+      screen.getByTestId(`plan-take-${today}-lunch-pho`),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId(`plan-take-${today}-dinner-oven_salmon`),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId(`plan-yours-${today}-lunch`)).toHaveTextContent(
+      'Deins:',
+    );
+
+    fireEvent.click(screen.getByTestId(`plan-take-${today}-lunch-pho`));
+    expect(screen.getByTestId('slot-conflict-dialog')).toHaveTextContent(
+      'Platz bereits belegt',
+    );
+    fireEvent.click(screen.getByTestId('slot-conflict-keep'));
+    await waitFor(async () => {
+      const kept = await storage.plan.get();
+      expect(kept.items).toHaveLength(1);
+      expect(kept.items[0]?.recipeId).toBe('hummus_wrap');
+    });
+    expect((await storage.receivedShares.get()).entries).toHaveLength(1);
+    expect((await storage.shareHistory.get()).rx).toEqual([]);
+
+    fireEvent.click(screen.getByTestId(`plan-take-${today}-lunch-pho`));
+    fireEvent.click(screen.getByTestId('slot-conflict-overwrite'));
+    await waitFor(async () => {
+      const overwritten = await storage.plan.get();
+      expect(
+        overwritten.items.some(
+          (item) => item.slot === 'lunch' && item.recipeId === 'pho',
+        ),
+      ).toBe(true);
+    });
+    expect(await screen.findByTestId('toast')).toHaveTextContent('Pho');
+    expect(
+      await screen.findByTestId(`plan-taken-${today}-lunch-pho`),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId(`plan-take-${today}-dinner-oven_salmon`),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId(`plan-shared-${today}`)).toHaveTextContent(
+      'Von Kitchen · Nur Ansicht',
+    );
+    expect((await storage.receivedShares.get()).entries[0]?.value.kind).toBe(
+      'day',
+    );
+    expect((await storage.shareHistory.get()).rx).toEqual([]);
   });
 });
