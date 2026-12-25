@@ -2667,6 +2667,31 @@ table.edo-weight-table > tbody > tr > td {
   white-space: nowrap;
 }
 
+.edo-echip-label {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
+.edo-echip-pause {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-block: 0;
+  padding-inline: 8px;
+  border-inline-start: 1px solid rgb(122 31 26 / 35%);
+  font-size: 13px;
+  font-weight: 800;
+  color: inherit;
+}
+
+.edo-echip.paused .edo-echip-pause {
+  border-inline-start-color: var(--edo-border-strong);
+}
+
 .edo-echip-x {
   min-inline-size: 44px;
   min-block-size: 44px;
@@ -2674,6 +2699,11 @@ table.edo-weight-table > tbody > tr > td {
   place-items: center;
   border-inline-start: 1px solid rgb(11 127 107 / 25%);
   color: inherit;
+}
+
+.edo-echip.guarded .edo-echip-x {
+  margin-inline-start: 8px;
+  border-inline-start-width: 1.5px;
 }
 
 .edo-echip.paused {

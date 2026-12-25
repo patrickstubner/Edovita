@@ -285,10 +285,23 @@ export function PlanPage() {
     });
   }, [sheet, showToast, syncUpsertPlanItem, t]);
 
+  const planGroups = useMemo(() => senderGroups(shareStore), [shareStore]);
   const planSenders = useMemo(
-    () => senderNamesFor(senderGroups(shareStore), 'plan'),
-    [shareStore],
+    () => senderNamesFor(planGroups, 'plan'),
+    [planGroups],
   );
+  const senderRecipes = useMemo(() => {
+    if (senderName === null || senderPaused) {
+      return null;
+    }
+    const group = planGroups.find((item) => item.name === senderName);
+    return new Set(group?.recipes ?? []);
+  }, [planGroups, senderName, senderPaused]);
+  const itemVisible = (item: PlanItem): boolean =>
+    senderRecipes === null || senderRecipes.has(item.recipeId);
+  const visiblePlanCount = plan.items.filter(itemVisible).length;
+  const filterHidPlan =
+    senderRecipes !== null && plan.items.length > 0 && visiblePlanCount === 0;
   const sharedDays = useMemo(
     () =>
       sharedPlanDaysFromHistory(
@@ -376,10 +389,19 @@ export function PlanPage() {
             setSenderPaused(false);
           }}
         />
-        {senderName !== null ? (
+        {senderName !== null && !senderPaused ? (
           <p className="edo-cap" role="status" data-testid="plan-filter-note">
             {t('e.filter.plan.note', { name: senderName })}
           </p>
+        ) : null}
+        {filterHidPlan && senderName ? (
+          <section
+            className="edo-card edo-card-mint edo-stack"
+            role="status"
+            data-testid="plan-filter-empty"
+          >
+            <h2>{t('e.filter.plan.empty', { name: senderName })}</h2>
+          </section>
         ) : null}
         <PlanAdaptSection />
 
@@ -413,7 +435,8 @@ export function PlanPage() {
           ) : null}
           {dates.map((iso) => {
             const dayItems = plan.items.filter((it) => it.date === iso);
-            const totals = dayPlanNutrition(dayItems, getRecipe);
+            const visibleDayItems = dayItems.filter(itemVisible);
+            const totals = dayPlanNutrition(visibleDayItems, getRecipe);
 
             return (
               <section
@@ -469,9 +492,10 @@ export function PlanPage() {
                 ) : null}
 
                 {PLAN_SLOTS.map((slot) => {
-                  const slotItems = dayItems.filter((it) => it.slot === slot);
+                  const slotItemsAll = dayItems.filter((it) => it.slot === slot);
+                  const slotItems = slotItemsAll.filter(itemVisible);
                   const showAddButton =
-                    slot === 'snack' || slotItems.length === 0;
+                    slot === 'snack' || slotItemsAll.length === 0;
 
                   return (
                     <div

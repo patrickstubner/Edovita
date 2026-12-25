@@ -90,6 +90,33 @@ describe('recipe filter calorie field', () => {
     expect(applied[0]?.kcal).toEqual({ on: true, from: 350, to: 800 });
   });
 
+  it('uses stable non-localized section ids', () => {
+    render(
+      <RecipeFilterSheet
+        open
+        state={emptyFilterState()}
+        senderName={null}
+        senderPaused={false}
+        senders={[]}
+        countFor={() => 2}
+        t={t}
+        onApply={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(document.getElementById('fg-meal')).not.toBeNull();
+    expect(document.getElementById('fg-time')).not.toBeNull();
+    expect(document.getElementById('fg-prop')).not.toBeNull();
+    expect(document.getElementById('fg-protein')).not.toBeNull();
+    expect(document.getElementById('fg-side')).not.toBeNull();
+    expect(document.getElementById('fg-taste')).not.toBeNull();
+    expect(document.getElementById('fg-allergen')).not.toBeNull();
+    expect(document.getElementById('fg-region')).not.toBeNull();
+    expect(document.getElementById('fg-from')).not.toBeNull();
+    expect(document.getElementById('fg-ef.g.meal')).toBeNull();
+    expect(document.querySelector('[id^="fg-ef."]')).toBeNull();
+  });
+
   it('does not select again on a second mouse click in the focused field', () => {
     const selects: HTMLInputElement[] = [];
     const original = HTMLInputElement.prototype.select;

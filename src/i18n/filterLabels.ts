@@ -144,6 +144,7 @@ export interface DisplayFilterChip {
   readonly label: string;
   readonly mode: 'in' | 'out';
   readonly paused: boolean;
+  readonly guardPause?: boolean;
 }
 
 export function displayFilterChips(
@@ -156,6 +157,7 @@ export function displayFilterChips(
     label: recipeChipLabel(t, chip),
     mode: chip.mode,
     paused: chip.paused,
+    ...(chip.key.startsWith('allergen:') ? { guardPause: true } : {}),
   }));
   if (sender) {
     list.push({

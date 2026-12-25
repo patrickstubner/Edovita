@@ -175,6 +175,11 @@ export function ShoppingListPage() {
       },
       initialShopToast.canUndo ? 4500 : 3200,
     );
+    // A later route change can land before this effect runs. Replacing the
+    // history entry then would send the user back to the shopping list.
+    if (!window.location.hash.startsWith('#/einkauf')) {
+      return;
+    }
     const target = location.hash ? `/einkauf${location.hash}` : '/einkauf';
     void navigate(target, { replace: true, state: null });
   }, [initialShopToast, location.hash, navigate]);
@@ -715,12 +720,6 @@ export function ShoppingListPage() {
   ]);
 
   const titleSecondary = tSecond('einkauf.einkaufsliste');
-  const hasPlanItems = items.some((it) => (it.recipesPlan?.length ?? 0) > 0);
-
-  const subtitle =
-    grouped.recipeIds.length > 0
-      ? t('shop.subtitle.recipes', { n: grouped.recipeIds.length })
-      : t('shop.subtitle.items', { n: grouped.counts.total });
 
   const shopGroups = useMemo(() => senderGroups(shareStore), [shareStore]);
   const shopSenders = useMemo(
@@ -743,13 +742,26 @@ export function ShoppingListPage() {
     return senderLines.has(receiveLineKey(item.food, item.unit));
   };
   const visibleOpen = grouped.openGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(keepShopItem),
-    }))
+    .map((group) => {
+      const nextItems = group.items.filter(keepShopItem);
+      return {
+        ...group,
+        items: nextItems,
+        count: nextItems.length,
+      };
+    })
     .filter((group) => group.items.length > 0);
   const visibleCart = grouped.cartItems.filter(keepShopItem);
   const visibleHome = grouped.homeItems.filter(keepShopItem);
+  const visibleItems = items.filter(keepShopItem);
+  const visibleRecipeIds = new Set(
+    visibleItems.flatMap((item) => item.fromRecipes),
+  );
+  const hasPlanItems = visibleItems.some((it) => (it.recipesPlan?.length ?? 0) > 0);
+  const subtitle =
+    visibleRecipeIds.size > 0
+      ? t('shop.subtitle.recipes', { n: visibleRecipeIds.size })
+      : t('shop.subtitle.items', { n: visibleItems.length });
   const filterHidShopping =
     senderLines !== null &&
     items.length > 0 &&
@@ -783,7 +795,7 @@ export function ShoppingListPage() {
                 </bdi>
               </p>
             ) : null}
-            {hasPlanItems ? (
+            {hasPlanItems && senderLines === null ? (
               <p
                 id="shopSub"
                 className="edo-cap edo-shop-sub"
@@ -922,7 +934,7 @@ export function ShoppingListPage() {
                   secondaryTitle={tSecond(grpKey)}
                   secondaryLocale={secondMeta?.locale}
                   secondaryDir={secondMeta?.dir}
-                  count={group.items.length}
+                  count={group.count}
                   testId={`shop-group-${group.group}`}
                 >
                   {group.items.map((item) => renderShopRow(item, 'open'))}
