@@ -21,6 +21,44 @@ Sicherheitskonzept, laufende Sicherheitsprüfungen und offene Risiken für die E
 
 ---
 
+## Security review 1 January 2027: dependency audit fixes
+
+Reviewed against base `main` `b9ea5a89d8f5b8f9ff3c9ac8befa13ea8946109e`. Source: `pnpm audit` on the base and updated lockfiles, plus package metadata from the npm registry.
+
+| Package | Previous | Updated | Published (UTC-3) |
+|---|---|---|---|
+| `@isaacs/nonrecursive-glob-match` | 1.1.0 | 1.1.13 | 2026-12-25 14:58 |
+| `brace-expansion` | 5.0.13 | 5.1.6 | 2026-12-17 06:29 |
+| `js-yaml` | 4.3.2 | 4.3.3 | 2026-12-06 14:38 |
+| `minimatch` | 11.0.9 | 11.0.28 | 2026-12-26 22:10 |
+
+Removed from the lockfile: `@isaacs/nonrecursive-glob-match@1.1.0`, `brace-expansion@5.0.13`, `js-yaml@4.3.2`, `minimatch@11.0.9`.
+
+All updated versions were checked with `pnpm view <package> time --json` and are at least 4 days old. `minimumReleaseAge` remains 5760; no `minimumReleaseAgeExclude` or audit exception was added. The configured registry is https://registry.npmjs.org/. Every updated lockfile integrity hash matches the npm registry metadata, and all tarballs come from that registry. Maintainers and source repositories match the previous releases; publishers are the same maintainers or their trusted GitHub Actions publishing.
+
+Before the change: 0 critical, 1 high, 4 moderate, 3 low. After the change, `pnpm audit` and `pnpm audit --audit-level=high`: no known vulnerabilities.
+
+| Package | Severity | Advisory | Fixed versions | Proposed / applied fix |
+|---|---|---|---|---|
+| `js-yaml` | high | [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j) | >=4.3.3 | Update to 4.3.3 (applied). |
+| `@isaacs/nonrecursive-glob-match` | moderate | [GHSA-69rp-mmxg-f33g](https://github.com/advisories/GHSA-69rp-mmxg-f33g) | >=1.1.11 | Update to 1.1.13 (applied). |
+| `minimatch` | moderate | [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) | >=11.0.25 | Update to 11.0.28 (applied). |
+| `minimatch` | moderate | [GHSA-69rp-mmxg-f33g](https://github.com/advisories/GHSA-69rp-mmxg-f33g) | >=11.0.23 | Update to 11.0.28 (applied). |
+| `minimatch` | moderate | [GHSA-x3pc-7mcg-p4r2](https://github.com/advisories/GHSA-x3pc-7mcg-p4r2) | >=11.0.14 | Update to 11.0.28 (applied). |
+| `minimatch` | low | [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) | >=11.0.10 | Update to 11.0.28 (applied). |
+| `minimatch` | low | [GHSA-49wm-jrhm-7jr8](https://github.com/advisories/GHSA-49wm-jrhm-7jr8) | >=11.0.12 | Update to 11.0.28 (applied). |
+| `minimatch` | low | [GHSA-2mvf-44v5-7m6v](https://github.com/advisories/GHSA-2mvf-44v5-7m6v) | >=11.0.11 | Update to 11.0.28 (applied). |
+
+| Area | Result | Severity |
+|---|---|---|
+| Input validation and injection | No application code, input handling, or parsing changes. | No finding. |
+| Secrets | No keys, tokens, or credential files added. The changed files were scanned with gitleaks and contained no secrets. | No finding. |
+| Permissions and attack surface | No new permissions, endpoints, CDN resources, workflow changes, or headers. CSP unchanged. | No finding. |
+| Error messages | No error-handling or logging changes. | No finding. |
+| Residual dependency risk | No remaining findings reported by `pnpm audit`. | No finding. |
+
+---
+
 ## Security review: plan share length and `dates` shares (issue #134)
 
 Reviewed against base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`. No new dependencies. No new network calls. CSP unchanged. `dates` payloads accept unique real ISO dates, at most 12, with at least one catalog meal per date and `i` in range. Oversized payloads fail with `size` and are never truncated. «Ab» accepts only a real ISO date on or before today. Labels and omitted-day lines stay React text.
