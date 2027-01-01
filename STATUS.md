@@ -6,6 +6,15 @@ Against base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`. A plan share ope
 
 - **Checks (against base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`):** `pnpm run lint` (`tsc`, ESLint, Stylelint, `dependency-cruiser`: `2308 modules, 3106 dependencies`, 0 violations); `pnpm run test:arch` (4/4); `pnpm run content:check` (2 files, 23/23, 0 missing / 0 unused UI keys); `pnpm test` (Rstest `0.12.6`: 63 files, 466/466); `pnpm run build` (`10189.3 kB`, `8114.4 kB` gzip) + `pnpm run security:check` (OK); `GITHUB_PAGES=true PAGES_DIST=dist-pages pnpm run build` (`10191.3 kB`, `8114.6 kB` gzip) + `GITHUB_PAGES=true DIST_DIR=dist-pages pnpm run security:check` (OK); Playwright `pnpm exec playwright test --workers=1` (106/106, light and dark `390×844`).
 
+## Addendum 1 January 2027: dependency security fixes
+
+Branch `fix/dependency-security-audit`, based on main `b9ea5a89d8f5b8f9ff3c9ac8befa13ea8946109e`. Separate from the prompt cache documentation PR #176.
+
+- Done: updated transitive dependencies to clear the dependency audit. Details: [SECURITY.md](SECURITY.md). No application code change and no app version bump.
+- Checks: frozen-lockfile install, lint (typecheck, ESLint, Stylelint, dependency check: 2308 modules, 3106 dependencies, 0 violations), architecture tests (4/4), content check, tests (466/466 in 63 files), build, security check, and GitHub Pages build with security check passed. `pnpm audit --audit-level=high`: no known vulnerabilities.
+- Open: CI and independent review by Stabschef; merge only the exact approved head.
+- Tools: Git, GitHub CLI (`gh`), ripgrep, pnpm, Python, and gitleaks locally; no cloud agent. Ripgrep located override references, and pnpm updated the lockfile and produced the audit results.
+
 ## Addendum 25.12.2026: Shopping lists as a `#/geteilt` share kind (issue #132)
 
 Against base `main` `610a2a85aff81b865286bf0ea918db2af86c04fd`. The shopping list can be shared as a `#/geteilt` `list` link beside the existing `#/einkauf` QR. Receive-in-place, the sender filter, and the landing banner work as for other share kinds. Take-over asks keep or add when the same unit is already on the list; other lines are added without asking, and unknown ingredients are skipped and counted. Nothing is written until that confirm. Removing a received recipe, list, or shared day asks first and stays on this device. Removing one day of a week share drops only that day. Taken-over rows stay. Opposite dialog actions stack full width. The quantity-option hint sits under the label. The list share sheet uses a shared-link sender label. Shared-day Remove stays clear of the jump-to-today arrow. No new packages. Dexie stays schema v7. `prototype/` is unchanged.
