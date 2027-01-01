@@ -1,5 +1,11 @@
 # STATUS.md – As of 25.12.2026, base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`
 
+## Addendum 1 January 2027: prompt cache stability
+Branch `docs/prompt-cache-stability`, based on main `b9ea5a89d8f5b8f9ff3c9ac8befa13ea8946109e`. Documentation only.
+- Done: added the "Prompt cache stability (token saving)" section to `AGENTS.md`.
+- Open: CI and independent review by Stabschef; merge only the exact approved head.
+- Tools: Git, GitHub CLI (`gh`), ripgrep and gitleaks locally; no cloud agent.
+
 ## Addendum 25.12.2026: Plan share length and `dates` shares (issue #134)
 
 Against base `main` `2a6a11f956ece1041c283cc3d0126e2693f52322`. A plan share opens «Share plan» with a native duration select: all planned days (default), only today, or 2–7 days. All planned days skip empty days and send a `dates` payload. The past-days checkbox and optional «Ab» date stay off the link. Invalid or future «Ab» values are ignored. The hard cap is 12 days: today and later days first, then the most recent past days; leftover days are named. A week range now accepts 2–7 days. Received `dates` shares open on Plan with the sender filter, landing banner, per-meal take-over, and single-day removal. No new packages. Dexie stays schema v7. `prototype/` is unchanged.
